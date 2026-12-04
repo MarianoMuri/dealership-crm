@@ -5,13 +5,37 @@ const sequelize = config.databaseUrl
   ? new Sequelize(config.databaseUrl, { dialect: 'postgres', logging: false })
   : new Sequelize({ dialect: 'sqlite', storage: ':memory:', logging: false });
 
+const ORIGENES = ['Salón', 'WhatsApp', 'Web', 'Teléfono', 'Referido'];
+const ESTADOS_CLIENTE = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada', 'Reservado', 'Vendido', 'Entregado', 'No compró'];
+const MOTIVOS_NO_COMPRA = ['Precio', 'Compró en otra agencia', 'No le aprobaron la financiación', 'Vendió su usado por su cuenta', 'Ya no responde', 'Postergó la compra', 'Otro'];
+
 const Cliente = sequelize.define('Cliente', {
   nombre: { type: DataTypes.STRING, allowNull: false },
   // Lo carga Recepción. El vendedor no lo puede editar: si pudiera, pondría su propio número.
   telefono: { type: DataTypes.STRING, allowNull: false },
+  telefonoNormalizado: { type: DataTypes.STRING(20) }, // 549..., para detectar clientes repetidos
   email: { type: DataTypes.STRING },
-  vendedor: { type: DataTypes.STRING },
-}, { tableName: 'clientes' });
+  origen: { type: DataTypes.ENUM(...ORIGENES), allowNull: false, defaultValue: 'Salón' },
+  interes: { type: DataTypes.STRING }, // modelo que busca
+  // La pregunta del usado es obligatoria al cargar el cliente. Una vez declarado, el vendedor no lo puede quitar.
+  tieneUsado: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  usadoPatente: { type: DataTypes.STRING(12) },
+  usadoModelo: { type: DataTypes.STRING },
+  estado: { type: DataTypes.ENUM(...ESTADOS_CLIENTE), allowNull: false, defaultValue: 'Lead nuevo' },
+  motivoNoCompra: { type: DataTypes.STRING },
+  asignadoEn: { type: DataTypes.DATE },
+  primerContactoEn: { type: DataTypes.DATE },
+  proximoContacto: { type: DataTypes.DATE },
+  proximaAccion: { type: DataTypes.STRING },
+  cargadoPor: { type: DataTypes.STRING },
+}, { tableName: 'clientes', indexes: [{ fields: ['telefonoNormalizado'] }, { fields: ['vendedorId', 'estado'] }] });
+
+// Cada contacto del vendedor con el cliente y cada cambio de estado. No se edita ni se borra.
+const Evento = sequelize.define('Evento', {
+  tipo: { type: DataTypes.ENUM('LLAMADO', 'WHATSAPP', 'MAIL', 'VISITA', 'GENERAL', 'SISTEMA'), allowNull: false },
+  detalle: { type: DataTypes.TEXT, allowNull: false },
+  autor: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'eventos', updatedAt: false });
 
 const Pago = sequelize.define('Pago', {
   recibo: { type: DataTypes.STRING, allowNull: false, unique: true },
@@ -103,7 +127,12 @@ Sesion.belongsTo(Usuario, { foreignKey: 'usuarioId' });
 Usuario.hasMany(Invitacion, { foreignKey: { name: 'usuarioId', allowNull: false } });
 Invitacion.belongsTo(Usuario, { foreignKey: 'usuarioId' });
 
-Cliente.hasMany(Pago,{ foreignKey: { name: 'clienteId', allowNull: false } });
+Usuario.hasMany(Cliente, { foreignKey: 'vendedorId', as: 'clientes' });
+Cliente.belongsTo(Usuario, { foreignKey: 'vendedorId', as: 'vendedor' });
+Cliente.hasMany(Evento, { foreignKey: { name: 'clienteId', allowNull: false } });
+Evento.belongsTo(Cliente, { foreignKey: 'clienteId' });
+
+Cliente.hasMany(Pago, { foreignKey: { name: 'clienteId', allowNull: false } });
 Pago.belongsTo(Cliente, { foreignKey: 'clienteId' });
 Cliente.hasMany(MensajeWA, { foreignKey: 'clienteId' });
 MensajeWA.belongsTo(Cliente, { foreignKey: 'clienteId' });
@@ -111,5 +140,6 @@ Pago.hasMany(MensajeWA, { foreignKey: 'pagoId' });
 MensajeWA.belongsTo(Pago, { foreignKey: 'pagoId' });
 
 module.exports = {
-  sequelize, ROLES, Usuario, Sesion, Invitacion, Cliente, Pago, MensajeWA, Alerta, Auditoria,
+  sequelize, ROLES, ORIGENES, ESTADOS_CLIENTE, MOTIVOS_NO_COMPRA,
+  Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
 };
