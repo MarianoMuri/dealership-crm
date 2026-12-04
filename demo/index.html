@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dealership CRM — Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f5f7;--card:#fff;--ink:#1c2230;--muted:#6b7385;--line:#e3e6ec;
+  --brand:#1f4fd8;--brand-soft:#e8eefc;--ok:#18864b;--ok-soft:#e5f5ec;
+  --warn:#b26a00;--warn-soft:#fff3dd;--bad:#c62828;--bad-soft:#fdeaea;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+header{background:#111827;color:#fff;padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header .logo{font-weight:700;font-size:17px}
+header .logo span{color:#7ea2ff}
+header .tag{font-size:11px;background:#374151;padding:3px 8px;border-radius:20px;color:#d1d5db}
+header .role{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px}
+header select{padding:6px 10px;border-radius:8px;border:0;font:inherit;font-weight:600}
+nav{background:#fff;border-bottom:1px solid var(--line);display:flex;overflow-x:auto;padding:0 12px}
+nav button{background:none;border:0;padding:13px 14px;font:inherit;font-weight:500;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.active{color:var(--brand);border-bottom-color:var(--brand)}
+nav button .badge{background:var(--bad);color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;margin-left:5px}
+main{max-width:1180px;margin:0 auto;padding:20px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:820px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin:0 0 4px;font-size:15px}
+.card .sub{color:var(--muted);font-size:12.5px;margin-bottom:14px}
+h2{margin:0 0 4px;font-size:20px}
+.lead{color:var(--muted);margin:0 0 18px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600}
+.p-ok{background:var(--ok-soft);color:var(--ok)}.p-warn{background:var(--warn-soft);color:var(--warn)}
+.p-bad{background:var(--bad-soft);color:var(--bad)}.p-info{background:var(--brand-soft);color:var(--brand)}
+.p-mute{background:#eef0f3;color:var(--muted)}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:10px 0 4px}
+input,select.f{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+.btn{background:var(--brand);color:#fff;border:0;padding:9px 14px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;margin-top:12px}
+.btn.sm{padding:5px 10px;font-size:12px;margin:0}
+.btn.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+.btn.red{background:var(--bad)}
+.btn:disabled{background:#c9ced8;cursor:not-allowed;border-color:#c9ced8;color:#fff}
+.lock{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:12.5px;font-weight:500;margin-bottom:12px}
+.kpi{font-size:26px;font-weight:700}
+.kpi-l{color:var(--muted);font-size:12px}
+.alert{border-left:4px solid var(--bad);background:#fff;border-radius:8px;padding:12px 14px;margin-bottom:10px;border:1px solid var(--line);border-left-width:4px;border-left-color:var(--bad)}
+.alert.warn{border-left-color:var(--warn)}
+.alert b{display:block;margin-bottom:3px}
+.alert small{color:var(--muted)}
+.wa{background:#e9fbe5;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:13px;border:1px solid #cdeec4}
+.wa .meta{font-size:11px;color:var(--muted);margin-bottom:4px}
+.toast{position:fixed;bottom:20px;right:20px;background:#111827;color:#fff;padding:12px 16px;border-radius:10px;max-width:340px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.2);opacity:0;transform:translateY(10px);transition:.25s;z-index:20}
+.toast.show{opacity:1;transform:none}
+.flow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 4px}
+.flow .step{background:var(--brand-soft);color:var(--brand);padding:6px 10px;border-radius:8px;font-size:12.5px;font-weight:600}
+.flow .arr{color:var(--muted)}
+.hint{font-size:12px;color:var(--muted);margin-top:8px}
+.row-flag td{background:#fff8f8}
+.mi{padding:11px 14px;cursor:pointer;font-size:13.5px;border-bottom:1px solid var(--line)}.mi:hover{background:var(--brand-soft)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 12px}
+.md{background:#fff;border-radius:10px;width:100%;max-width:640px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.md .hd{background:#555;color:#fff;padding:14px 18px;font-size:18px;font-weight:600;display:flex;justify-content:space-between;border-radius:10px 10px 0 0}
+.md .bx{background:#f5f5f5;border:1px solid var(--line);border-radius:6px;padding:14px;margin:14px 18px}
+.md .bx h4{text-align:right;margin:0 0 10px;font-size:16px}
+.md textarea{width:100%;min-height:80px;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.md .rad label{display:inline-flex;gap:4px;align-items:center;margin:0 10px 6px 0;color:var(--ink);font-weight:500}
+.md .ft{display:flex;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}
+.tb{grid-template-columns:1fr 1fr 300px;align-items:start}
+@media(max-width:820px){.tb{grid-template-columns:1fr}.tb>div{grid-row:auto!important}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo">DEALERSHIP <span>CRM</span></div>
+  <div class="tag">Prototipo · datos de ejemplo</div>
+  <div class="role">Ver como:
+    <select id="role">
+      <option value="duenio">Dueño</option>
+      <option value="gerente">Gerente</option>
+      <option value="admin">Administración</option>
+      <option value="recepcion">Recepción</option>
+      <option value="vendedor">Vendedor (Lucas Gómez)</option>
+      <option value="caja">Caja</option>
+      <option value="usados">Usados / Tasación</option>
+    </select>
+  </div>
+</header>
+<nav id="nav"></nav>
+<div id="rolebar" style="background:#fffbea;border-bottom:1px solid #f1e3a6;padding:10px 20px;font-size:13px;line-height:1.6"></div>
+<main id="main"></main>
+<div class="toast" id="toast"></div>
+<div id="modal"></div>
+
+<script>
+// ---------- Datos de ejemplo ----------
+const HOY = new Date('2026-11-13');
+const VENDEDORES = ['Juan Pérez','Lucas Gómez','Sofía Díaz'];
+let rr = 0;
+const S = {
+  unidades:[
+    {id:'U1',modelo:'Cronos Drive 1.3',color:'Gris',precio:28500000,estado:'Vendida',cliente:'C1'},
+    {id:'U2',modelo:'Pulse Audace',color:'Blanco',precio:34200000,estado:'Vendida',cliente:'C2'},
+    {id:'U3',modelo:'Cronos Drive 1.3',color:'Rojo',precio:28500000,estado:'Vendida',cliente:'C3'},
+    {id:'U4',modelo:'Strada Volcano',color:'Negro',precio:31800000,estado:'Reservada',cliente:'C4'},
+    {id:'U5',modelo:'Argo Drive',color:'Azul',precio:25900000,estado:'Vendida',cliente:'C5'},
+    {id:'U6',modelo:'Pulse Drive',color:'Gris',precio:31000000,estado:'Disponible',cliente:null},
+    {id:'U7',modelo:'Toro Freedom',color:'Blanco',precio:42500000,estado:'Disponible',cliente:null},
+    {id:'U8',modelo:'Argo Drive',color:'Blanco',precio:25900000,estado:'Disponible',cliente:null},
+  ],
+  clientes:[
+    {id:'C1',nombre:'Martín Rodríguez',tel:'291 455-1201',origen:'Salón',vendedor:'Lucas Gómez',usado:true,patente:'AC 512 KD',modeloUsado:'Gol Trend 2017',estado:'Entregado',fecha:'2026-10-02'},
+    {id:'C2',nombre:'Laura Fernández',tel:'291 433-8890',origen:'WhatsApp',vendedor:'Juan Pérez',usado:true,patente:'AE 220 PL',modeloUsado:'Onix 2019',estado:'Entregado',fecha:'2026-10-05'},
+    {id:'C3',nombre:'Diego Sosa',tel:'291 470-3321',origen:'Web',vendedor:'Lucas Gómez',usado:true,patente:'AB 908 TR',modeloUsado:'Corsa 2014',estado:'Vendido',fecha:'2026-10-18'},
+    {id:'C4',nombre:'Carla Medina',tel:'291 412-0045',origen:'Salón',vendedor:'Sofía Díaz',usado:false,patente:'',modeloUsado:'',estado:'Reservado',fecha:'2026-11-08'},
+    {id:'C5',nombre:'Pablo Ibáñez',tel:'291 488-7712',origen:'WhatsApp',vendedor:'Lucas Gómez',usado:true,patente:'AD 117 MN',modeloUsado:'Fiesta 2018',estado:'Entregado',fecha:'2026-10-25'},
+    {id:'C7',nombre:'Hernán Quiroga',tel:'291 466-2290',origen:'Web',vendedor:'Lucas Gómez',usado:false,patente:'',modeloUsado:'',estado:'Perdido',fecha:'2026-10-20'},
+    {id:'C8',nombre:'Silvia Moreno',tel:'291 455-9031',origen:'Salón',vendedor:'Juan Pérez',usado:true,patente:'AA 870 GT',modeloUsado:'Clio 2012',estado:'Perdido',fecha:'2026-10-29'},
+    {id:'C9',nombre:'Federico Luna',tel:'291 420-1188',origen:'WhatsApp',vendedor:'Lucas Gómez',usado:false,patente:'',modeloUsado:'',estado:'Lead nuevo',fecha:'2026-11-13',asignado:'2026-11-13T17:30'},
+    {id:'C10',nombre:'Mónica Herrera',tel:'291 437-6620',origen:'Salón',vendedor:'Lucas Gómez',usado:true,patente:'AB 341 RT',modeloUsado:'Palio 2015',estado:'Lead nuevo',fecha:'2026-11-13',asignado:'2026-11-13T21:40'},
+    {id:'C11',nombre:'Gabriel Torres',tel:'291 410-3345',origen:'Web',vendedor:'Lucas Gómez',usado:false,patente:'',modeloUsado:'',estado:'Consulta',fecha:'2026-11-02',prox:'2026-11-10'},
+    {id:'C12',nombre:'Natalia Ruiz',tel:'291 481-2276',origen:'Salón',vendedor:'Lucas Gómez',usado:true,patente:'AC 778 LP',modeloUsado:'Ka 2017',estado:'Consulta',fecha:'2026-11-06',prox:'2026-11-13'},
+    {id:'C13',nombre:'Ezequiel Vera',tel:'291 459-0981',origen:'WhatsApp',vendedor:'Lucas Gómez',usado:false,patente:'',modeloUsado:'',estado:'Consulta',fecha:'2026-11-09',prox:'2026-11-16'},
+    {id:'C6',nombre:'Romina Paz',tel:'291 401-5566',origen:'Web',vendedor:'Sofía Díaz',usado:true,patente:'AF 330 QW',modeloUsado:'Sandero 2020',estado:'Consulta',fecha:'2026-11-11',prox:'2026-11-12'},
+  ],
+  tasaciones:[
+    {id:'T1',cliente:'C1',patente:'AC 512 KD',modelo:'Gol Trend 2017',tasado:9800000,mercado:11500000,tasador:'Usados – Raúl',fecha:'2026-10-02',resultado:'Tomado'},
+    {id:'T2',cliente:'C2',patente:'AE 220 PL',modelo:'Onix 2019',tasado:13900000,mercado:14800000,tasador:'Usados – Raúl',fecha:'2026-10-05',resultado:'Tomado'},
+    {id:'T3',cliente:'C3',patente:'AB 908 TR',modelo:'Corsa 2014',tasado:6200000,mercado:7100000,tasador:'Usados – Raúl',fecha:'2026-10-17',resultado:'No tomado'},
+    {id:'T4',cliente:'C5',patente:'AD 117 MN',modelo:'Fiesta 2018',tasado:11000000,mercado:12300000,tasador:'Usados – Raúl',fecha:'2026-10-24',resultado:'No tomado'},
+    {id:'T5',cliente:'C6',patente:'AF 330 QW',modelo:'Sandero 2020',tasado:null,mercado:15200000,tasador:'',fecha:'2026-11-11',resultado:'Pendiente'},
+  ],
+  pagos:[
+    {id:'R-0001',cliente:'C1',monto:1000000,concepto:'Seña',medio:'Transferencia',pagador:'Martín Rodríguez',tercero:false,fecha:'2026-10-04'},
+    {id:'R-0002',cliente:'C1',monto:17700000,concepto:'Saldo',medio:'Transferencia',pagador:'Martín Rodríguez',tercero:false,fecha:'2026-10-10'},
+    {id:'R-0003',cliente:'C2',monto:1500000,concepto:'Seña',medio:'Caja – efectivo',pagador:'Laura Fernández',tercero:false,fecha:'2026-10-05'},
+    {id:'R-0004',cliente:'C2',monto:18800000,concepto:'Saldo',medio:'Transferencia',pagador:'Laura Fernández',tercero:false,fecha:'2026-10-12'},
+    {id:'R-0005',cliente:'C3',monto:6500000,concepto:'Saldo',medio:'Transferencia',pagador:'Automotores Del Sur SRL',tercero:true,fecha:'2026-10-21'},
+    {id:'R-0006',cliente:'C3',monto:22000000,concepto:'Saldo',medio:'Transferencia',pagador:'Diego Sosa',tercero:false,fecha:'2026-10-22'},
+    {id:'R-0007',cliente:'C4',monto:1200000,concepto:'Seña',medio:'Transferencia',pagador:'Carla Medina',tercero:false,fecha:'2026-11-08'},
+    {id:'R-0008',cliente:'C5',monto:10800000,concepto:'Saldo',medio:'Transferencia',pagador:'Automotores Del Sur SRL',tercero:true,fecha:'2026-10-27'},
+    {id:'R-0009',cliente:'C5',monto:14600000,concepto:'Saldo',medio:'Transferencia',pagador:'Pablo Ibáñez',tercero:false,fecha:'2026-10-28'},
+  ],
+  usados:[
+    {id:'S1',patente:'AC 512 KD',modelo:'Gol Trend 2017',ingreso:'2026-10-10',costo:9800000,mercado:11500000,titular08:'Concesionaria',estado:'Vendido',venta:'2026-10-11',precio:10100000,comprador:'Automotores Del Sur SRL',ofertas:1},
+    {id:'S2',patente:'AE 220 PL',modelo:'Onix 2019',ingreso:'2026-10-12',costo:13900000,mercado:14800000,titular08:'Concesionaria',estado:'Vendido',venta:'2026-10-30',precio:14900000,comprador:'Gustavo Ríos',ofertas:4},
+  ],
+  descuentos:[
+    {id:'D1',cliente:'C1',vendedor:'Lucas Gómez',monto:800000,motivo:'Cliente pide mejora',estado:'Aprobado'},
+    {id:'D2',cliente:'C5',vendedor:'Lucas Gómez',monto:500000,motivo:'Igualar oferta otra agencia',estado:'Aprobado'},
+    {id:'D3',cliente:'C4',vendedor:'Sofía Díaz',monto:300000,motivo:'Pago contado',estado:'Pendiente'},
+  ],
+  encuestas:[
+    {cliente:'C1',sena:'1.000.000 por transferencia',autoAnterior:'Lo entregó en la agencia',afuera:false},
+    {cliente:'C2',sena:'1.500.000 en caja',autoAnterior:'Lo entregó en la agencia',afuera:false},
+    {cliente:'C5',sena:'500.000 en efectivo al vendedor + transferencia',autoAnterior:'Lo vendió a un conocido del vendedor',afuera:true},
+  ],
+  mensajes:[
+    {fecha:'2026-11-08',a:'Carla Medina',txt:'Hola Carla, recibimos su seña de $1.200.000 por Strada Volcano Negro. Recibo R-0007. Ante cualquier duda comuníquese con Administración.'},
+  ],
+  estadoCuentaEnviado:{C1:true,C2:true,C5:true},
+};
+
+// ---------- Utilidades ----------
+const $ = s => document.querySelector(s);
+const money = n => n==null?'—':'$'+Math.round(n).toLocaleString('es-AR');
+const cli = id => S.clientes.find(c=>c.id===id);
+const uni = id => S.unidades.find(u=>u.id===id);
+const uniDe = cid => S.unidades.find(u=>u.cliente===cid);
+const dias = (a,b) => Math.round((new Date(b)-new Date(a))/86400000);
+const fmtF = f => f? f.split('-').reverse().join('/') : '—';
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){const el=$('#toast');el.innerHTML=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),3800);}
+function enviarMsg(cid,txt){const c=cli(cid);S.mensajes.unshift({fecha:'2026-11-13',a:c.nombre,txt});toast('📲 WhatsApp automático enviado a <b>'+esc(c.nombre)+'</b> desde el número de la empresa');}
+const role = () => $('#role').value;
+const puede = (accion) => ({
+  altaCliente:['recepcion','gerente','duenio'],
+  tasar:['usados'],
+  pagar:['caja'],
+  usados:['usados'],
+  aprobar:['gerente','duenio'],
+  pedirDesc:['vendedor'],
+  entregar:['gerente','duenio'],
+  alta0km:['admin'],
+  altaUsado:['usados'],
+  fin:['admin','caja','gerente','duenio'],
+  docs:['admin','gerente','duenio'],
+  facturar:['caja','admin'],
+}[accion]||[]).includes(role());
+const lockMsg = (quien) => `<div class="lock">🔒 Solo <b>${quien}</b> puede hacer esta acción. Cambiá el rol arriba a la derecha para probarlo.</div>`;
+
+// ---------- Alertas ----------
+function calcularAlertas(){
+  const A=[];
+  S.clientes.forEach(c=>{
+    if(['Vendido','Entregado'].includes(c.estado) && c.usado){
+      const t=S.tasaciones.find(t=>t.cliente===c.id);
+      if(!t || t.resultado!=='Tomado') A.push({nivel:'bad',vend:c.vendedor,tipo:'Usado declarado que no entró',txt:`${c.nombre} declaró un ${c.modeloUsado} (${c.patente}) y compró el 0km sin entregarlo.`,acc:'Pedir informe de dominio de la patente y llamar al cliente.'});
+    }
+  });
+  S.pagos.filter(p=>p.tercero).forEach(p=>{
+    const c=cli(p.cliente);
+    A.push({nivel:'bad',vend:c.vendedor,tipo:'Pago de un tercero',txt:`${p.pagador} pagó ${money(p.monto)} de la operación de ${c.nombre} (recibo ${p.id}).`,acc:'Verificar quién es el tercero y su relación con el cliente y el vendedor.'});
+  });
+  S.usados.filter(u=>u.estado==='Vendido').forEach(u=>{
+    const d=dias(u.ingreso,u.venta);
+    if(d<=3 && u.precio<u.mercado*0.92) A.push({nivel:'warn',vend:vendDeUsado(u),tipo:'Usado vendido rápido y barato',txt:`${u.modelo} (${u.patente}) se vendió en ${d} día(s) a ${money(u.precio)} con mercado en ${money(u.mercado)}. ${u.ofertas} oferta(s) registrada(s).`,acc:'Revisar quién es el comprador y por qué se vendió debajo del mercado.'});
+  });
+  S.usados.filter(u=>u.titular08==='Otro (tercero)').forEach(u=>A.push({nivel:'bad',vend:'Usados',tipo:'08 a nombre de un tercero',txt:`${u.modelo} (${u.patente}) tomado en parte de pago tiene el 08 firmado a nombre de otra persona. ${u.origen||''}`,acc:'No puede entrar al stock. Averiguar quién es el tercero.'}));
+  S.usados.filter(u=>u.estado==='Pendiente de ingreso'&&u.costo<u.mercado*0.88).forEach(u=>A.push({nivel:'warn',vend:'Usados',tipo:'Toma muy por debajo del mercado',txt:`${u.modelo} (${u.patente}) se tomó a ${money(u.costo)} con mercado en ${money(u.mercado)}.`,acc:'Requiere aprobación del gerente.'}));
+  S.clientes.filter(c=>c.estado==='Perdido'&&(c.usado||(c.motivo||'').includes('usado'))).forEach(c=>A.push({nivel:'warn',vend:c.vendedor,tipo:'No vendido con usado declarado',txt:`${c.nombre} tenía ${c.modeloUsado||'un usado'} ${c.patente?'('+c.patente+')':''} y no compró. Motivo del vendedor: ${c.motivo||'sin motivo'}.`,acc:'Llamado de calidad desde la empresa: confirmar motivo y qué hizo con el usado.'}));
+  S.clientes.filter(c=>c.estado==='Venta informada').forEach(c=>A.push({nivel:'warn',vend:c.vendedor,tipo:'Venta informada sin seña',txt:`${c.vendedor} informó la venta a ${c.nombre}, pero Caja todavía no registró la seña.`,acc:'Si pasan más de 24 h, llamar al cliente y preguntar si pagó y a quién.'}));
+  const cont={};
+  [...S.usados.filter(u=>u.comprador).map(u=>u.comprador),...S.pagos.filter(p=>p.tercero).map(p=>p.pagador)].forEach(n=>cont[n]=(cont[n]||0)+1);
+  Object.entries(cont).filter(([,n])=>n>=2).forEach(([n,k])=>A.push({nivel:'bad',vend:'Lucas Gómez',tipo:'Tercero que se repite',txt:`"${n}" aparece ${k} veces entre compradores de usados y pagadores de terceros.`,acc:'Cruzar con los clientes de cada vendedor.'}));
+  S.encuestas.forEach(e=>{
+    const c=cli(e.cliente);
+    if(e.afuera) A.push({nivel:'bad',vend:c.vendedor,tipo:'Encuesta postventa',txt:`${c.nombre} dice: "${e.autoAnterior}". Seña declarada: ${e.sena}.`,acc:'Comparar con los pagos registrados: la seña en efectivo al vendedor no figura en Caja.'});
+  });
+  S.descuentos.filter(d=>d.estado==='Pendiente').forEach(d=>A.push({nivel:'warn',vend:d.vendedor,tipo:'Descuento pendiente',txt:`${money(d.monto)} para ${cli(d.cliente).nombre}: "${d.motivo}".`,acc:'Aprobar o rechazar en la pestaña Cierre.'}));
+  S.clientes.filter(c=>c.estado==='Reservado').forEach(c=>{
+    if(!S.pagos.some(p=>p.cliente===c.id && p.concepto==='Seña')) A.push({nivel:'warn',vend:c.vendedor,tipo:'Reserva sin seña en Caja',txt:`${c.nombre} figura reservado pero no hay seña registrada.`,acc:'Confirmar con el cliente si pagó y a quién.'});
+  });
+  [...S.unidades,...S.usados].filter(u=>u.precioPend).forEach(u=>A.push({nivel:'warn',vend:u.precioPend.quien,tipo:'Baja de precio pendiente',txt:`${descU(u)}: ${money(u.precioPend.de)} → ${money(u.precioPend.a)}. Motivo: ${u.precioPend.mot}.`,acc:'Aprobar o rechazar desde la Ficha de la unidad (pestaña Stock).'}));
+  return A;
+}
+function vendDeUsado(u){const t=S.tasaciones.find(t=>t.patente===u.patente);return t?cli(t.cliente).vendedor:'—';}
+
+// ---------- Vistas ----------
+const TABS=[
+  ['inicio','Inicio'],['tablero','Tablero del vendedor'],['stock','Stock'],['altas','Alta de stock'],['clientes','Ingreso de clientes'],['tasaciones','Tasaciones'],['pagos','Reservas y pagos'],['financiacion','Financiación'],['comisiones','Comisiones'],
+  ['usados','Usados en stock'],['cierre','Cierre y entrega'],['documentacion','Documentación'],['postventa','Postventa'],['alertas','Panel del dueño'],['reportes','Reportes'],['auditoria','Historial'],['usuarios','Usuarios'],
+];
+let tab='inicio';
+let tabVend='Lucas Gómez';
+let stockFiltro={tipo:'Todos',estado:'Todos',q:''};
+const ROLES={
+  duenio:{n:'Dueño',tabs:'*',si:'Ve todo: indicadores por vendedor, alertas y movimientos de todas las áreas. Aprueba descuentos.',no:'No necesita cargar nada: controla.'},
+  gerente:{n:'Gerente',tabs:'*',si:'Aprueba descuentos, envía estados de cuenta, entrega unidades y ve las alertas.',no:'No cobra ni tasa.'},
+  admin:{n:'Administración',tabs:['inicio','stock','altas','pagos','financiacion','documentacion'],si:'Da de alta los 0km, factura, tramita financiaciones y documentación.',no:'No cobra, no tasa ni carga usados.'},
+  recepcion:{n:'Recepción',tabs:['inicio','stock','clientes'],si:'Carga al cliente en el primer contacto, con la pregunta del usado. El sistema asigna el vendedor.',no:'No ve pagos, tasaciones ni el panel del dueño.'},
+  vendedor:{n:'Vendedor (Lucas Gómez)',tabs:['tablero','stock','clientes','pagos','financiacion','comisiones','cierre'],si:'Ve solo sus clientes y el stock. Puede pedir descuentos.',no:'No puede cobrar, tasar, vender usados, aprobar descuentos ni ver alertas.'},
+  caja:{n:'Caja',tabs:['inicio','stock','pagos','financiacion','cierre'],si:'Es la única que registra pagos y emite facturas. Cada pago bloquea la unidad y le avisa al cliente por WhatsApp.',no:'No tasa ni vende usados.'},
+  usados:{n:'Usados / Tasación',tabs:['inicio','stock','altas','tasaciones','usados'],si:'Es el único que tasa y vende usados, con el 08 a nombre de la agencia.',no:'No cobra ni ve el panel del dueño.'},
+};
+const tabsRol=()=>{const t=ROLES[role()].tabs;return t==='*'?TABS:TABS.filter(([k])=>t.includes(k));};
+function renderNav(){
+  const n=calcularAlertas().length;
+  if(!tabsRol().some(([k])=>k===tab)) tab='inicio';
+  const r=ROLES[role()];
+  $('#rolebar').innerHTML=`<b>Viendo como: ${r.n}</b> · <span style="color:var(--ok)">✔ ${r.si}</span> <span style="color:var(--bad)">✖ ${r.no}</span>`;
+  $('#nav').innerHTML=tabsRol().map(([k,l])=>`<button class="${k===tab?'active':''}" onclick="go('${k}')">${l}${k==='alertas'?`<span class="badge">${n}</span>`:''}</button>`).join('');
+}
+function go(k){tab=k;render();window.scrollTo(0,0);}
+function render(){renderNav();$('#main').innerHTML=V[tab]();if(fichaKey)$('#modal').innerHTML=fichaHTML(fichaKey);}
+
+const AHORA=new Date('2026-11-13T22:00');
+const hsDesde=t=>(AHORA-new Date(t))/3600000;
+function subgrupos(mis){
+  const leads=mis.filter(c=>c.estado==='Lead nuevo');
+  const seg=mis.filter(c=>c.estado==='Consulta');
+  return {
+    leads:[
+      {k:'dem',ic:'⚠',l:'Demorados en la atención',color:'var(--bad)',lista:leads.filter(c=>hsDesde(c.asignado||c.fecha)>1),badge:'#e8513b'},
+      {k:'der',ic:'🕒',l:'Derivados recientemente',color:'var(--ink)',lista:leads.filter(c=>hsDesde(c.asignado||c.fecha)<=1),badge:'#6b7385'},
+      {k:'rec',ic:'＋',l:'Recepción',color:'var(--ok)',lista:leads.filter(c=>c.origen==='Salón'),badge:'#8cc152'},
+    ],
+    seg:[
+      {k:'atr',ic:'⏰',l:'Atrasados',color:'var(--bad)',lista:seg.filter(c=>c.prox&&c.prox<'2026-11-13'),badge:'#e8513b'},
+      {k:'hoy',ic:'📅',l:'Para hoy',color:'var(--ink)',lista:seg.filter(c=>c.prox==='2026-11-13'),badge:'#6b7385'},
+      {k:'pro',ic:'🗓',l:'Para los próximos días',color:'var(--ink)',lista:seg.filter(c=>c.prox&&c.prox>'2026-11-13'),badge:'#6b7385'},
+    ]};
+}
+function panel(tipo,titulo,bg,grupos){
+  if(!panAbierto[tipo])return '';
+  return `<div class="card" style="padding:0;margin-top:12px;overflow:hidden"><div style="background:${bg};color:#fff;padding:12px 16px;font-size:15px;font-weight:600">${titulo}</div>
+  ${grupos.map(g=>`<div style="border-top:1px solid var(--line)"><div onclick="subAbierto=subAbierto==='${g.k}'?null:'${g.k}';render()" style="display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;color:${g.color}"><span style="width:20px">${g.ic}</span><span style="flex:1">${g.l}</span><span style="background:${g.badge};color:#fff;border-radius:12px;min-width:24px;text-align:center;padding:2px 7px;font-size:12px;font-weight:700">${g.lista.length}</span></div>
+   ${subAbierto===g.k?`<div style="background:#fafbfc;padding:4px 16px 10px">${g.lista.length?g.lista.map(c=>`<div style="border-bottom:1px dashed var(--line);padding:7px 0"><div onclick="detAbierto=detAbierto==='${c.id}'?null:'${c.id}';detModo=null;render()" style="display:flex;gap:14px;cursor:pointer;align-items:center"><div style="font-weight:600;font-size:12.5px;white-space:nowrap">${tipo==='leads'?'Asignado hace '+Math.round(hsDesde(c.asignado||c.fecha))+' h':fmtF(c.prox)}</div><div style="flex:1"><b>👤 ${esc(c.nombre.toUpperCase())}</b></div><span style="color:var(--muted)">${detAbierto===c.id?'▴':'▾'}</span></div>${detAbierto===c.id?detalleOpp(c):''}</div>`).join(''):'<div class="hint">Sin casos.</div>'}</div>`:''}</div>`).join('')}</div>`;
+}
+function contactar(id){const c=cli(id);if(c.estado==='Lead nuevo'){c.estado='Consulta';c.prox='2026-11-15';toast('Lead pasado a seguimiento. Próximo contacto: 15/11.');}else{c.prox='2026-11-16';toast('Contacto registrado. Próximo: 16/11.');}render();}
+let detAbierto=null,detModo=null;
+function evs(c){if(!c.eventos)c.eventos=[{fecha:fmtF(c.fecha)+' 10:00',desc:'Alta de la oportunidad ('+c.origen+')',quien:c.origen==='Salón'?'Recepción':'Sistema'}];return c.eventos;}
+function detalleOpp(c){
+  const e=evs(c),ult=e[e.length-1],esV=role()==='vendedor';
+  const sec=(t,b)=>`<div style="margin-top:12px"><div style="font-size:15px;margin-bottom:4px">${t}</div><div style="color:var(--muted);font-size:13px;line-height:1.7">${b}</div></div>`;
+  return `<div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:6px 0 10px">
+   <div style="display:flex;gap:14px;flex-wrap:wrap">
+    <div style="flex:1;min-width:200px">
+     ${sec('Cliente',`— <b>Descripción:</b> ${esc(c.nombre.toUpperCase())}<br>— <b>Celular:</b> <span style="color:var(--brand)">${esc(c.tel)}</span>${c.usado?`<br>— <b>Usado declarado:</b> ${esc(c.modeloUsado)} (${esc(c.patente)})`:''}`)}
+     ${sec('Origen','— '+c.origen)}
+     ${sec('Próxima acción',`— <b>Fecha:</b> ${fmtF(c.prox)||'—'}${c.proxHora?' '+c.proxHora:''}<br>— <b>Detalle:</b> ${esc(c.proxDetalle||'Realizar seguimiento')}`)}
+     ${sec('Último evento',`— <b>Fecha:</b> ${esc(ult.fecha)}<br>— <b>Descripción:</b> ${esc(ult.desc)}`)}
+     ${sec('Tipo','— <b>'+(c.tipo||'0km')+'</b>')}
+    </div>
+    <div style="width:200px;display:flex;flex-direction:column;gap:8px">
+     <div style="position:relative"><button class="btn sm" style="padding:9px;width:100%" onclick="detModo=detModo==='menu'?null:'menu';render()" ${esV?'':'disabled'}>📋 Atender ▾</button>
+      ${detModo==='menu'?`<div style="margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.12)">
+       <div class="mi" onclick="abrirSeg('${c.id}')">Realizar seguimiento</div>
+       <div class="mi" onclick="abrirWa('${c.id}')">💬 Usar mi WhatsApp</div>
+       <div class="mi" onclick="abrirResp('${c.id}')">📝 Cargar respuesta</div></div>`:''}</div>
+     <button class="btn sm ghost" style="padding:9px" onclick="go('clientes')">Ver cliente</button>
+     <button class="btn sm" style="padding:9px;background:#5cb85c" onclick="informarVenta('${c.id}')" ${esV?'':'disabled'}>✔ Vendido</button>
+     <button class="btn sm red" style="padding:9px" onclick="detModo=detModo==='nc'?null:'nc';render()" ${esV?'':'disabled'}>✖ No compró</button>
+    </div>
+   </div>
+   ${detModo==='nc'?`<div style="background:var(--bad-soft);border-radius:8px;padding:10px;margin-top:10px"><label>Motivo (obligatorio)</label><select class="f" id="ncMot"><option value="">— elegir —</option><option>Precio</option><option>Compró en otra agencia</option><option>No le aprobaron la financiación</option><option>Vendió su usado por su cuenta</option><option>Ya no responde</option><option>Otro</option></select><div class="hint">La empresa llama a todos los no vendidos para confirmar el motivo.</div><button class="btn sm red" style="margin-top:8px" onclick="noCompro('${c.id}')">Confirmar</button></div>`:''}
+   ${chatDe(c).length?`<div style="margin-top:12px"><div style="font-size:15px;margin-bottom:4px">Conversación de WhatsApp (${chatDe(c).length} mensajes)</div><div style="background:#efeae2;border-radius:8px;padding:8px 10px;max-height:180px;overflow:auto">${burbujas(c)}</div></div>`:''}
+   <details style="margin-top:12px"><summary style="color:var(--brand);cursor:pointer">＋ Ver historial completo de acciones (${e.length})</summary>
+    <table style="margin-top:6px">${e.slice().reverse().map(x=>`<tr><td style="white-space:nowrap">${esc(x.fecha)}</td><td>${esc(x.desc)}</td><td><small>${esc(x.quien||'')}</small></td></tr>`).join('')}</table></details>
+  </div>`;
+}
+function atender(id){const c=cli(id);const acc=$('#atAcc').value,com=$('#atCom').value,px=$('#atProx').value;
+  evs(c).push({fecha:'13/11/2026 22:00',desc:acc+(com?' – '+com:''),quien:c.vendedor});
+  if(c.estado==='Lead nuevo')c.estado='Consulta';c.prox=px;c.proxDetalle='Seguimiento: '+(com||acc);detModo=null;toast('Acción registrada. Próximo contacto: '+fmtF(px));render();}
+
+function cerrarModal(){fichaKey=null;$('#modal').innerHTML='';}
+function fechaRapida(v){const m={hoy:'2026-11-13T18:00',mm:'2026-11-14T11:00',mt:'2026-11-14T17:00',d3:'2026-11-16T11:00',sem:'2026-11-20T11:00'}[v];if(m)$('#sgF').value=m;}
+function abrirSeg(id){const c=cli(id);detModo=null;render();
+ $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md"><div class="hd">Realizar seguimiento · ${esc(c.nombre)}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
+ <div class="bx"><h4>DETALLAR ACCIÓN REALIZADA</h4><b>Comentario</b>
+  <div class="rad" style="margin:8px 0">${['GENERAL','LLAMADO','MAIL','SMS','VISITA','WHATSAPP'].map((t,i)=>`<label><input type="radio" name="sgT" value="${t}" ${i?'':'checked'}>${t}</label>`).join('')}</div>
+  <textarea id="sgC" maxlength="1990" placeholder="Qué hablaste con el cliente (obligatorio)" oninput="document.getElementById('sgN').textContent=this.value.length"></textarea><div class="hint" style="text-align:right"><span id="sgN">0</span> / 1990</div></div>
+ <div class="bx"><h4>AGENDAR PRÓXIMA ACCIÓN</h4><b>Fecha</b>
+  <div style="display:flex;gap:10px;margin:6px 0 12px;flex-wrap:wrap"><select class="f" style="flex:1;min-width:180px" onchange="fechaRapida(this.value)"><option value="mm">Mañana a la mañana</option><option value="mt">Mañana a la tarde</option><option value="hoy">Hoy más tarde</option><option value="d3">En 3 días</option><option value="sem">En una semana</option><option value="x">Personalizada</option></select><input id="sgF" type="datetime-local" value="2026-11-14T11:00" style="flex:1;min-width:180px"></div>
+  <b>Acción</b><div style="display:flex;gap:0;margin-top:6px"><select class="f" id="sgA" style="width:40%;border-radius:8px 0 0 8px"><option>Llamado</option><option>WhatsApp</option><option>Mail</option><option>Visita al salón</option><option>Enviar cotización</option><option>Prueba de manejo</option></select><input id="sgD" maxlength="80" value="Realizar seguimiento" style="border-radius:0 8px 8px 0"></div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:14px;color:var(--ink)"><input type="checkbox" id="sgCal" style="width:auto">Agendar en mi calendario</label>
+  <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="sgProx" style="width:auto">Este caso está próximo a ser vendido</label></div>
+ <div style="margin:0 18px"><a href="#" onclick="event.preventDefault();const n=document.getElementById('nec');n.style.display=n.style.display==='none'?'block':'none'" style="color:var(--brand)">Ingresar necesidades del cliente</a>
+  <div id="nec" style="display:none" class="bx"><label>Modelo de interés</label><input id="ncMod" value="${esc(c.interes||'')}"><label>Forma de pago</label><select class="f" id="ncPago"><option>Contado</option><option>Financiado</option><option>Plan de ahorro</option></select>
+   <label>¿Entrega usado?</label>${c.usado?`<div style="font-size:13px">Sí — ${esc(c.modeloUsado)} (${esc(c.patente)}) <small style="color:var(--muted)">· ya declarado, no se puede quitar</small></div>`:`<select class="f" id="ncUs" onchange="document.getElementById('ncUB').style.display=this.value==='si'?'block':'none'"><option value="no">No</option><option value="si">Sí</option></select><div id="ncUB" style="display:none"><label>Patente (obligatoria)</label><input id="ncPat"><label>Modelo y año</label><input id="ncUM"></div>`}</div></div>
+ <div class="ft"><button class="btn" style="background:#5cb85c;margin:0" onclick="guardarSeg('${c.id}')">Guardar</button></div></div></div>`;}
+function guardarSeg(id){const c=cli(id);const com=$('#sgC').value.trim(),f=$('#sgF').value;
+ if(com.length<10){toast('Detallá lo que hiciste (mínimo 10 caracteres).');return;}
+ if(!f||f<'2026-11-13T22:00'){toast('La próxima acción tiene que ser en el futuro.');return;}
+ const tipo=document.querySelector('input[name=sgT]:checked').value;
+ const us=$('#ncUs');if(us&&us.value==='si'){const p=$('#ncPat').value.trim();if(!p){toast('Si entrega usado, la patente es obligatoria.');return;}c.usado=true;c.patente=p;c.modeloUsado=$('#ncUM').value;S.tasaciones.push({id:'T'+(S.tasaciones.length+1),cliente:id,patente:p,modelo:c.modeloUsado,tasado:null,mercado:12000000,tasador:'',fecha:'2026-11-13',resultado:'Pendiente'});}
+ if($('#ncMod')&&$('#ncMod').value)c.interes=$('#ncMod').value;
+ evs(c).push({fecha:'13/11/2026 22:00',desc:tipo+' – '+com,quien:c.vendedor});
+ if(c.estado==='Lead nuevo')c.estado='Consulta';
+ c.prox=f.slice(0,10);c.proxHora=f.slice(11);c.proxDetalle=$('#sgA').value+': '+$('#sgD').value;
+ if($('#sgProx').checked){c.estado='Reservado'===c.estado?c.estado:'Próximo';}
+ cerrarModal();detAbierto=null;toast('Seguimiento guardado. Próxima acción: '+fmtF(c.prox)+' '+c.proxHora+(us&&us.value==='si'?' · Usado enviado a Tasación.':''));render();}
+function chatDe(c){if(!c.chat)c.chat=c.id==='C11'?[{de:'v',t:'Hola Gabriel, ¿pudiste ver la cotización del Cronos?',h:'05/11 10:12'},{de:'c',t:'Sí, me interesa pero quiero ver si me aprueban el crédito',h:'05/11 18:40'}]:[];return c.chat;}
+function burbujas(c){return chatDe(c).map(m=>`<div style="display:flex;justify-content:${m.de==='v'?'flex-end':'flex-start'};margin:4px 0"><div style="max-width:75%;background:${m.de==='v'?'#d9fdd3':'#fff'};padding:7px 10px;border-radius:8px;box-shadow:0 1px 1px rgba(0,0,0,.08);font-size:13.5px">${esc(m.t)}<div style="font-size:10.5px;color:#667;text-align:right;margin-top:2px">${m.h}${m.de==='v'?' ✓✓':''}</div></div></div>`).join('')||'<div class="hint" style="text-align:center">Todavía no hay mensajes.</div>';}
+function abrirWa(id){const c=cli(id);detModo=null;render();
+ $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md"><div class="hd" style="background:#075e54">💬 ${esc(c.nombre)} · ${esc(c.tel)}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
+ <div style="background:#efeae2;padding:12px 16px;max-height:340px;overflow:auto" id="waBox">${burbujas(c)}</div>
+ <div style="display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line)"><input id="waT" placeholder="Escribí un mensaje" onkeydown="if(event.key==='Enter')enviarWa('${c.id}')"><button class="btn" style="background:#25d366;margin:0" onclick="enviarWa('${c.id}')">Enviar</button></div>
+ <div class="hint" style="padding:0 16px 14px">Sale desde <b>la línea de WhatsApp de ${esc(c.vendedor)}</b>, conectada al CRM. Todo lo que se manda y se recibe queda grabado en la ficha del cliente, aunque el vendedor borre el chat del celular o se vaya de la empresa.</div></div></div>`;
+ const bx=$('#waBox');bx.scrollTop=bx.scrollHeight;}
+function enviarWa(id){const c=cli(id);const t=$('#waT').value.trim();if(!t)return;
+ chatDe(c).push({de:'v',t,h:'13/11 22:00'});evs(c).push({fecha:'13/11/2026 22:00',desc:'WHATSAPP enviado – '+t,quien:c.vendedor});
+ $('#waBox').innerHTML=burbujas(c);$('#waT').value='';$('#waBox').scrollTop=9999;
+ setTimeout(()=>{const r='Dale, gracias. Te confirmo mañana.';chatDe(c).push({de:'c',t:r,h:'13/11 22:01'});evs(c).push({fecha:'13/11/2026 22:01',desc:'WHATSAPP recibido – '+r,quien:'Cliente'});
+  const bx=$('#waBox');if(bx){bx.innerHTML=burbujas(c);bx.scrollTop=9999;}toast('💬 Respuesta del cliente guardada en la ficha');},1800);}
+function abrirResp(id){const c=cli(id);detModo=null;render();
+ $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md"><div class="hd">Cargar respuesta · ${esc(c.nombre)}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
+ <div class="bx"><h4>RESPUESTA DEL CLIENTE</h4><label>Por dónde respondió</label><select class="f" id="rsC"><option>WhatsApp</option><option>Llamado</option><option>Mail</option><option>Visita</option></select><label>Qué respondió</label><textarea id="rsT"></textarea></div>
+ <div class="ft"><button class="btn" style="background:#5cb85c;margin:0" onclick="guardarResp('${c.id}')">Guardar</button></div></div></div>`;}
+function guardarResp(id){const c=cli(id);const t=$('#rsT').value.trim();if(!t){toast('Cargá qué respondió el cliente.');return;}evs(c).push({fecha:'13/11/2026 22:00',desc:'Respuesta del cliente ('+$('#rsC').value+') – '+t,quien:c.vendedor});cerrarModal();toast('Respuesta guardada en el historial');render();}
+function informarVenta(id){const c=cli(id);c.estado='Venta informada';evs(c).push({fecha:'13/11/2026 22:00',desc:'Vendedor informa venta. Pendiente de seña en Caja.',quien:c.vendedor});detAbierto=null;detModo=null;
+  toast('Venta informada. Se confirma cuando <b>Caja</b> registre la seña: el vendedor no la puede cerrar solo.');render();}
+function noCompro(id){const c=cli(id);const m=$('#ncMot').value;if(!m){toast('Elegí el motivo.');return;}
+  c.estado='Perdido';c.motivo=m;evs(c).push({fecha:'13/11/2026 22:00',desc:'No compró – '+m,quien:c.vendedor});detAbierto=null;detModo=null;
+  toast(c.usado||m.includes('usado')?'Marcado como no vendido. ⚠ Tenía usado declarado: se genera alerta para llamarlo.':'Marcado como no vendido. Queda en la lista de llamados de calidad.');render();}
+let panAbierto={leads:false,seg:false},subAbierto=null;
+const V={
+inicio(){
+  const A=calcularAlertas();
+  return `<h2>Cómo funciona</h2>
+  <p class="lead">Cada área carga solo lo suyo. El vendedor vende, pero no toca plata, usados ni datos del cliente. Usá el selector <b>"Ver como"</b> para ver qué puede hacer cada rol.</p>
+  <div class="card" style="margin-bottom:16px"><h3>Circuito de una venta</h3>
+   <div class="flow"><span class="step">Recepción carga al cliente + usado</span><span class="arr">→</span><span class="step">Sistema asigna vendedor</span><span class="arr">→</span><span class="step">Usados tasa</span><span class="arr">→</span><span class="step">Caja cobra la seña</span><span class="arr">→</span><span class="step">WhatsApp automático al cliente</span><span class="arr">→</span><span class="step">Gerente aprueba descuento</span><span class="arr">→</span><span class="step">Estado de cuenta al cliente</span><span class="arr">→</span><span class="step">Entrega</span><span class="arr">→</span><span class="step">Encuesta postventa</span></div></div>
+  <div class="grid g4">
+   <div class="card"><div class="kpi">${S.clientes.length}</div><div class="kpi-l">Clientes registrados</div></div>
+   <div class="card"><div class="kpi">${S.unidades.filter(u=>u.estado!=='Disponible').length}</div><div class="kpi-l">Unidades vendidas o reservadas</div></div>
+   <div class="card"><div class="kpi">${S.pagos.length}</div><div class="kpi-l">Pagos registrados por Caja</div></div>
+   <div class="card"><div class="kpi" style="color:var(--bad)">${A.length}</div><div class="kpi-l">Alertas abiertas</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+   <div class="card"><h3>Qué hueco cierra cada módulo</h3><table>
+    <tr><td><b>Ingreso de clientes</b></td><td>El contacto y el usado quedan registrados en la empresa, no en el celular del vendedor.</td></tr>
+    <tr><td><b>Tasaciones</b></td><td>Tasa usados, con referencia de mercado. Se ve quién tasó y no entregó.</td></tr>
+    <tr><td><b>Reservas y pagos</b></td><td>Solo Caja cobra. El cliente recibe confirmación automática.</td></tr>
+    <tr><td><b>Usados en stock</b></td><td>08 a nombre de la agencia y bajas de precio aprobadas por el gerente.</td></tr>
+    <tr><td><b>Cierre</b></td><td>Descuentos aprobados y estado de cuenta directo al cliente.</td></tr>
+    <tr><td><b>Postventa</b></td><td>El cliente cuenta cómo pagó y qué hizo con su auto.</td></tr>
+   </table></div>
+   <div class="card"><h3>Últimos mensajes automáticos al cliente</h3><div class="sub">Salen del número de la empresa, no del vendedor.</div>
+    ${S.mensajes.slice(0,4).map(m=>`<div class="wa"><div class="meta">${fmtF(m.fecha)} · para ${esc(m.a)}</div>${esc(m.txt)}</div>`).join('')}
+   </div>
+  </div>`;
+},
+tablero(){
+  const esV=role()==='vendedor';
+  const v=esV?'Lucas Gómez':tabVend;
+  const mis=S.clientes.filter(c=>c.vendedor===v);
+  const n=e=>mis.filter(c=>e.includes(c.estado)).length;
+  const llamados=mis.filter(c=>c.estado==='Entregado'&&!S.encuestas.some(e=>e.cliente===c.id)).length;
+  const rank=VENDEDORES.map(x=>({x,n:S.clientes.filter(c=>c.vendedor===x&&['Vendido','Entregado'].includes(c.estado)).length})).sort((a,b)=>b.n-a.n);
+  const pos=rank.findIndex(r=>r.x===v)+1;
+  const sg=subgrupos(mis);
+  const tile=(ic,num,lbl,bg,fg,goTab,act)=>`<div class="card" onclick="${act||(goTab?`go('${goTab}')`:'')}" style="cursor:${goTab||act?'pointer':'default'};background:${bg};color:${fg};border:0;display:flex;justify-content:space-between;align-items:center;min-height:120px;box-shadow:0 2px 6px rgba(0,0,0,.08)"><div style="font-size:38px">${ic}</div><div style="text-align:right"><div style="font-size:44px;font-weight:700;line-height:1">${num}</div><div style="font-size:15px;margin-top:6px">${lbl}</div></div></div>`;
+  const disp=S.unidades.filter(u=>u.estado==='Disponible').map(u=>({t:'0km',d:u.modelo+' '+u.color,p:u.precio})).concat(S.usados.filter(u=>u.estado==='En stock').map(u=>({t:'Usado',d:u.modelo+' · '+u.patente,p:u.lista||u.mercado})));
+  return `<div style="display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:10px;margin-bottom:16px"><div><h2>Ventas <span style="font-weight:400;color:var(--muted);font-size:16px">Tablero del vendedor</span></h2></div>
+   ${esV?`<b>${v}</b>`:`<div><label>Vendedor</label><select class="f" style="width:200px" onchange="tabVend=this.value;render()">${VENDEDORES.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select></div>`}</div>
+  <div class="grid tb" style="gap:18px">
+   <div>${tile('➜]',n(['Lead nuevo']),'Leads nuevos','#f4f4f4','#1c2230','',"panAbierto.leads=!panAbierto.leads;subAbierto=null;render()")}${panel('leads','Leads nuevos','#f3c04f',sg.leads)}</div>
+   <div>${tile('📂',n(['Consulta']),'Oportunidades en seguimiento','#6fcff5','#fff','',"panAbierto.seg=!panAbierto.seg;subAbierto=null;render()")}${panel('seg','Oportunidades en seguimiento','#6fcff5',sg.seg)}</div>
+   <div class="card" style="grid-row:span 2">
+    <button class="btn" style="width:100%;margin:0 0 10px;background:#5cb85c" onclick="go('clientes')">＋ Crear oportunidad</button>
+    <button class="btn ghost" style="width:100%;margin:0 0 10px" onclick="go('stock')">🚗 Ver stock completo</button>
+    <button class="btn ghost" style="width:100%;margin:0 0 10px" onclick="go('cierre')">％ Pedir descuento</button>
+    <div class="hint" style="margin-top:4px">Las oportunidades nuevas quedan registradas en la empresa, con la pregunta del usado obligatoria. Teléfono y usado no se pueden editar después.</div>
+   </div>
+   ${tile('🌡',n(['Reservado','Venta informada','Próximo']),'Próximos a ser vendidos','#f4f4f4','#1c2230','pagos')}
+   ${tile('$',n(['Vendido','Entregado']),'Vendidos','#a8d672','#fff','')}
+   ${tile('👎',n(['Perdido']),'No vendidos','#e8513b','#fff','clientes')}
+   ${tile('📞',llamados,'Llamados post entrega','#f4f4f4','#1c2230',esV?'':'postventa')}
+   <div class="card" style="background:#3a4a45;color:#fff;border:0">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,.2);padding-bottom:8px"><span style="font-size:24px">🏆 Ranking</span><span style="font-size:28px;font-weight:700">${pos}°</span></div>
+    ${rank.map((r,i)=>`<div style="text-align:center;margin-top:8px;${r.x===v?'font-weight:700;font-size:15px':'opacity:.8'}">${i+1} ${r.x} (${r.n} ventas)</div>`).join('')}
+   </div>
+  </div>
+  <div class="card" style="margin-top:18px"><h3>Stock disponible para vender</h3><div class="sub">0km y usados juntos. El vendedor ve todo, pero no puede modificar nada.</div>
+   <table><tr><th>Tipo</th><th>Unidad</th><th>Precio</th></tr>${disp.map(d=>`<tr><td><span class="pill ${d.t==='0km'?'p-info':'p-mute'}">${d.t}</span></td><td>${esc(d.d)}</td><td>${money(d.p)}</td></tr>`).join('')}</table>
+   <button class="btn sm ghost" style="margin-top:10px" onclick="go('stock')">Ver stock completo con filtros →</button></div>`;
+},
+stock(){
+  const items=[
+    ...S.unidades.map(u=>({tipo:'0km',desc:u.modelo+' '+u.color,id:u.vin||u.id,key:u.id,estado:u.estado,valor:u.precio,cliente:u.cliente?cli(u.cliente).nombre:'',dias:null,origen:u.origen})),
+    ...S.usados.map(u=>({tipo:'Usado',desc:u.modelo,id:u.patente,key:u.id,estado:u.estado,valor:u.precio||u.lista||u.mercado,cliente:u.comprador||'',dias:u.ingreso?dias(u.ingreso,u.venta||'2026-11-13'):null,origen:u.origen||'Toma de 0km'})),
+  ];
+  const f=stockFiltro;
+  const vis=items.filter(i=>(f.tipo==='Todos'||i.tipo===f.tipo)&&(f.estado==='Todos'||i.estado===f.estado)&&(i.desc+' '+i.id+' '+i.cliente).toLowerCase().includes(f.q.toLowerCase()));
+  const c=(t,e)=>items.filter(i=>i.tipo===t&&(!e||i.estado===e)).length;
+  const valor=items.filter(i=>['Disponible','En stock'].includes(i.estado)).reduce((a,i)=>a+i.valor,0);
+  const estados=['Todos',...new Set(items.map(i=>i.estado))];
+  const pe=e=>({Disponible:'p-ok','En stock':'p-ok',Reservada:'p-warn','Pendiente de ingreso':'p-warn','Pendiente de recepción':'p-warn',Bloqueada:'p-bad',Vendida:'p-mute',Vendido:'p-mute'}[e]||'p-info');
+  return `<h2>Stock</h2><p class="lead">Todas las unidades, 0km y usados, en un solo lugar. Nadie puede borrar una unidad: solo cambia de estado.</p>
+  <div class="grid g4" style="margin-bottom:16px">
+   <div class="card"><div class="kpi">${c('0km','Disponible')}</div><div class="kpi-l">0km disponibles</div></div>
+   <div class="card"><div class="kpi">${c('0km','Reservada')}</div><div class="kpi-l">0km reservados</div></div>
+   <div class="card"><div class="kpi">${c('Usado','En stock')} <span style="font-size:14px;color:var(--warn)">+${c('Usado','Pendiente de ingreso')} pend.</span></div><div class="kpi-l">Usados en stock</div></div>
+   <div class="card"><div class="kpi" style="font-size:20px">${money(valor)}</div><div class="kpi-l">Valor del stock disponible</div></div>
+  </div>
+  <div class="card">
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px">
+    <div><label>Tipo</label><select class="f" style="width:130px" onchange="stockFiltro.tipo=this.value;render()">${['Todos','0km','Usado'].map(o=>`<option ${o===f.tipo?'selected':''}>${o}</option>`).join('')}</select></div>
+    <div><label>Estado</label><select class="f" style="width:190px" onchange="stockFiltro.estado=this.value;render()">${estados.map(o=>`<option ${o===f.estado?'selected':''}>${o}</option>`).join('')}</select></div>
+    <div style="flex:1;min-width:200px"><label>Buscar (modelo, patente, cliente)</label><input id="stQ" value="${esc(f.q)}" oninput="stockFiltro.q=this.value;render();const e=document.getElementById('stQ');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div>
+   </div>
+   <table><tr><th>Tipo</th><th>Unidad</th><th>ID / Patente</th><th>Estado</th><th>Precio / valor</th><th>Días en stock</th><th>Cliente / comprador</th><th>Origen</th><th></th></tr>
+   ${vis.map(i=>`<tr><td><span class="pill ${i.tipo==='0km'?'p-info':'p-mute'}">${i.tipo}</span></td><td><b>${esc(i.desc)}</b></td><td>${esc(i.id)}</td><td><span class="pill ${pe(i.estado)}">${i.estado}</span></td><td>${money(i.valor)}</td><td>${i.dias??'—'}</td><td>${esc(i.cliente||'—')}</td><td><small>${esc(i.origen||'Fábrica')}</small></td><td><button class="btn sm ghost" onclick="ficha('${i.key}')">Ficha</button></td></tr>`).join('')||'<tr><td colspan="8" style="color:var(--muted)">Sin resultados</td></tr>'}
+   </table><div class="hint">${role()==='vendedor'?'El vendedor ve el stock pero no puede crear, editar ni borrar unidades.':'Tocá <b>Ficha</b> para ver precio, cambios de precio, gastos e historial de cada unidad. Las unidades se cargan en la pestaña Alta de stock: los 0km los da de alta Administración y los usados, el sector de Usados.'}</div></div>`;
+},
+altas(){
+  if(!altaTipo)altaTipo=role()==='usados'?'usado':'0km';
+  const es0=altaTipo==='0km';const ok=es0?puede('alta0km'):puede('altaUsado');const cols=es0?COLS0:COLSU;
+  const pendRec=S.unidades.filter(u=>u.estado==='Pendiente de recepción');
+  return `<h2>Alta de stock</h2><p class="lead">Las unidades entran de a una o importando un Excel. Ninguna se puede borrar: cada alta queda registrada con quién la cargó y cuándo.</p>
+  <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+   <button class="btn ${es0?'':'ghost'}" style="margin:0" onclick="altaTipo='0km';imp=null;render()">0km · lo carga Administración</button>
+   <button class="btn ${es0?'ghost':''}" style="margin:0" onclick="altaTipo='usado';imp=null;render()">Usados · lo carga Usados</button></div>
+  ${ok?'':lockMsg(es0?'Administración':'Usados / Tasación')}
+  <div class="grid g2" style="align-items:start">
+   <div class="card"><h3>Alta manual por unidad</h3><div class="sub">${es0?'Con los datos de la factura o el remito de fábrica.':'Con fotos, km y el 08. Si el 08 está a nombre de la concesionaria y hay fotos, entra directo a stock; si no, queda como Pendiente de ingreso.'}</div>
+    <form onsubmit="${es0?'alta0km(event)':'altaUsado(event)'}">${campos(cols,es0?'a0_':'au_')}
+    ${es0?'':'<label>Fotos (mínimo 1)</label><input type="file" id="au_fotos" accept="image/*" multiple>'}
+    <button class="btn" ${ok?'':'disabled'}>Dar de alta</button></form></div>
+   <div class="card"><h3>Importar desde Excel</h3><div class="sub">Para cargar muchas unidades juntas. Acepta .xlsx, .xls o .csv.</div>
+    <ol style="margin:0 0 10px 18px;padding:0;line-height:1.8;font-size:13px"><li>Copiá la plantilla y pegala en un Excel nuevo, en la celda A1.</li><li>Completá una fila por unidad.</li><li>Subí el archivo: el sistema revisa cada fila antes de importar.</li></ol>
+    <button class="btn sm ghost" onclick="copiarPlantilla()">Copiar plantilla ${es0?'0km':'usados'}</button>
+    <div style="overflow-x:auto;margin-top:10px"><table><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr><tr>${EJ[es0?'0km':'usado'][0].map(v=>`<td style="white-space:nowrap;color:var(--muted)">${esc(v)}</td>`).join('')}</tr></table></div>
+    <label>Archivo</label><input type="file" accept=".xlsx,.xls,.csv" onchange="leerArchivo(this)" ${ok?'':'disabled'}>
+    ${imp&&imp.tipo===altaTipo?vistaPrevia():''}
+   </div></div>
+  ${es0?`<div class="card" style="margin-top:16px"><h3>Pendientes de recepción (${pendRec.length})</h3><div class="sub">Dadas de alta pero todavía no llegaron a la playa. No se pueden vender hasta marcarlas como recibidas (llaves, kit, km y daños controlados).</div>
+   ${pendRec.length?`<div style="overflow-x:auto"><table><tr><th>Unidad</th><th>VIN</th><th>Motor</th><th>Precio</th><th>Alta</th><th></th></tr>${pendRec.map(u=>`<tr><td><b>${esc(u.modelo)}</b> <small>${esc(u.color)}</small></td><td>${esc(u.vin)}</td><td>${esc(u.motor)}</td><td style="white-space:nowrap">${money(u.precio)}</td><td><small>${esc(u.alta||'')}</small></td><td><button class="btn sm" onclick="recibir('${u.id}')" ${ok?'':'disabled'}>Marcar recibida</button></td></tr>`).join('')}</table></div>`:'<div class="hint">No hay unidades pendientes.</div>'}</div>`:''}`;
+},
+clientes(){
+  const esVend=role()==='vendedor';
+  const lista=esVend?S.clientes.filter(c=>c.vendedor==='Lucas Gómez'):S.clientes;
+  return `<h2>Ingreso de clientes</h2><p class="lead">El cliente se carga en el primer contacto, con la pregunta del usado. El sistema reparte al vendedor.</p>
+  <div class="grid g2">
+   <div class="card"><h3>Nuevo cliente</h3><div class="sub">Lo carga Recepción o entra solo desde la web / WhatsApp de la empresa.</div>
+    ${puede('altaCliente')?'':lockMsg('Recepción')}
+    <form onsubmit="altaCliente(event)">
+     <label>Nombre y apellido</label><input id="cNom" required placeholder="Ej: Ana López">
+     <label>Teléfono</label><input id="cTel" required placeholder="291 ...">
+     <label>Origen</label><select class="f" id="cOri"><option>Salón</option><option>WhatsApp</option><option>Web</option><option>Teléfono</option></select>
+     <label>¿Tiene usado para entregar?</label><select class="f" id="cUsado" onchange="document.getElementById('usadoBox').style.display=this.value==='si'?'block':'none'"><option value="no">No</option><option value="si">Sí</option></select>
+     <div id="usadoBox" style="display:none"><label>Patente</label><input id="cPat" placeholder="AA 123 BB"><label>Modelo y año</label><input id="cMod" placeholder="Ej: Gol 2018"></div>
+     <button class="btn" ${puede('altaCliente')?'':'disabled'}>Registrar y asignar vendedor</button>
+    </form></div>
+   <div class="card"><h3>${esVend?'Mis clientes':'Clientes'}</h3><div class="sub">${esVend?'El vendedor solo ve los suyos y no puede editar teléfono ni usado.':'Todos los contactos quedan en la empresa.'}</div>
+    <table><tr><th>Cliente</th><th>Vendedor</th><th>Usado</th><th>Estado</th></tr>
+    ${lista.map(c=>`<tr><td><b>${esc(c.nombre)}</b><br><small style="color:var(--muted)">${esc(c.tel)} · ${c.origen}</small></td><td>${c.vendedor}</td><td>${c.usado?`${esc(c.modeloUsado)}<br><small>${esc(c.patente)}</small>`:'<span class="pill p-mute">No</span>'}</td><td>${pillEstado(c.estado)}</td></tr>`).join('')}
+    </table></div>
+  </div>`;
+},
+tasaciones(){
+  const pend=S.tasaciones.filter(t=>t.resultado==='Pendiente');
+  return `<h2>Tasaciones</h2><p class="lead">Solo el sector de Usados tasa. Toda tasación queda guardada, se concrete o no.</p>
+  ${puede('tasar')?'':lockMsg('Usados / Tasación')}
+  ${pend.length?`<div class="card" style="margin-bottom:16px"><h3>Pendientes de tasar</h3>${pend.map(t=>`
+   <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:8px"><div style="flex:1;min-width:200px"><b>${esc(cli(t.cliente).nombre)}</b> — ${esc(t.modelo)} (${esc(t.patente)})<br><small style="color:var(--muted)">Referencia de mercado: ${money(t.mercado)}</small></div>
+   <div><label>Valor de toma</label><input id="tv_${t.id}" type="number" placeholder="Ej: 13500000" style="width:170px"></div>
+   <button class="btn sm" onclick="tasar('${t.id}')" ${puede('tasar')?'':'disabled'}>Guardar tasación</button></div>`).join('')}</div>`:''}
+  <div class="card"><h3>Historial de tasaciones</h3>
+  <table><tr><th>Cliente</th><th>Vendedor</th><th>Usado</th><th>Tasado</th><th>Mercado</th><th>Dif.</th><th>Resultado</th></tr>
+  ${S.tasaciones.filter(t=>t.resultado!=='Pendiente').map(t=>{const c=cli(t.cliente);const dif=t.tasado?((t.tasado/t.mercado-1)*100):0;const flag=t.resultado==='No tomado'&&['Vendido','Entregado'].includes(c.estado);
+   return `<tr class="${flag?'row-flag':''}"><td>${esc(c.nombre)}</td><td>${c.vendedor}</td><td>${esc(t.modelo)}<br><small>${esc(t.patente)}</small></td><td>${money(t.tasado)}</td><td>${money(t.mercado)}</td><td><span class="pill ${dif<-12?'p-bad':dif<-5?'p-warn':'p-ok'}">${dif.toFixed(0)}%</span></td><td>${t.resultado==='Tomado'?'<span class="pill p-ok">Tomado</span>':'<span class="pill p-bad">No tomado</span>'}${flag?'<br><small style="color:var(--bad)">Compró igual el 0km</small>':''}</td></tr>`}).join('')}
+  </table><div class="hint">En rojo: el cliente tasó, no entregó el usado y compró igual. Es el caso del usado que se vende antes de entrar.</div></div>`;
+},
+pagos(){
+  const reservables=S.clientes.filter(c=>['Consulta','Reservado','Vendido','Venta informada','Próximo'].includes(c.estado));
+  const disp=S.unidades.filter(u=>u.estado==='Disponible');
+  return `<h2>Reservas y pagos</h2><p class="lead">Solo Caja carga pagos. La unidad se bloquea cuando entra la seña, y el cliente recibe la confirmación al instante.</p>
+  <div class="grid g2">
+   <div class="card"><h3>Registrar pago</h3><div class="sub">Genera recibo numerado y avisa al cliente por WhatsApp.</div>
+    ${puede('pagar')?'':lockMsg('Caja')}
+    <form onsubmit="registrarPago(event)">
+     <label>Cliente</label><select class="f" id="pCli" onchange="document.getElementById('pUniBox').style.display=(uniDe(this.value)?'none':'block')">${reservables.map(c=>`<option value="${c.id}">${esc(c.nombre)} — ${c.vendedor}</option>`).join('')}</select>
+     <div id="pUniBox" style="display:${reservables[0]&&uniDe(reservables[0].id)?'none':'block'}"><label>Unidad a reservar</label><select class="f" id="pUni">${disp.map(u=>`<option value="${u.id}">${u.modelo} ${u.color} — ${money(u.precio)}</option>`).join('')}</select></div>
+     <label>Concepto</label><select class="f" id="pCon"><option>Seña</option><option>Saldo</option></select>
+     <label>Monto</label><input id="pMon" type="number" required placeholder="Ej: 1000000">
+     <label>Medio</label><select class="f" id="pMed"><option>Transferencia</option><option>Caja – efectivo</option><option>Cheque</option></select>
+     <label>¿Quién paga?</label><select class="f" id="pQui" onchange="document.getElementById('terBox').style.display=this.value==='ter'?'block':'none'"><option value="cli">El mismo cliente</option><option value="ter">Un tercero</option></select>
+     <div id="terBox" style="display:none"><label>Nombre / razón social del tercero</label><input id="pTer" placeholder="Obligatorio si paga otro"></div>
+     <button class="btn" ${puede('pagar')?'':'disabled'}>Registrar pago</button>
+    </form></div>
+   <div class="card"><h3>Stock 0km</h3><div class="sub">Una unidad solo pasa a "Reservada" con seña en Caja.</div>
+    <table><tr><th>Unidad</th><th>Precio</th><th>Estado</th></tr>
+    ${S.unidades.map(u=>`<tr><td>${u.modelo} <small>${u.color}</small>${u.cliente?`<br><small style="color:var(--muted)">${esc(cli(u.cliente).nombre)}</small>`:''}</td><td>${money(u.precio)}</td><td>${u.estado==='Disponible'?'<span class="pill p-ok">Disponible</span>':u.estado==='Reservada'?'<span class="pill p-warn">Reservada</span>':'<span class="pill p-mute">Vendida</span>'}</td></tr>`).join('')}
+    </table></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>Pagos registrados</h3>
+   <table><tr><th>Recibo</th><th>Fecha</th><th>Cliente</th><th>Concepto</th><th>Monto</th><th>Medio</th><th>Pagó</th></tr>
+   ${S.pagos.slice().reverse().map(p=>`<tr class="${p.tercero?'row-flag':''}"><td>${p.id}</td><td>${fmtF(p.fecha)}</td><td>${esc(cli(p.cliente).nombre)}</td><td>${p.concepto}</td><td>${money(p.monto)}</td><td>${p.medio}</td><td>${p.tercero?`<span class="pill p-bad">Tercero</span> ${esc(p.pagador)}`:esc(p.pagador)}</td></tr>`).join('')}
+   </table></div>`+facturacionHTML();
+},
+usados(){
+  const p=puede('usados');
+  const pend=S.usados.filter(u=>u.estado==='Pendiente de ingreso');
+  const stock=S.usados.filter(u=>u.estado==='En stock');
+  return `<h2>Usados en stock</h2><p class="lead">Ningún usado sale sin haber entrado. Si el comprador entrega otro usado, ese entra solo como "Pendiente de ingreso" y no se puede vender hasta completar acta y 08.</p>
+  <div class="card" style="margin-bottom:16px"><h3>Circuito del usado</h3>
+   <div class="flow"><span class="step">Tasación / toma</span><span class="arr">→</span><span class="step">Pendiente de ingreso</span><span class="arr">→</span><span class="step">Acta + fotos + 08 a nombre de la agencia</span><span class="arr">→</span><span class="step">En stock</span><span class="arr">→</span><span class="step">Vendido</span></div></div>
+  ${p?'':lockMsg('Usados')}
+  ${pend.length?`<div class="card" style="margin-bottom:16px;border-color:#f1e3a6"><h3>Pendientes de ingreso (${pend.length})</h3><div class="sub">Tomados en parte de pago. Todavía no se pueden vender.</div>
+   ${pend.map(u=>`<div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)"><div style="flex:1;min-width:220px"><b>${esc(u.modelo)}</b> (${esc(u.patente)}) <span class="pill p-warn">Pendiente</span><br><small style="color:var(--muted)">${esc(u.origen)} · toma ${money(u.costo)} · mercado ${money(u.mercado)}</small></div>
+   <div><label>Km</label><input id="ik_${u.id}" type="number" style="width:110px" placeholder="Ej: 85000"></div>
+   <div><label>08 firmado a nombre de</label><select class="f" id="i8_${u.id}" style="width:190px"><option value="">— elegir —</option><option>Concesionaria</option><option>Otro (tercero)</option></select></div>
+   <button class="btn sm" onclick="ingresar('${u.id}')" ${p?'':'disabled'}>Registrar ingreso</button></div>`).join('')}</div>`:''}
+  ${stock.length?`<div class="card" style="margin-bottom:16px"><h3>Vender usado</h3><div class="sub">Si el comprador entrega otro usado, cargalo acá: entra al stock como pendiente.</div>
+   ${stock.map(u=>{const d=dias(u.ingreso,'2026-11-13');return `<div style="padding:10px 0;border-top:1px solid var(--line)">
+   <div><b>${esc(u.modelo)}</b> (${esc(u.patente)})${u.origen?` <small style="color:var(--muted)">· ${esc(u.origen)}</small>`:''}<br><small style="color:var(--muted)">${d} día(s) en stock · ${u.ofertas} oferta(s) · mercado ${money(u.mercado)}</small></div>
+   <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:6px">
+    <div><label>Comprador</label><input id="uc_${u.id}" style="width:170px"></div><div><label>Precio</label><input id="up_${u.id}" type="number" style="width:140px"></div>
+    <div><label>¿Entrega usado?</label><select class="f" id="ue_${u.id}" style="width:90px" onchange="document.getElementById('box_${u.id}').style.display=this.value==='si'?'flex':'none'"><option value="no">No</option><option value="si">Sí</option></select></div>
+    <button class="btn sm ghost" onclick="oferta('${u.id}')" ${p?'':'disabled'}>+ Oferta</button>
+    <button class="btn sm" onclick="venderUsado('${u.id}')" ${p?'':'disabled'}>Vender</button></div>
+   <div id="box_${u.id}" style="display:none;gap:10px;align-items:end;flex-wrap:wrap;margin-top:6px;background:#f7f9ff;padding:8px 10px;border-radius:8px">
+    <div><label>Patente</label><input id="tp_${u.id}" style="width:120px" placeholder="AA 123 BB"></div><div><label>Modelo y año</label><input id="tm_${u.id}" style="width:150px"></div>
+    <div><label>Valor de toma</label><input id="tt_${u.id}" type="number" style="width:130px"></div><div><label>Mercado (InfoAuto)</label><input id="tr_${u.id}" type="number" style="width:130px"></div></div>
+   </div>`}).join('')}</div>`:''}
+  <div class="card"><h3>Movimientos de usados</h3>
+   <table><tr><th>Usado</th><th>Origen</th><th>Estado</th><th>08 a nombre de</th><th>Toma</th><th>Mercado</th><th>Venta</th><th>Días</th><th>Ofertas</th><th>Comprador</th></tr>
+   ${S.usados.map(u=>{const d=!u.ingreso?'—':u.venta?dias(u.ingreso,u.venta):dias(u.ingreso,'2026-11-13');const flag=(u.venta&&d<=3&&u.precio<u.mercado*0.92)||u.titular08==='Otro (tercero)';
+    const est=u.estado==='Vendido'?'<span class="pill p-mute">Vendido</span>':u.estado==='En stock'?'<span class="pill p-ok">En stock</span>':'<span class="pill p-warn">Pendiente de ingreso</span>';
+    return `<tr class="${flag?'row-flag':''}"><td>${esc(u.modelo)}<br><small>${esc(u.patente)}</small></td><td><small>${esc(u.origen||'Toma de 0km')}</small></td><td>${est}</td><td>${u.titular08}</td><td>${money(u.costo)}</td><td>${money(u.mercado)}</td><td>${u.precio?money(u.precio):'—'}</td><td>${d}</td><td>${u.ofertas}</td><td>${esc(u.comprador||'—')}</td></tr>`}).join('')}
+   </table><div class="hint">En rojo: vendido en pocos días por debajo del mercado, o con el 08 firmado a nombre de un tercero.</div></div>`;
+},
+cierre(){
+  return `<h2>Cierre y entrega</h2><p class="lead">Los descuentos se aprueban en el sistema. Antes de entregar, el cliente recibe su estado de cuenta directo de Administración.</p>
+  <div class="grid g2">
+   <div class="card"><h3>Descuentos</h3><div class="sub">El vendedor solo puede pedir. Aprueba el gerente, con motivo.</div>
+    ${role()==='vendedor'?`<form onsubmit="pedirDesc(event)" style="margin-bottom:14px"><label>Cliente</label><select class="f" id="dCli">${S.clientes.filter(c=>c.vendedor==='Lucas Gómez'&&c.estado!=='Entregado').map(c=>`<option value="${c.id}">${esc(c.nombre)}</option>`).join('')||'<option>Sin clientes activos</option>'}</select><label>Monto</label><input id="dMon" type="number" required><label>Motivo</label><input id="dMot" required><button class="btn">Pedir aprobación</button></form>`:''}
+    <table><tr><th>Cliente</th><th>Vendedor</th><th>Monto</th><th>Motivo</th><th></th></tr>
+    ${S.descuentos.map(d=>`<tr><td>${esc(cli(d.cliente).nombre)}</td><td>${d.vendedor}</td><td>${money(d.monto)}</td><td>${esc(d.motivo)}</td><td>${d.estado==='Pendiente'?(puede('aprobar')?`<button class="btn sm" onclick="aprobar('${d.id}',true)">Aprobar</button> <button class="btn sm red" onclick="aprobar('${d.id}',false)">Rechazar</button>`:'<span class="pill p-warn">Pendiente</span>'):d.estado==='Aprobado'?'<span class="pill p-ok">Aprobado</span>':'<span class="pill p-bad">Rechazado</span>'}</td></tr>`).join('')}
+    </table></div>
+   <div class="card"><h3>Estado de cuenta y entrega</h3><div class="sub">Si el cliente pagó algo que no figura acá, lo va a reclamar.</div>
+    ${puede('entregar')?'':lockMsg('Gerente / Administración')}
+    ${S.clientes.filter(c=>['Vendido','Reservado','Entregado'].includes(c.estado)).map(c=>{const u=uniDe(c.id);const pag=S.pagos.filter(p=>p.cliente===c.id).reduce((a,p)=>a+p.monto,0);const t=S.tasaciones.find(t=>t.cliente===c.id&&t.resultado==='Tomado');const desc=S.descuentos.filter(d=>d.cliente===c.id&&d.estado==='Aprobado').reduce((a,d)=>a+d.monto,0);const precio=u?u.precio:0;const saldo=precio-desc-(t?t.tasado:0)-pag;
+     return `<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(c.nombre)}</b> — ${u?u.modelo:''} ${pillEstado(c.estado)}
+     <table style="margin-top:6px"><tr><td>Precio</td><td>${money(precio)}</td></tr>${desc?`<tr><td>Descuento aprobado</td><td>−${money(desc)}</td></tr>`:''}${t?`<tr><td>Usado tomado (${esc(t.patente)})</td><td>−${money(t.tasado)}</td></tr>`:''}<tr><td>Pagos registrados en Caja</td><td>−${money(pag)}</td></tr><tr><td><b>Saldo</b></td><td><b style="color:${saldo>0?'var(--bad)':'var(--ok)'}">${money(saldo)}</b></td></tr></table>
+     ${S.estadoCuentaEnviado[c.id]?'<span class="pill p-ok">Estado de cuenta enviado al cliente</span>':`<button class="btn sm" onclick="enviarEC('${c.id}',${saldo})" ${puede('entregar')?'':'disabled'}>Enviar estado de cuenta al cliente</button>`}
+     ${c.estado==='Vendido'&&!docsOk(c.id)?'<div class="hint" style="color:var(--warn)">Falta documentación para entregar: ver pestaña Documentación.</div>':''}${c.estado==='Vendido'&&S.estadoCuentaEnviado[c.id]&&saldo<=0&&docsOk(c.id)?` <button class="btn sm ghost" onclick="entregar('${c.id}')" ${puede('entregar')?'':'disabled'}>Marcar entregado</button>`:''}
+     </div>`}).join('')}
+   </div>
+  </div>`;
+},
+postventa(){
+  return `<h2>Postventa</h2><p class="lead">A los pocos días de la entrega, al cliente le llega una encuesta corta desde la empresa.</p>
+  <div class="grid g2">
+   <div class="card"><h3>Preguntas de la encuesta</h3><table>
+    <tr><td>1.</td><td>¿Cuánto dejó de seña y cómo la pagó?</td></tr>
+    <tr><td>2.</td><td>¿Tenía otro auto? ¿Qué hizo con él?</td></tr>
+    <tr><td>3.</td><td>¿Alguien le ofreció comprarle el auto o hacer un pago por fuera de la agencia?</td></tr>
+    <tr><td>4.</td><td>¿Cómo calificaría la atención del vendedor?</td></tr>
+   </table></div>
+   <div class="card"><h3>Respuestas</h3>
+    <table><tr><th>Cliente</th><th>Vendedor</th><th>Seña declarada</th><th>Auto anterior</th></tr>
+    ${S.encuestas.map(e=>{const c=cli(e.cliente);return `<tr class="${e.afuera?'row-flag':''}"><td>${esc(c.nombre)}</td><td>${c.vendedor}</td><td>${esc(e.sena)}</td><td>${esc(e.autoAnterior)}${e.afuera?' <span class="pill p-bad">Revisar</span>':''}</td></tr>`}).join('')}
+    </table><div class="hint">Pablo Ibáñez dice que dejó $500.000 en efectivo al vendedor: en Caja no hay ninguna seña suya registrada.</div></div>
+  </div>`;
+},
+alertas(){
+  if(!['duenio','gerente'].includes(role())) return `<h2>Panel del dueño</h2>${lockMsg('el Dueño o el Gerente')}`;
+  const A=calcularAlertas();
+  const filas=VENDEDORES.map(v=>{
+    const cs=S.clientes.filter(c=>c.vendedor===v);
+    const vend=cs.filter(c=>['Vendido','Entregado'].includes(c.estado));
+    const conUsado=vend.filter(c=>c.usado);
+    const sinTomar=conUsado.filter(c=>!S.tasaciones.some(t=>t.cliente===c.id&&t.resultado==='Tomado'));
+    const terc=S.pagos.filter(p=>p.tercero&&cli(p.cliente).vendedor===v).length;
+    const desc=S.descuentos.filter(d=>d.vendedor===v&&d.estado==='Aprobado').reduce((a,d)=>a+d.monto,0);
+    const al=A.filter(a=>a.vend===v).length;
+    return {v,ventas:vend.length,conUsado:conUsado.length,sinTomar:sinTomar.length,terc,desc,al};
+  });
+  return `<h2>Panel del dueño</h2><p class="lead">Lo que el sistema detecta solo, cruzando lo que carga cada área.</p>
+  <div class="card" style="margin-bottom:16px"><h3>Indicadores por vendedor</h3><div class="sub">Si un vendedor se despega del resto, hay que mirarlo.</div>
+   <table><tr><th>Vendedor</th><th>Ventas</th><th>Con usado declarado</th><th>Usado que no entró</th><th>Pagos de terceros</th><th>Descuentos</th><th>Alertas</th></tr>
+   ${filas.map(f=>`<tr class="${f.al>=3?'row-flag':''}"><td><b>${f.v}</b></td><td>${f.ventas}</td><td>${f.conUsado}</td><td>${f.sinTomar?`<span class="pill p-bad">${f.sinTomar} de ${f.conUsado}</span>`:'0'}</td><td>${f.terc?`<span class="pill p-bad">${f.terc}</span>`:'0'}</td><td>${money(f.desc)}</td><td>${f.al?`<span class="pill ${f.al>=3?'p-bad':'p-warn'}">${f.al}</span>`:'0'}</td></tr>`).join('')}
+   </table></div>
+  <div class="card"><h3>Alertas abiertas (${A.length})</h3><div class="sub">Cada alerta dice qué revisar.</div>
+   ${A.map(a=>`<div class="alert ${a.nivel==='warn'?'warn':''}"><b>${a.tipo} · <span style="font-weight:500">${a.vend}</span></b>${esc(a.txt)}<br><small>➜ ${esc(a.acc)}</small></div>`).join('')}
+  </div>`;
+},
+};
+function pillEstado(e){return {Consulta:'<span class="pill p-info">Consulta</span>',Reservado:'<span class="pill p-warn">Reservado</span>',Vendido:'<span class="pill p-ok">Vendido</span>',Entregado:'<span class="pill p-mute">Entregado</span>',Perdido:'<span class="pill p-bad">No vendido</span>','Venta informada':'<span class="pill p-warn">Venta informada</span>',Próximo:'<span class="pill p-warn">Próximo a vender</span>','Lead nuevo':'<span class="pill p-info">Lead nuevo</span>'}[e]||e;}
+
+// ---------- Acciones ----------
+function altaCliente(e){e.preventDefault();if(!puede('altaCliente'))return;
+  const act=vendActivos();const v=act[rr++%act.length];const id='C'+(S.clientes.length+1);const usado=$('#cUsado').value==='si';
+  S.clientes.push({id,nombre:$('#cNom').value,tel:$('#cTel').value,origen:$('#cOri').value,vendedor:v,usado,patente:usado?$('#cPat').value:'',modeloUsado:usado?$('#cMod').value:'',estado:'Consulta',fecha:'2026-11-13'});
+  if(usado)S.tasaciones.push({id:'T'+(S.tasaciones.length+1),cliente:id,patente:$('#cPat').value,modelo:$('#cMod').value,tasado:null,mercado:12000000,tasador:'',fecha:'2026-11-13',resultado:'Pendiente'});
+  enviarMsg(id,`Hola ${$('#cNom').value.split(' ')[0]}, gracias por consultar. Te va a atender ${v}. Recordá: todos los pagos se hacen solo en Caja o por transferencia a la cuenta de la empresa, siempre con recibo oficial.`);
+  render();}
+function tasar(id){if(!puede('tasar'))return;const t=S.tasaciones.find(x=>x.id===id);const v=+$('#tv_'+id).value;if(!v){toast('Ingresá un valor');return;}
+  t.tasado=v;t.tasador='Usados – Raúl';t.resultado='No tomado';toast('Tasación guardada. Queda registrada aunque el cliente no entregue el auto.');render();}
+function registrarPago(e){e.preventDefault();if(!puede('pagar'))return;
+  const cid=$('#pCli').value,c=cli(cid);const monto=+$('#pMon').value;const ter=$('#pQui').value==='ter';
+  if(ter&&!$('#pTer').value.trim()){toast('Si paga un tercero, hay que cargar quién es.');return;}
+  let u=uniDe(cid);
+  if(!u){const uid=$('#pUni').value;u=uni(uid);if(!u){toast('No hay unidades disponibles');return;}u.estado='Reservada';u.cliente=cid;c.estado='Reservado';}
+  const rid='R-'+String(S.pagos.length+1).padStart(4,'0');
+  S.pagos.push({id:rid,cliente:cid,monto,concepto:$('#pCon').value,medio:$('#pMed').value,pagador:ter?$('#pTer').value:c.nombre,tercero:ter,fecha:'2026-11-13'});
+  enviarMsg(cid,`Hola ${c.nombre.split(' ')[0]}, recibimos su ${$('#pCon').value.toLowerCase()} de ${money(monto)} por ${u.modelo} ${u.color}. Recibo ${rid}. Si usted entregó otro monto, avísenos a Administración.`);
+  render();}
+function oferta(id){const u=S.usados.find(x=>x.id===id);u.ofertas++;toast('Oferta registrada ('+u.ofertas+')');render();}
+function venderUsado(id){if(!puede('usados'))return;const u=S.usados.find(x=>x.id===id);const d=dias(u.ingreso,'2026-11-13');
+  const comp=$('#uc_'+id).value,pr=+$('#up_'+id).value;if(!comp||!pr){toast('Cargá comprador y precio');return;}
+  const entrega=$('#ue_'+id).value==='si';let nuevo=null;
+  if(entrega){const pat=$('#tp_'+id).value.trim(),mod=$('#tm_'+id).value.trim(),toma=+$('#tt_'+id).value,mer=+$('#tr_'+id).value;
+    if(!pat||!mod||!toma||!mer){toast('Completá patente, modelo, valor de toma y mercado del usado que entrega.');return;}
+    nuevo={id:'S'+(S.usados.length+1),patente:pat,modelo:mod,ingreso:null,costo:toma,mercado:mer,titular08:'—',estado:'Pendiente de ingreso',venta:null,precio:null,comprador:null,ofertas:0,origen:'Parte de pago de '+u.modelo+' ('+u.patente+') · '+comp};
+    S.usados.push(nuevo);}
+  Object.assign(u,{estado:'Vendido',venta:'2026-11-13',precio:pr,comprador:comp});
+  toast(nuevo?`Usado vendido. El ${esc(nuevo.modelo)} entró como <b>Pendiente de ingreso</b>${nuevo.costo<nuevo.mercado*0.88?' · ⚠ toma muy por debajo del mercado: requiere aprobación del gerente':''}`:'Usado vendido');render();}
+function ingresar(id){if(!puede('usados'))return;const u=S.usados.find(x=>x.id===id);const km=$('#ik_'+id).value,t8=$('#i8_'+id).value;
+  if(!km||!t8){toast('Cargá km y a nombre de quién está el 08.');return;}
+  if(t8!=='Concesionaria'){u.titular08=t8;toast('🔒 El 08 tiene que estar a nombre de la concesionaria. Queda como alerta y no entra al stock.');render();return;}
+  Object.assign(u,{titular08:'Concesionaria',ingreso:'2026-11-13',estado:'En stock',km:+km});toast('Ingreso registrado: el usado ya está en stock.');render();}
+function pedirDesc(e){e.preventDefault();const cid=$('#dCli').value;if(!cli(cid))return;
+  S.descuentos.push({id:'D'+(S.descuentos.length+1),cliente:cid,vendedor:'Lucas Gómez',monto:+$('#dMon').value,motivo:$('#dMot').value,estado:'Pendiente'});toast('Pedido enviado al gerente');render();}
+function aprobar(id,ok){const d=S.descuentos.find(x=>x.id===id);d.estado=ok?'Aprobado':'Rechazado';toast('Descuento '+d.estado.toLowerCase());render();}
+function enviarEC(cid,saldo){if(!puede('entregar'))return;S.estadoCuentaEnviado[cid]=true;const pag=S.pagos.filter(p=>p.cliente===cid);
+  enviarMsg(cid,`Estado de cuenta: registramos ${pag.length} pago(s) por un total de ${money(pag.reduce((a,p)=>a+p.monto,0))}. Saldo: ${money(saldo)}. Si entregó algún pago que no figura acá, comuníquese con Administración antes de retirar la unidad.`);render();}
+function entregar(cid){cli(cid).estado='Entregado';toast('Unidad entregada. La encuesta postventa sale en 3 días.');render();}
+
+// ---------- Alta de stock (manual y Excel) ----------
+const nrm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+const num=v=>typeof v==='number'?v:+String(v??'').replace(/[$\s.]/g,'').replace(',','.');
+const COLS0=[['vin','VIN / Chasis'],['motor','Motor'],['modelo','Modelo'],['version','Versión'],['categoria','Categoría'],['color','Color'],['anio','Año'],['costo','Costo'],['precio','Precio de lista']];
+const COLSU=[['patente','Patente'],['modelo','Modelo'],['anio','Año'],['km','Km'],['color','Color'],['costo','Valor de toma'],['mercado','Precio de mercado'],['titular08','08 a nombre de'],['origen','Origen']];
+const NUMS=['anio','costo','precio','km','mercado'];
+const PH={vin:'17 caracteres',motor:'Ej: 552A12345678',modelo:'Ej: Cronos',version:'Ej: Drive 1.3',color:'Ej: Gris',anio:'2026',costo:'Ej: 24500000',precio:'Ej: 28500000',patente:'AB 123 CD',km:'Ej: 85000',mercado:'InfoAuto'};
+const ALIAS={};
+[...COLS0,...COLSU].forEach(([k,l])=>{ALIAS[nrm(k)]=k;ALIAS[nrm(l)]=k;});
+Object.assign(ALIAS,{tipo:'categoria',chasis:'vin',nrochasis:'vin',ano:'anio',dominio:'patente',kilometraje:'km',kilometros:'km',preciolista:'precio',toma:'costo',infoauto:'mercado','08':'titular08',titular:'titular08',numeromotor:'motor',nromotor:'motor'});
+const EJ={
+ '0km':[['8AP359A1DTU123456','552A12345678','Cronos','Drive 1.3','Auto','Gris',2026,24500000,28500000],['8AP359A1DTU123457','552A12345679','Pulse','Audace','Auto','Blanco',2026,29800000,34200000]],
+ usado:[['AB 123 CD','Gol Trend',2018,85000,'Blanco',9800000,11500000,'Concesionaria','Parte de pago'],['AC 456 EF','Onix',2020,52000,'Gris',13500000,15000000,'Concesionaria','Compra directa']]};
+let altaTipo=null,imp=null,seq=100;
+const fmtPat=p=>{p=String(p??'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(/^[A-Z]{2}\d{3}[A-Z]{2}$/.test(p))return p.slice(0,2)+' '+p.slice(2,5)+' '+p.slice(5);if(/^[A-Z]{3}\d{3}$/.test(p))return p.slice(0,3)+' '+p.slice(3);return null;};
+const t08=v=>{v=String(v??'').trim();if(!v)return 'Sin 08 todavía';if(/conces|agencia|zona/i.test(v))return 'Concesionaria';if(/sin|pend/i.test(v))return 'Sin 08 todavía';return 'Otro (tercero)';};
+function campos(cols,pre){return `<div class="grid g2" style="gap:0 12px">${cols.map(([k,l])=>{
+ if(k==='titular08')return `<div><label>${l}</label><select class="f" id="${pre}${k}"><option>Concesionaria</option><option>Otro (tercero)</option><option>Sin 08 todavía</option></select></div>`;
+ if(k==='categoria')return `<div><label>${l}</label><select class="f" id="${pre}${k}"><option>Auto</option><option>Utilitario</option></select></div>`;
+ if(k==='origen')return `<div><label>${l}</label><select class="f" id="${pre}${k}"><option>Compra directa</option><option>Parte de pago</option><option>Consignación</option></select></div>`;
+ return `<div><label>${l}</label><input id="${pre}${k}" ${NUMS.includes(k)?'type="number"':''} placeholder="${PH[k]||''}"></div>`;}).join('')}</div>`;}
+function leerForm(cols,pre){const r={};cols.forEach(([k])=>{const el=$('#'+pre+k);r[k]=el?el.value.trim():'';});return r;}
+function validar(tipo,r,seen){const e=[];const cols=tipo==='0km'?COLS0:COLSU;const lab=k=>(cols.find(c=>c[0]===k)||[k,k])[1];
+ const req=tipo==='0km'?['vin','motor','modelo','color','precio']:['patente','modelo','anio','km','costo','mercado'];
+ req.forEach(k=>{if(!String(r[k]??'').trim())e.push('Falta '+lab(k));});
+ cols.filter(([k])=>NUMS.includes(k)).forEach(([k])=>{if(String(r[k]??'').trim()!==''&&isNaN(num(r[k])))e.push(lab(k)+' no es un número');});
+ if(tipo==='0km'&&r.vin){const v=String(r.vin).toUpperCase().replace(/\s/g,'');if(v.length!==17)e.push('El VIN tiene que tener 17 caracteres');
+  if(S.unidades.some(u=>(u.vin||'')===v))e.push('Ese VIN ya está cargado');else if(seen.has(v))e.push('VIN repetido en el archivo');seen.add(v);}
+ if(tipo==='usado'&&r.patente){const p=fmtPat(r.patente);if(!p)e.push('Patente inválida (AB 123 CD o ABC 123)');else{const k=p.replace(/ /g,'');
+  if(S.usados.some(u=>u.estado!=='Vendido'&&u.patente.replace(/ /g,'')===k))e.push('Esa patente ya está en stock');else if(seen.has(k))e.push('Patente repetida en el archivo');seen.add(k);}}
+ return e;}
+function crear0km(r){S.unidades.push({id:'U'+(++seq),vin:String(r.vin).toUpperCase().replace(/\s/g,''),motor:r.motor,modelo:r.modelo+(r.version?' '+r.version:''),color:r.color,categoria:r.categoria?(/util/i.test(r.categoria)?'Utilitario':'Auto'):undefined,anio:r.anio,costo:num(r.costo)||null,precio:num(r.precio),estado:'Pendiente de recepción',cliente:null,origen:'Fábrica',alta:'13/11/2026 · Administración'});}
+function crearUsado(r,fotos,excel){const t8=r.titular08||'Sin 08 todavía';const ok=!excel&&t8==='Concesionaria'&&fotos>0;
+ S.usados.push({id:'S'+(++seq),patente:fmtPat(r.patente),modelo:r.modelo+(r.anio?' '+r.anio:''),ingreso:ok?'2026-11-13':null,costo:num(r.costo),mercado:num(r.mercado),titular08:ok?'Concesionaria':t8,estado:ok?'En stock':'Pendiente de ingreso',venta:null,precio:null,comprador:null,ofertas:0,origen:(r.origen||'Compra directa')+(excel?' · importado de Excel':''),km:num(r.km),fotos:fotos||0,color:r.color});return ok;}
+function alta0km(e){e.preventDefault();if(!puede('alta0km'))return;const r=leerForm(COLS0,'a0_');const er=validar('0km',r,new Set());if(er.length){toast('⚠ '+esc(er[0]));return;}
+ crear0km(r);toast('0km dado de alta. Queda <b>Pendiente de recepción</b> hasta que llegue a la playa.');render();}
+function altaUsado(e){e.preventDefault();if(!puede('altaUsado'))return;const r=leerForm(COLSU,'au_');const er=validar('usado',r,new Set());if(er.length){toast('⚠ '+esc(er[0]));return;}
+ const fotos=$('#au_fotos').files.length;const st=crearUsado(r,fotos,false);
+ toast(st?'Usado dado de alta: ya está <b>en stock</b>.':'Usado dado de alta como <b>Pendiente de ingreso</b>'+(fotos?'':' · faltan fotos')+(r.titular08!=='Concesionaria'?' · el 08 no está a nombre de la concesionaria':'')+'.');render();}
+function recibir(id){if(!puede('alta0km'))return;const u=uni(id);u.estado='Disponible';toast(esc(u.modelo)+' recibido: ya está disponible para la venta.');render();}
+function parseCSV(t){const ls=t.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());if(!ls.length)return[];const d=ls[0].split(';').length>=ls[0].split(',').length?';':',';
+ const sp=l=>l.split(d).map(x=>x.replace(/^"|"$/g,'').trim());const h=sp(ls[0]);return ls.slice(1).map(l=>{const v=sp(l),o={};h.forEach((k,i)=>o[k]=v[i]??'');return o;});}
+function leerArchivo(inp){const f=inp.files[0];if(!f)return;const tipo=altaTipo;const rd=new FileReader();
+ const procesar=rows=>{const seen=new Set();let rec=0;
+  const filas=rows.map(raw=>{const r={};Object.keys(raw).forEach(h=>{const k=ALIAS[nrm(h)];if(k){r[k]=String(raw[h]??'').trim();rec++;}});return r;}).filter(r=>Object.values(r).some(v=>v!==''));
+  if(!rec||!filas.length){toast('No encontré las columnas de la plantilla en el archivo.');inp.value='';return;}
+  imp={tipo,archivo:f.name,filas:filas.map(r=>({r,err:validar(tipo,r,seen)}))};render();};
+ const esCsv=/\.csv$/i.test(f.name);
+ if(esCsv||typeof XLSX==='undefined'){if(!esCsv){toast('No se pudo abrir el lector de Excel. Guardá el archivo como .csv y probá de nuevo.');inp.value='';return;}
+  rd.onload=()=>procesar(parseCSV(String(rd.result)));rd.readAsText(f);return;}
+ rd.onload=()=>{try{const wb=XLSX.read(new Uint8Array(rd.result),{type:'array'});procesar(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}));}catch(err){toast('No se pudo leer el archivo.');}};
+ rd.readAsArrayBuffer(f);}
+function vistaPrevia(){const es0=imp.tipo==='0km';const ok=imp.filas.filter(f=>!f.err.length).length,mal=imp.filas.length-ok;
+ return `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><b>${esc(imp.archivo)}</b> · ${imp.filas.length} filas · <span style="color:var(--ok)">${ok} listas</span>${mal?` · <span style="color:var(--bad)">${mal} con errores</span>`:''}
+ <div style="max-height:280px;overflow:auto;margin-top:8px"><table><tr><th>Fila</th><th>${es0?'VIN':'Patente'}</th><th>Unidad</th><th>${es0?'Precio':'Toma'}</th><th>Revisión</th></tr>
+ ${imp.filas.map((f,i)=>`<tr class="${f.err.length?'row-flag':''}"><td>${i+2}</td><td>${esc(es0?f.r.vin:f.r.patente)}</td><td>${esc((f.r.modelo||'')+' '+(es0?(f.r.version||''):(f.r.anio||'')))}</td><td style="white-space:nowrap">${money(num(es0?f.r.precio:f.r.costo)||null)}</td><td>${f.err.length?`<span style="color:var(--bad);font-size:12px">${f.err.map(esc).join('<br>')}</span>`:'<span class="pill p-ok">OK</span>'}</td></tr>`).join('')}
+ </table></div><div class="hint">El número de fila es el del Excel. Las filas con error no se importan: corregilas y volvé a subir el archivo. ${es0?'Los 0km entran como "Pendiente de recepción".':'Los usados importados entran como "Pendiente de ingreso": después Usados carga fotos y confirma el 08 en la pestaña Usados en stock.'}</div>
+ <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" onclick="confirmarImport()" ${ok?'':'disabled'}>Importar ${ok} unidad(es)</button><button class="btn sm ghost" onclick="imp=null;render()">Cancelar</button></div></div>`;}
+function confirmarImport(){if(!imp||!puede(imp.tipo==='0km'?'alta0km':'altaUsado'))return;const v=imp.filas.filter(f=>!f.err.length);
+ v.forEach(f=>imp.tipo==='0km'?crear0km(f.r):crearUsado({...f.r,titular08:t08(f.r.titular08)},0,true));
+ toast('✔ '+v.length+' unidad(es) importadas desde '+esc(imp.archivo)+'.');imp=null;render();}
+function copiarPlantilla(){const es0=altaTipo==='0km';const cols=es0?COLS0:COLSU;
+ const tsv=[cols.map(c=>c[1]).join('\t'),...EJ[es0?'0km':'usado'].map(r=>r.join('\t'))].join('\n');
+ try{navigator.clipboard.writeText(tsv).then(()=>toast('Plantilla copiada. Abrí un Excel nuevo, hacé clic en A1 y pegá.'),()=>toast('No se pudo copiar. Escribí los títulos de la tabla de abajo en la fila 1.'));}catch(err){toast('No se pudo copiar. Escribí los títulos de la tabla de abajo en la fila 1.');}}
+
+// Usado en stock de ejemplo para probar las reglas
+S.usados.push({id:'S4',patente:'AD 455 HJ',modelo:'Focus 2018',ingreso:'2026-11-05',costo:13200000,mercado:15000000,titular08:'Concesionaria',estado:'En stock',venta:null,precio:null,comprador:null,ofertas:3,origen:'Toma de 0km'});
+S.usados.push({id:'S3',patente:'AE 774 ZX',modelo:'Etios 2019',ingreso:'2026-11-12',costo:12500000,mercado:14100000,titular08:'Concesionaria',estado:'En stock',venta:null,precio:null,comprador:null,ofertas:1});
+
+// ---------- Módulos: auditoría, precios, gastos, financiación, documentación, reportes ----------
+const ts=s=>new Date(s).getTime();
+function fmtTs(t){const d=new Date(t),z=n=>String(n).padStart(2,'0');return z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear()+' '+z(d.getHours())+':'+z(d.getMinutes());}
+let reloj=ts('2026-11-13T22:00');const stamp=()=>(reloj+=60000);
+function audit(ent,acc,det,ref,flag,t,who){S.log.push({t:t||stamp(),quien:who||ROLES[role()].n,ent,acc,det:det||'',ref:ref||'',flag:!!flag});}
+const esUsado=k=>String(k).startsWith('S');
+const unidad=k=>esUsado(k)?S.usados.find(u=>u.id===k):uni(k);
+const precioDe=u=>esUsado(u.id)?(u.lista||u.mercado):u.precio;
+const descU=u=>esUsado(u.id)?`${u.modelo} (${u.patente})`:`${u.modelo} ${u.color}`;
+const gastosDe=u=>(u.gastos||[]).reduce((a,g)=>a+g.m,0);
+const esGer=()=>['gerente','duenio'].includes(role());
+let fichaKey=null,audF={ent:'Todos',q:'',flag:false};
+
+// Datos de ejemplo de los módulos nuevos
+S.unidades.forEach(u=>{if(u.costo==null)u.costo=Math.round(u.precio*0.86);});
+(function(){const g=id=>S.usados.find(u=>u.id===id);
+ const s1=g('S1');if(s1){s1.lista=10100000;s1.precios=[{t:ts('2026-10-10T16:20'),de:11500000,a:10100000,mot:'Oferta firme de un cliente',quien:'Usados / Tasación'}];s1.gastos=[{t:ts('2026-10-10T12:00'),c:'Lavado y detailing',m:25000,pv:'Lavadero Centro',quien:'Usados / Tasación'}];}
+ const s2=g('S2');if(s2){s2.lista=15200000;s2.gastos=[{t:ts('2026-10-14T10:00'),c:'Lavado y detailing',m:30000,pv:'Lavadero Centro',quien:'Usados / Tasación'},{t:ts('2026-10-16T15:00'),c:'Chapa y pintura',m:180000,pv:'Taller Ruiz',quien:'Usados / Tasación'}];}
+ const s4=g('S4');if(s4){s4.lista=16500000;s4.gastos=[{t:ts('2026-11-06T11:00'),c:'Mecánica / service',m:220000,pv:'Taller Ruiz',quien:'Usados / Tasación'}];}
+ const s3=g('S3');if(s3)s3.lista=15200000;})();
+const FIN_EST=['Carpeta en armado','Enviada al banco','Aprobada','Prenda firmada','Liquidada'];
+S.financ=[{id:'F1',cliente:'C4',tipo:'Crédito prendario',entidad:'Banco Santander',monto:15000000,cuotas:36,estado:'Enviada al banco'},{id:'F2',cliente:'C11',tipo:'Plan de ahorro',entidad:'Plan de ahorro de la marca',monto:28500000,cuotas:84,estado:'Carpeta en armado'}];
+const DOCS=[['boleto','Boleto de compraventa firmado'],['factura','Factura emitida'],['cert','Certificado de fabricación (08 del 0km)'],['f01','Formulario 01 firmado por el cliente'],['registro','Inscripción en el Registro (patentamiento)'],['prenda','Prenda inscripta'],['seguro','Seguro contratado'],['dominio','Patente asignada']];
+S.docs={C3:{boleto:true,factura:true,cert:true,f01:true},C4:{boleto:true}};
+const tieneFin=cid=>S.financ.some(f=>f.cliente===cid&&f.estado!=='Rechazada'&&f.tipo!=='Plan de ahorro');
+const docsReq=cid=>DOCS.filter(([k])=>k!=='prenda'||tieneFin(cid));
+const docsOk=cid=>{const c=cli(cid);if(c.estado==='Entregado')return true;const d=S.docs[cid]||{};return docsReq(cid).every(([k])=>!!d[k]);};
+
+// Historial inicial armado a partir de los datos de ejemplo
+S.log=[];
+S.clientes.forEach((c,i)=>audit('Cliente','Alta de cliente',`${c.nombre} · ${c.origen} · asignado a ${c.vendedor}${c.usado?' · declara usado '+c.patente:''}`,'',false,ts(c.fecha+'T10:'+String(10+i).padStart(2,'0')),c.origen==='Salón'?'Recepción':'Sistema (web / WhatsApp)'));
+S.tasaciones.filter(t=>t.tasado).forEach(t=>audit('Tasación','Tasación cargada',`${t.modelo} (${t.patente}) tasado en ${money(t.tasado)} · mercado ${money(t.mercado)}`,'',false,ts(t.fecha+'T12:00'),'Usados / Tasación'));
+S.pagos.forEach(p=>audit('Pago','Pago registrado',`${p.id} · ${p.concepto} ${money(p.monto)} de ${cli(p.cliente).nombre} · ${p.medio}${p.tercero?' · PAGÓ UN TERCERO: '+p.pagador:''}`,'',p.tercero,ts(p.fecha+'T15:00'),'Caja'));
+S.usados.forEach(u=>{
+ if(u.ingreso)audit('Usado','Ingreso de usado',`${u.modelo} (${u.patente}) · 08 a nombre de ${u.titular08}`,u.id,false,ts(u.ingreso+'T09:30'),'Usados / Tasación');
+ (u.gastos||[]).forEach(g=>audit('Gasto','Gasto cargado',`${descU(u)} · ${g.c} · ${money(g.m)} · ${g.pv}`,u.id,false,g.t,g.quien));
+ (u.precios||[]).forEach(p=>audit('Precio',p.a<p.de?'Precio bajado':'Precio subido',`${descU(u)}: ${money(p.de)} → ${money(p.a)} (${((p.a/p.de-1)*100).toFixed(1)}%) · ${p.mot}`,u.id,p.a<p.de*0.95,p.t,p.quien));
+ if(u.venta)audit('Usado','Venta de usado',`${u.modelo} (${u.patente}) vendido a ${u.comprador} por ${money(u.precio)} · mercado ${money(u.mercado)}`,u.id,u.precio<u.mercado*0.92,ts(u.venta+'T17:45'),'Usados / Tasación');});
+S.descuentos.filter(d=>d.estado==='Aprobado').forEach(d=>audit('Descuento','Descuento aprobado',`${money(d.monto)} para ${cli(d.cliente).nombre} (pedido por ${d.vendedor}) · ${d.motivo}`,'',false,ts(cli(d.cliente).fecha+'T18:00'),'Gerente'));
+S.financ.forEach(f=>audit('Financiación','Solicitud de financiación',`${cli(f.cliente).nombre} · ${f.tipo} ${f.entidad} · ${money(f.monto)} en ${f.cuotas} cuotas`,'',false,ts('2026-11-09T11:00'),'Vendedor ('+cli(f.cliente).vendedor+')'));
+
+// Registro automático de cada acción del sistema
+const snap=()=>JSON.stringify(S,(k,v)=>k==='log'?undefined:v);
+const AUD={
+ altaCliente:['Cliente','Alta de cliente',()=>{const c=S.clientes.at(-1);return [`${c.nombre} · ${c.origen} · asignado a ${c.vendedor}${c.usado?' · declara usado '+c.patente:''}`];}],
+ tasar:['Tasación','Tasación cargada',a=>{const t=S.tasaciones.find(x=>x.id===a[0]);return [`${t.modelo} (${t.patente}) tasado en ${money(t.tasado)} · mercado ${money(t.mercado)}`];}],
+ registrarPago:['Pago','Pago registrado',()=>{const p=S.pagos.at(-1);return [`${p.id} · ${p.concepto} ${money(p.monto)} de ${cli(p.cliente).nombre} · ${p.medio}${p.tercero?' · PAGÓ UN TERCERO: '+p.pagador:''}`,'',p.tercero];}],
+ oferta:['Usado','Oferta registrada',a=>{const u=unidad(a[0]);return [`${descU(u)} · ${u.ofertas} oferta(s)`,u.id];}],
+ venderUsado:['Usado','Venta de usado',a=>{const u=unidad(a[0]);return [`${descU(u)} vendido a ${u.comprador} por ${money(u.precio)} · mercado ${money(u.mercado)}`,u.id,u.precio<u.mercado*0.92];}],
+ ingresar:['Usado','Ingreso de usado',a=>{const u=unidad(a[0]);return [`${descU(u)} · 08 a nombre de ${u.titular08} · ${u.estado}`,u.id,u.titular08==='Otro (tercero)'];}],
+ pedirDesc:['Descuento','Pedido de descuento',()=>{const d=S.descuentos.at(-1);return [`${money(d.monto)} para ${cli(d.cliente).nombre} · ${d.motivo}`];}],
+ aprobar:['Descuento',a=>a[1]?'Descuento aprobado':'Descuento rechazado',a=>{const d=S.descuentos.find(x=>x.id===a[0]);return [`${money(d.monto)} para ${cli(d.cliente).nombre} (pedido por ${d.vendedor})`];}],
+ enviarEC:['Cliente','Estado de cuenta enviado',a=>[cli(a[0]).nombre]],
+ entregar:['Unidad','Unidad entregada',a=>{const u=uniDe(a[0]);return [cli(a[0]).nombre+(u?' · '+descU(u):''),u?u.id:''];}],
+ informarVenta:['Cliente','Venta informada por el vendedor',a=>[cli(a[0]).nombre+' · pendiente de seña en Caja']],
+ noCompro:['Cliente','Marcado como no compró',a=>{const c=cli(a[0]);return [`${c.nombre} · motivo: ${c.motivo}`,'',c.usado];}],
+ guardarSeg:['Cliente','Seguimiento registrado',a=>{const c=cli(a[0]);return [`${c.nombre} · ${evs(c).at(-1).desc.slice(0,90)}`];}],
+ crear0km:['Unidad','Alta de 0km',()=>{const u=S.unidades.at(-1);return [`${descU(u)} · VIN ${u.vin} · ${money(u.precio)}`,u.id];}],
+ crearUsado:['Usado','Alta de usado',()=>{const u=S.usados.at(-1);return [`${descU(u)} · toma ${money(u.costo)} · ${u.estado}`,u.id];}],
+ recibir:['Unidad','Unidad recibida en playa',a=>{const u=uni(a[0]);return [`${descU(u)} · VIN ${u.vin}`,u.id];}],
+};
+Object.entries(AUD).forEach(([fn,[ent,acc,det]])=>{const orig=window[fn];if(typeof orig!=='function')return;
+ window[fn]=function(...a){const b=snap();const r=orig.apply(this,a);if(snap()!==b){let d=[''];try{d=det(a)||d;}catch(err){}audit(ent,typeof acc==='function'?acc(a):acc,d[0],d[1],d[2]);if(fichaKey||tab==='auditoria')render();}return r;};});
+
+// Precio, estado y gastos (ficha de unidad)
+function ficha(k){fichaKey=k;render();}
+function cambiarPrecio(k){const u=unidad(k);const nv=+$('#fpN').value,mot=$('#fpM').value.trim();const r=role();
+ if(!esGer()&&!(r==='usados'&&esUsado(k))){toast('🔒 Tu rol no puede cambiar precios.');return;}
+ if(!nv){toast('Ingresá el nuevo precio.');return;}if(mot.length<4){toast('El motivo es obligatorio.');return;}
+ const act=precioDe(u);if(nv===act)return;
+ if(!esGer()&&nv<act){u.precioPend={a:nv,de:act,mot,quien:ROLES[r].n};audit('Precio','Baja de precio pedida',`${descU(u)}: ${money(act)} → ${money(nv)} · ${mot}`,k);toast('La baja queda <b>pendiente de aprobación</b> del gerente.');render();return;}
+ aplicarPrecio(u,act,nv,mot,ROLES[r].n);toast('Precio actualizado. Queda registrado el anterior.');render();}
+function aplicarPrecio(u,de,a,mot,who){const t=stamp();(u.precios=u.precios||[]).unshift({t,de,a,mot,quien:who});if(esUsado(u.id))u.lista=a;else u.precio=a;
+ audit('Precio',a<de?'Precio bajado':'Precio subido',`${descU(u)}: ${money(de)} → ${money(a)} (${((a/de-1)*100).toFixed(1)}%) · ${mot}`,u.id,a<de*0.95,t,who);}
+function resolverBaja(k,ok){if(!esGer())return;const u=unidad(k);const p=u.precioPend;if(!p)return;u.precioPend=null;
+ if(ok){aplicarPrecio(u,p.de,p.a,p.mot+' · pedida por '+p.quien+', aprobada por '+ROLES[role()].n,ROLES[role()].n);toast('Baja aprobada.');}
+ else{audit('Precio','Baja de precio rechazada',`${descU(u)}: ${money(p.de)} → ${money(p.a)} · pedida por ${p.quien}`,k);toast('Baja rechazada.');}render();}
+function bloquear(k){if(!esGer())return;const u=unidad(k);const mot=$('#fbM').value;if(!mot){toast('Elegí el motivo.');return;}u.estadoPrev=u.estado;u.estado='Bloqueada';u.bloqueo=mot;audit('Unidad','Unidad bloqueada para la venta',descU(u)+' · '+mot,k);render();}
+function desbloquear(k){if(!esGer())return;const u=unidad(k);u.estado=u.estadoPrev||(esUsado(k)?'En stock':'Disponible');audit('Unidad','Unidad desbloqueada',descU(u),k);render();}
+function agregarGasto(k){if(!(esGer()||role()==='usados'))return;const u=unidad(k);const c=$('#fgC').value,m=+$('#fgM').value,pv=$('#fgP').value.trim();
+ if(!m||!pv){toast('Cargá monto y proveedor.');return;}const t=stamp();(u.gastos=u.gastos||[]).push({t,c,m,pv,quien:ROLES[role()].n});
+ audit('Gasto','Gasto cargado',`${descU(u)} · ${c} · ${money(m)} · ${pv}`,k,m>u.costo*0.08,t);toast('Gasto cargado. Ya se descuenta del margen.');render();}
+function fichaHTML(k){const u=unidad(k);if(!u)return '';const us=esUsado(k),r=role(),ger=esGer();const puedeP=ger||(r==='usados'&&us);const puedeG=us&&(ger||r==='usados');
+ const pr=precioDe(u),g=gastosDe(u),vend=['Vendida','Vendido'].includes(u.estado);const libre=['Disponible','En stock'].includes(u.estado);
+ const hist=S.log.filter(l=>l.ref===k).sort((a,b)=>b.t-a.t);const venta=u.estado==='Vendido'?u.precio:pr;
+ return `<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:780px"><div class="hd">${esc(descU(u))}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
+ <div style="padding:10px 18px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="pill ${us?'p-mute':'p-info'}">${us?'Usado':'0km'}</span><span class="pill ${u.estado==='Bloqueada'?'p-bad':'p-warn'}">${esc(u.estado)}</span>${u.vin?`<small>VIN ${esc(u.vin)}</small>`:''}${u.km?`<small>${Number(u.km).toLocaleString('es-AR')} km</small>`:''}${u.estado==='Bloqueada'?`<small style="color:var(--bad)">Motivo: ${esc(u.bloqueo)}</small>`:''}</div>
+ <div class="bx"><h4>PRECIO</h4><div style="font-size:26px;font-weight:700">${money(vend&&us?u.precio:pr)}</div>
+  <div class="hint">${us?'Precio de venta publicado. Usados puede subirlo; las bajas las aprueba el gerente.':'Precio de lista. Solo lo cambian Gerencia o el Dueño.'}</div>
+  ${u.precioPend?`<div class="lock" style="margin-top:10px">Baja pendiente: ${money(u.precioPend.de)} → <b>${money(u.precioPend.a)}</b> · ${esc(u.precioPend.mot)} · pedida por ${esc(u.precioPend.quien)}${ger?`<div style="margin-top:6px"><button class="btn sm" onclick="resolverBaja('${k}',true)">Aprobar</button> <button class="btn sm red" onclick="resolverBaja('${k}',false)">Rechazar</button></div>`:''}</div>`:''}
+  ${vend?'':puedeP?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px"><div><label>Nuevo precio</label><input id="fpN" type="number" style="width:160px"></div><div style="flex:1;min-width:180px"><label>Motivo (obligatorio)</label><input id="fpM" placeholder="${us?'Ej: lleva 30 días sin ofertas':'Ej: aumento de lista de fábrica'}"></div><button class="btn sm" onclick="cambiarPrecio('${k}')">Cambiar precio</button></div>`:'<div class="hint">🔒 Tu rol no puede cambiar el precio.</div>'}
+  ${(u.precios||[]).length?`<table style="margin-top:10px"><tr><th>Fecha</th><th>Antes</th><th>Después</th><th>Quién</th><th>Motivo</th></tr>${u.precios.map(p=>`<tr class="${p.a<p.de*0.95?'row-flag':''}"><td style="white-space:nowrap">${fmtTs(p.t)}</td><td style="white-space:nowrap">${money(p.de)}</td><td style="white-space:nowrap"><b>${money(p.a)}</b></td><td>${esc(p.quien)}</td><td>${esc(p.mot)}</td></tr>`).join('')}</table>`:'<div class="hint">Sin cambios de precio.</div>'}</div>
+ ${ger&&(libre||u.estado==='Bloqueada')?`<div class="bx"><h4>ESTADO</h4>${u.estado==='Bloqueada'?`<button class="btn sm" onclick="desbloquear('${k}')">Desbloquear</button>`:`<div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap"><div style="flex:1;min-width:200px"><label>Bloquear para la venta por</label><select class="f" id="fbM"><option value="">— elegir —</option><option>En reparación</option><option>Reservada por Gerencia</option><option>Siniestro o daño</option><option>Problema de documentación</option></select></div><button class="btn sm red" onclick="bloquear('${k}')">Bloquear</button></div>`}<div class="hint">Reservada y Vendida solo cambian desde Caja. Ninguna unidad se puede borrar.</div></div>`:''}
+ ${us?`<div class="bx"><h4>GASTOS Y MARGEN</h4>${(u.gastos||[]).length?`<table><tr><th>Fecha</th><th>Concepto</th><th>Proveedor</th><th>Monto</th><th>Cargó</th></tr>${u.gastos.map(x=>`<tr><td style="white-space:nowrap">${fmtTs(x.t)}</td><td>${esc(x.c)}</td><td>${esc(x.pv)}</td><td style="white-space:nowrap">${money(x.m)}</td><td>${esc(x.quien)}</td></tr>`).join('')}</table>`:'<div class="hint">Sin gastos cargados.</div>'}
+  <table style="margin-top:10px;max-width:380px"><tr><td>Valor de toma</td><td style="text-align:right">${money(u.costo)}</td></tr><tr><td>+ Gastos</td><td style="text-align:right">${money(g)}</td></tr><tr><td><b>Costo total</b></td><td style="text-align:right"><b>${money(u.costo+g)}</b></td></tr><tr><td>${u.estado==='Vendido'?'Precio de venta':'Precio publicado'}</td><td style="text-align:right">${money(venta)}</td></tr><tr><td><b>Margen ${u.estado==='Vendido'?'real':'esperado'}</b></td><td style="text-align:right"><b style="color:${venta-u.costo-g<0?'var(--bad)':'var(--ok)'}">${money(venta-u.costo-g)}</b></td></tr></table>
+  ${puedeG&&u.estado!=='Vendido'?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px"><div style="flex:1;min-width:150px"><label>Concepto</label><select class="f" id="fgC"><option>Lavado y detailing</option><option>Mecánica / service</option><option>Chapa y pintura</option><option>Neumáticos</option><option>Gestoría / transferencia</option><option>Otro</option></select></div><div><label>Monto</label><input id="fgM" type="number" style="width:120px"></div><div><label>Proveedor</label><input id="fgP" style="width:150px"></div><button class="btn sm" onclick="agregarGasto('${k}')">Cargar gasto</button></div>`:''}</div>`:''}
+ <div class="bx"><h4>HISTORIAL DE LA UNIDAD</h4>${hist.length?`<table>${hist.map(l=>`<tr class="${l.flag?'row-flag':''}"><td style="white-space:nowrap">${fmtTs(l.t)}</td><td><b>${esc(l.acc)}</b><br><small>${esc(l.det)}</small></td><td><small>${esc(l.quien)}</small></td></tr>`).join('')}</table>`:'<div class="hint">Sin movimientos registrados.</div>'}</div>
+ </div></div>`;}
+
+// Financiación
+function pedirFin(e){e.preventDefault();if(!(role()==='vendedor'||puede('fin')))return;const cid=$('#fiCli').value;if(!cli(cid)){toast('Elegí un cliente.');return;}const m=+$('#fiMon').value;if(!m){toast('Cargá el monto.');return;}
+ const f={id:'F'+(++seq),cliente:cid,tipo:$('#fiTipo').value,entidad:$('#fiEnt').value,monto:m,cuotas:+$('#fiCuo').value||0,estado:'Carpeta en armado'};S.financ.push(f);
+ audit('Financiación','Solicitud de financiación',`${cli(cid).nombre} · ${f.tipo} ${f.entidad} · ${money(m)} en ${f.cuotas} cuotas`);toast('Solicitud cargada. Administración arma la carpeta.');render();}
+function avanzarFin(id){if(!puede('fin'))return;const f=S.financ.find(x=>x.id===id);const i=FIN_EST.indexOf(f.estado);if(i<0||i>=FIN_EST.length-1)return;f.estado=FIN_EST[i+1];
+ if(f.estado==='Liquidada')S.pagos.push({id:'R-'+String(S.pagos.length+1).padStart(4,'0'),cliente:f.cliente,monto:f.monto,concepto:'Liquidación '+f.tipo.toLowerCase(),medio:'Transferencia de '+f.entidad,pagador:f.entidad,tercero:false,fecha:'2026-11-13'});
+ audit('Financiación','Financiación: '+f.estado,`${cli(f.cliente).nombre} · ${f.tipo} ${f.entidad} · ${money(f.monto)}${f.estado==='Liquidada'?' · ingresó como pago en Caja':''}`);
+ toast('La carpeta pasó a <b>'+f.estado+'</b>'+(f.estado==='Liquidada'?'. El dinero del banco quedó registrado como pago.':'.'));render();}
+function rechazarFin(id){if(!puede('fin'))return;const f=S.financ.find(x=>x.id===id);f.estado='Rechazada';audit('Financiación','Financiación rechazada',`${cli(f.cliente).nombre} · ${f.tipo} ${f.entidad} · ${money(f.monto)}`);toast('Financiación marcada como rechazada.');render();}
+
+// Documentación
+function toggleDoc(cid,k,v){if(!puede('docs'))return;(S.docs[cid]=S.docs[cid]||{})[k]=v;audit('Documentación',v?'Documento completado':'Documento desmarcado',`${cli(cid).nombre} · ${DOCS.find(d=>d[0]===k)[1]}`,'',!v);render();}
+function guardarDominio(cid){if(!puede('docs'))return;const p=fmtPat($('#dom_'+cid).value);if(!p){toast('Patente inválida (AB 123 CD).');return;}(S.docs[cid]=S.docs[cid]||{}).dominio=p;audit('Documentación','Patente asignada',`${cli(cid).nombre} · ${p}`);toast('Patente '+p+' asignada.');render();}
+
+const V2={
+financiacion(){const esV=role()==='vendedor';const lista=S.financ.filter(f=>!esV||cli(f.cliente).vendedor==='Lucas Gómez');const pf=esV||puede('fin');
+ const eleg=S.clientes.filter(c=>(!esV||c.vendedor==='Lucas Gómez')&&['Consulta','Próximo','Venta informada','Reservado','Vendido'].includes(c.estado));
+ return `<h2>Financiación</h2><p class="lead">Créditos prendarios, planes de ahorro y leasing, con la etapa de cada carpeta. El vendedor la pide y Administración la tramita. La plata del banco entra como pago recién cuando se liquida.</p>
+ <div class="grid g2" style="align-items:start">
+  <div class="card"><h3>Pedir financiación</h3><div class="sub">${esV?'Solo podés pedirla para tus clientes.':'Para cualquier cliente activo.'}</div>${pf?'':lockMsg('el Vendedor o Administración')}
+   <form onsubmit="pedirFin(event)"><label>Cliente</label><select class="f" id="fiCli">${eleg.map(c=>`<option value="${c.id}">${esc(c.nombre)} — ${c.vendedor}</option>`).join('')||'<option value="">Sin clientes activos</option>'}</select>
+   <div class="grid g2" style="gap:0 12px"><div><label>Tipo</label><select class="f" id="fiTipo"><option>Crédito prendario</option><option>Plan de ahorro</option><option>Leasing</option></select></div><div><label>Entidad</label><select class="f" id="fiEnt"><option>Banco Santander</option><option>Banco Galicia</option><option>Banco Nación</option><option>Financiera de la marca</option><option>Plan de ahorro de la marca</option></select></div>
+   <div><label>Monto</label><input id="fiMon" type="number" placeholder="Ej: 15000000"></div><div><label>Cuotas</label><input id="fiCuo" type="number" value="36"></div></div>
+   <button class="btn" ${pf?'':'disabled'}>Cargar solicitud</button></form></div>
+  <div class="card"><h3>Etapas de una carpeta</h3><div class="flow">${FIN_EST.map((e,i)=>`<span class="step">${e}</span>${i<FIN_EST.length-1?'<span class="arr">→</span>':''}`).join('')}</div>
+   <div class="hint">Solo Administración, Caja o Gerencia mueven una carpeta de etapa; el vendedor ve en qué estado está. Si hay crédito prendario, la unidad no se entrega sin la prenda inscripta.</div></div></div>
+ <div class="card" style="margin-top:16px"><h3>Carpetas (${lista.length})</h3><div style="overflow-x:auto"><table><tr><th>Cliente</th><th>Vendedor</th><th>Tipo</th><th>Monto</th><th style="min-width:170px">Etapa</th><th></th></tr>
+ ${lista.map(f=>{const c=cli(f.cliente),i=FIN_EST.indexOf(f.estado);return `<tr class="${f.estado==='Rechazada'?'row-flag':''}"><td><b>${esc(c.nombre)}</b></td><td>${c.vendedor}</td><td>${esc(f.tipo)}<br><small>${esc(f.entidad)}</small></td><td style="white-space:nowrap">${money(f.monto)}<br><small>${f.cuotas} cuotas</small></td>
+  <td>${f.estado==='Rechazada'?'<span class="pill p-bad">Rechazada</span>':`<div style="display:flex;gap:3px;margin-bottom:4px">${FIN_EST.map((e,j)=>`<span title="${e}" style="height:6px;flex:1;border-radius:3px;background:${j<=i?'var(--ok)':'var(--line)'}"></span>`).join('')}</div><small>${f.estado}</small>`}</td>
+  <td style="white-space:nowrap">${puede('fin')&&i>=0&&i<FIN_EST.length-1?`<button class="btn sm" onclick="avanzarFin('${f.id}')">→ ${FIN_EST[i+1]}</button> <button class="btn sm red" onclick="rechazarFin('${f.id}')">Rechazar</button>`:''}</td></tr>`;}).join('')||'<tr><td colspan="6" style="color:var(--muted)">Sin carpetas.</td></tr>'}
+ </table></div></div>`;},
+documentacion(){const ok=puede('docs');const lista=S.clientes.filter(c=>uniDe(c.id)&&['Reservado','Vendido','Entregado'].includes(c.estado)).sort((a,b)=>(a.estado==='Entregado')-(b.estado==='Entregado'));
+ return `<h2>Documentación</h2><p class="lead">Ninguna unidad se entrega sin boleto, factura, patentamiento y seguro, y con crédito, sin la prenda inscripta. El botón de entrega en Cierre se habilita solo con todo completo.</p>${ok?'':lockMsg('Administración')}
+ <div class="grid g2" style="align-items:start">${lista.map(c=>{const u=uniDe(c.id),ent=c.estado==='Entregado',d=S.docs[c.id]||{},req=docsReq(c.id);const hechos=ent?req.length:req.filter(([k])=>d[k]).length;
+  const est=ent?'Entregado':hechos===req.length?'Listo para entregar':hechos?'En trámite':'Sin iniciar';
+  return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><h3>${esc(c.nombre)}</h3><div class="sub" style="margin:0">${esc(u.modelo)} ${esc(u.color)} · ${c.vendedor}</div></div><div><span class="pill ${ent||hechos===req.length?'p-ok':hechos?'p-warn':'p-mute'}">${est}</span> <small style="color:var(--muted)">${hechos}/${req.length}</small></div></div>
+  <div style="height:6px;background:var(--line);border-radius:3px;margin:10px 0"><div style="height:100%;width:${hechos/req.length*100}%;background:var(--ok);border-radius:3px"></div></div>
+  ${req.map(([k,l])=>k==='dominio'?`<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><span style="flex:1;min-width:140px">${l}</span>${ent?'<b>Asignada</b>':d.dominio?`<b>${esc(d.dominio)}</b>`:`<input id="dom_${c.id}" placeholder="AB 123 CD" style="width:120px" ${ok?'':'disabled'}><button class="btn sm" onclick="guardarDominio('${c.id}')" ${ok?'':'disabled'}>Guardar</button>`}</div>`
+   :`<label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-weight:500;margin:6px 0;font-size:13.5px"><input type="checkbox" style="width:auto" ${ent||d[k]?'checked':''} ${ok&&!ent?'':'disabled'} onchange="toggleDoc('${c.id}','${k}',this.checked)">${l}${k==='prenda'?' <small style="color:var(--muted)">(tiene crédito)</small>':''}</label>`).join('')}</div>`;}).join('')||'<div class="hint">No hay operaciones con documentación.</div>'}</div>`;},
+reportes(){
+ const vd=c=>['Vendido','Entregado'].includes(c.estado);const vend=S.clientes.filter(vd);
+ const fac=vend.reduce((a,c)=>a+(uniDe(c.id)?.precio||0),0);const mg0=vend.reduce((a,c)=>{const u=uniDe(c.id);return a+(u?u.precio-u.costo:0);},0);
+ const dsc=S.descuentos.filter(d=>d.estado==='Aprobado').reduce((a,d)=>a+d.monto,0);
+ const uv=S.usados.filter(u=>u.estado==='Vendido');const mgU=uv.reduce((a,u)=>a+u.precio-u.costo-gastosDe(u),0);
+ const dU=uv.length?Math.round(uv.reduce((a,u)=>a+dias(u.ingreso,u.venta),0)/uv.length):0;
+ const est=S.usados.filter(u=>u.estado==='En stock');const dSt=est.length?Math.round(est.reduce((a,u)=>a+dias(u.ingreso,'2026-11-13'),0)/est.length):0;
+ const conv=Math.round(vend.length/S.clientes.length*100);
+ const kpi=(v,l,c)=>`<div class="card"><div class="kpi" style="font-size:${String(v).length>8?'20px':'26px'};${c?'color:'+c:''}">${v}</div><div class="kpi-l">${l}</div></div>`;
+ const bar=(l,v,max,t,col)=>`<div style="display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr) auto;gap:10px;align-items:center;margin:8px 0"><span style="font-size:13px">${l}</span><div style="background:var(--line);border-radius:4px;height:14px"><div style="width:${max?v/max*100:0}%;height:100%;background:${col||'var(--brand)'};border-radius:4px"></div></div><span style="font-size:12.5px;white-space:nowrap;color:var(--muted)">${t}</span></div>`;
+ const pv=VENDEDORES.map(v=>{const cs=S.clientes.filter(c=>c.vendedor===v),vs=cs.filter(vd);return {v,n:vs.length,t:cs.length,f:vs.reduce((a,c)=>a+(uniDe(c.id)?.precio||0),0),d:S.descuentos.filter(d=>d.vendedor===v&&d.estado==='Aprobado').reduce((a,d)=>a+d.monto,0)};});
+ const mxV=Math.max(1,...pv.map(x=>x.n));
+ const mes={};vend.forEach(c=>{const ps=S.pagos.filter(p=>p.cliente===c.id).map(p=>p.fecha).sort();const m=(ps.at(-1)||c.fecha).slice(0,7);mes[m]=(mes[m]||0)+1;});
+ const MN=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+ const ori={};S.clientes.forEach(c=>{const o=ori[c.origen]=ori[c.origen]||{t:0,v:0};o.t++;if(vd(c))o.v++;});const mxO=Math.max(1,...Object.values(ori).map(o=>o.t));
+ const mot={};S.clientes.filter(c=>c.estado==='Perdido').forEach(c=>{const m=c.motivo||'Sin motivo cargado';mot[m]=(mot[m]||0)+1;});const mxM=Math.max(1,...Object.values(mot));
+ return `<h2>Reportes</h2><p class="lead">Calculados en vivo con los datos de ejemplo. En el sistema real se filtran por período y se exportan a Excel.</p>
+ <div class="grid g4" style="margin-bottom:16px">${kpi(vend.length,'Unidades 0km vendidas')}${kpi(money(fac),'Facturación 0km')}${kpi(money(mg0-dsc),'Margen 0km, después de '+money(dsc)+' en descuentos')}${kpi(conv+'%','Clientes que terminaron comprando')}</div>
+ <div class="grid g2" style="align-items:start">
+  <div class="card"><h3>Ventas por vendedor</h3>${pv.map(x=>bar(x.v,x.n,mxV,x.n+' de '+x.t+' clientes'+' · '+money(x.f))).join('')}
+   <table style="margin-top:8px"><tr><th>Vendedor</th><th>Conversión</th><th>Descuentos dados</th></tr>${pv.map(x=>`<tr><td>${x.v}</td><td>${x.t?Math.round(x.n/x.t*100):0}%</td><td>${money(x.d)}</td></tr>`).join('')}</table></div>
+  <div class="card"><h3>Ventas por mes</h3><div class="sub">Según la fecha del último pago.</div>${Object.keys(mes).sort().map(m=>bar(MN[+m.slice(5)-1]+' '+m.slice(0,4),mes[m],Math.max(...Object.values(mes)),mes[m]+' unidad(es)')).join('')}
+   <h3 style="margin-top:18px">De dónde vienen los clientes</h3>${Object.entries(ori).map(([o,x])=>bar(o,x.t,mxO,x.t+' clientes · '+Math.round(x.v/x.t*100)+'% compró','#6fcff5')).join('')}</div>
+  <div class="card"><h3>Motivos de no compra</h3>${Object.keys(mot).length?Object.entries(mot).sort((a,b)=>b[1]-a[1]).map(([m,n])=>bar(m,n,mxM,n+' caso(s)','#e8513b')).join(''):'<div class="hint">Sin casos.</div>'}<div class="hint">Los "sin motivo" son de antes de que el motivo fuera obligatorio.</div></div>
+  <div class="card"><h3>Usados</h3><div class="grid g3" style="gap:10px;margin-bottom:10px"><div><div class="kpi" style="font-size:20px;color:${mgU<0?'var(--bad)':'var(--ok)'}">${money(mgU)}</div><div class="kpi-l">Margen real de los vendidos</div></div><div><div class="kpi" style="font-size:20px">${dU} días</div><div class="kpi-l">Promedio hasta venderse</div></div><div><div class="kpi" style="font-size:20px">${dSt} días</div><div class="kpi-l">Promedio en stock hoy</div></div></div>
+   <div style="overflow-x:auto"><table><tr><th>Usado</th><th>Toma</th><th>Gastos</th><th>Venta</th><th>Margen</th><th>Días</th></tr>${uv.map(u=>{const m=u.precio-u.costo-gastosDe(u);return `<tr class="${m<0?'row-flag':''}"><td>${esc(u.modelo)}<br><small>${esc(u.patente)}</small></td><td>${money(u.costo)}</td><td>${money(gastosDe(u))}</td><td>${money(u.precio)}</td><td style="color:${m<0?'var(--bad)':'var(--ok)'};white-space:nowrap">${money(m)}</td><td>${dias(u.ingreso,u.venta)}</td></tr>`;}).join('')}</table></div></div>
+ </div>`;},
+auditoria(){const ents=['Todos',...new Set(S.log.map(l=>l.ent))];const f=audF;
+ const vis=S.log.filter(l=>(f.ent==='Todos'||l.ent===f.ent)&&(!f.flag||l.flag)&&(l.quien+' '+l.acc+' '+l.det).toLowerCase().includes(f.q.toLowerCase())).sort((a,b)=>b.t-a.t);
+ return `<h2>Historial de cambios</h2><p class="lead">Todo lo que pasa en el sistema queda registrado: quién, cuándo y qué. Nadie puede editar ni borrar este registro, ni siquiera el dueño.</p>
+ <div class="grid g3" style="margin-bottom:16px"><div class="card"><div class="kpi">${S.log.length}</div><div class="kpi-l">Movimientos registrados</div></div><div class="card"><div class="kpi" style="color:var(--bad)">${S.log.filter(l=>l.flag).length}</div><div class="kpi-l">Marcados para revisar</div></div><div class="card"><div class="kpi">${S.log.filter(l=>l.ent==='Precio').length}</div><div class="kpi-l">Cambios de precio</div></div></div>
+ <div class="card"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px">
+  <div><label>Área</label><select class="f" style="width:170px" onchange="audF.ent=this.value;render()">${ents.map(o=>`<option ${o===f.ent?'selected':''}>${o}</option>`).join('')}</select></div>
+  <div style="flex:1;min-width:200px"><label>Buscar (persona, cliente, patente, recibo)</label><input id="auQ" value="${esc(f.q)}" oninput="audF.q=this.value;render();const e=document.getElementById('auQ');e.focus();e.setSelectionRange(e.value.length,e.value.length)"></div>
+  <label style="display:flex;gap:6px;align-items:center;color:var(--ink);margin-bottom:9px"><input type="checkbox" style="width:auto" ${f.flag?'checked':''} onchange="audF.flag=this.checked;render()">Solo marcados para revisar</label></div>
+ <div style="overflow-x:auto"><table><tr><th>Fecha</th><th>Usuario</th><th>Área</th><th>Acción</th><th>Detalle</th></tr>
+ ${vis.map(l=>`<tr class="${l.flag?'row-flag':''}"><td style="white-space:nowrap">${fmtTs(l.t)}</td><td>${esc(l.quien)}</td><td><span class="pill p-mute">${esc(l.ent)}</span></td><td><b>${esc(l.acc)}</b></td><td>${esc(l.det)}${l.ref?` <a href="#" onclick="event.preventDefault();ficha('${l.ref}')" style="color:var(--brand)">ver unidad</a>`:''}</td></tr>`).join('')||'<tr><td colspan="5" style="color:var(--muted)">Sin resultados.</td></tr>'}
+ </table></div><div class="hint">En rojo: pagos de terceros, bajas de precio de más del 5%, usados vendidos baratos, gastos altos y documentos desmarcados.</div></div>`;},
+};
+Object.assign(V,V2);
+
+// ---------- Usuarios, comisiones y facturación ----------
+const ROL_N={duenio:'Dueño',gerente:'Gerente',admin:'Administración',recepcion:'Recepción',vendedor:'Vendedor',caja:'Caja',usados:'Usados / Tasación'};
+S.usuarios=[
+ {id:'US1',nombre:'Valeria Ortiz',email:'valeria@concesionaria.demo',rol:'duenio',activo:true},
+ {id:'US2',nombre:'Marcelo Ríos',email:'marcelo@concesionaria.demo',rol:'gerente',activo:true},
+ {id:'US3',nombre:'Laura Sosa',email:'laura@concesionaria.demo',rol:'admin',activo:true},
+ {id:'US4',nombre:'Paula Vega',email:'paula@concesionaria.demo',rol:'recepcion',activo:true},
+ {id:'US5',nombre:'Juan Pérez',email:'juan@concesionaria.demo',rol:'vendedor',activo:true},
+ {id:'US6',nombre:'Lucas Gómez',email:'lucas@concesionaria.demo',rol:'vendedor',activo:true},
+ {id:'US7',nombre:'Sofía Díaz',email:'sofia@concesionaria.demo',rol:'vendedor',activo:true},
+ {id:'US8',nombre:'Andrea López',email:'andrea@concesionaria.demo',rol:'caja',activo:true},
+ {id:'US9',nombre:'Raúl Méndez',email:'raul@concesionaria.demo',rol:'usados',activo:true},
+];
+const vendActivos=()=>{const a=S.usuarios.filter(u=>u.rol==='vendedor'&&u.activo).map(u=>u.nombre);return a.length?a:VENDEDORES;};
+function syncVend(){S.usuarios.filter(u=>u.rol==='vendedor').forEach(u=>{if(!VENDEDORES.includes(u.nombre))VENDEDORES.push(u.nombre);});}
+const PERMS=[['Cargar clientes',['recepcion','gerente','duenio']],['Tasar y vender usados',['usados']],['Cobrar y registrar pagos',['caja']],['Emitir facturas',['caja','admin']],['Alta de 0km',['admin']],['Alta de usados',['usados']],['Cambiar precio 0km',['gerente','duenio']],['Subir precio usados (bajar: con aprobación)',['usados','gerente','duenio']],['Aprobar descuentos y bajas de precio',['gerente','duenio']],['Pedir descuentos y financiación',['vendedor']],['Tramitar financiación y documentación',['admin','gerente','duenio']],['Entregar unidades',['gerente','duenio']],['Ver comisiones propias',['vendedor']],['Ver detalle de comisiones de todos',['gerente','duenio']],['Ver panel del dueño, reportes e historial',['gerente','duenio']],['Crear y desactivar usuarios',['duenio','gerente']]];
+const puedeUsr=()=>['duenio','gerente'].includes(role());
+const rolesQueAsigna=()=>role()==='duenio'?Object.keys(ROL_N):Object.keys(ROL_N).filter(r=>!['duenio','gerente'].includes(r));
+function crearUsuario(e){e.preventDefault();if(!puedeUsr())return;const n=$('#usN').value.trim(),m=$('#usM').value.trim(),r=$('#usR').value;
+ if(n.length<3){toast('Cargá nombre y apellido.');return;}if(!/^\S+@\S+\.\S+$/.test(m)){toast('Mail inválido.');return;}
+ if(S.usuarios.some(u=>u.email.toLowerCase()===m.toLowerCase())){toast('Ya existe un usuario con ese mail.');return;}
+ if(!rolesQueAsigna().includes(r)){toast('🔒 No podés crear ese rol.');return;}
+ S.usuarios.push({id:'US'+(++seq),nombre:n,email:m,rol:r,activo:true});syncVend();
+ audit('Usuario','Usuario creado',`${n} · ${m} · rol ${ROL_N[r]}`);toast(`Usuario creado. Le llega un mail a <b>${esc(m)}</b> para elegir su contraseña.`);render();}
+function cambiarRol(id,r){if(!puedeUsr())return;const u=S.usuarios.find(x=>x.id===id);if(!rolesQueAsigna().includes(r)||!rolesQueAsigna().includes(u.rol)){toast('🔒 No podés cambiar ese rol.');render();return;}
+ const ant=u.rol;u.rol=r;syncVend();audit('Usuario','Rol cambiado',`${u.nombre}: ${ROL_N[ant]} → ${ROL_N[r]}`,'',true);toast('Rol actualizado.');render();}
+function toggleUsuario(id){if(!puedeUsr())return;const u=S.usuarios.find(x=>x.id===id);if(!rolesQueAsigna().includes(u.rol)){toast('🔒 No podés desactivar ese usuario.');return;}
+ if(u.rol==='duenio'&&u.activo&&S.usuarios.filter(x=>x.rol==='duenio'&&x.activo).length<2){toast('Tiene que quedar al menos un Dueño activo.');return;}
+ u.activo=!u.activo;audit('Usuario',u.activo?'Usuario reactivado':'Usuario desactivado',`${u.nombre} · ${ROL_N[u.rol]}`,'',!u.activo);
+ toast(u.activo?'Usuario reactivado.':'Usuario desactivado: ya no puede entrar'+(u.rol==='vendedor'?' ni recibe clientes nuevos.':'.'));render();}
+
+// Comisiones
+S.config={comision:1,ivaAuto:21,ivaUtil:10.5};
+const esUtil=u=>u.categoria?u.categoria==='Utilitario':/strada|toro|fiorino|ranger|hilux|amarok|s10|saveiro|montana|partner|kangoo|berlingo|frontier|alaskan/i.test(u.modelo);
+let comMes='Todos';
+function ventasCom(){return S.clientes.filter(c=>['Vendido','Entregado'].includes(c.estado)&&uniDe(c.id)).map(c=>{const u=uniDe(c.id);
+ const dsc=S.descuentos.filter(d=>d.cliente===c.id&&d.estado==='Aprobado').reduce((a,d)=>a+d.monto,0);const final=u.precio-dsc;const iva=esUtil(u)?S.config.ivaUtil:S.config.ivaAuto;
+ const neto=final/(1+iva/100);const ps=S.pagos.filter(p=>p.cliente===c.id).map(p=>p.fecha).sort();
+ return {c,u,precio:u.precio,dsc,final,iva,neto,com:neto*S.config.comision/100,fecha:ps.at(-1)||c.fecha,cat:esUtil(u)?'Utilitario':'Auto'};});}
+function guardarConfig(){if(role()!=='duenio')return;const c=+$('#cfC').value,a=+$('#cfA').value,u=+$('#cfU').value;if(!(c>0&&a>0&&u>0)){toast('Revisá los valores.');return;}
+ const ant=`${S.config.comision}% · IVA autos ${S.config.ivaAuto}% · IVA utilitarios ${S.config.ivaUtil}%`;Object.assign(S.config,{comision:c,ivaAuto:a,ivaUtil:u});
+ audit('Comisiones','Configuración cambiada',`${ant} → ${c}% · IVA autos ${a}% · IVA utilitarios ${u}%`,'',true);toast('Configuración guardada. Las comisiones se recalcularon.');render();}
+
+// Facturación (simulada)
+S.facturas=[];
+const condIva=['Consumidor final','Responsable inscripto','Monotributista','Exento'];
+function emitirFactura(cid){if(!puede('facturar'))return;const c=cli(cid),u=uniDe(cid);if(!u)return;const cond=$('#fcC_'+cid).value,cuit=($('#fcT_'+cid).value||'').replace(/\D/g,'');
+ if(cond!=='Consumidor final'&&cuit.length!==11){toast('Para '+cond+' hace falta el CUIT (11 dígitos).');return;}
+ const tipo=cond==='Responsable inscripto'?'A':'B';const dsc=S.descuentos.filter(d=>d.cliente===cid&&d.estado==='Aprobado').reduce((a,d)=>a+d.monto,0);
+ const total=u.precio-dsc,iva=esUtil(u)?S.config.ivaUtil:S.config.ivaAuto,neto=total/(1+iva/100);
+ const nro='0003-'+String(1200+S.facturas.length+1).padStart(8,'0');const cae=String(76000000000000+Math.floor(Math.random()*9e11));
+ S.facturas.push({nro,tipo,cliente:cid,cond,cuit,unidad:descU(u),vin:u.vin||'',neto,iva,ivaMonto:total-neto,total,cae,fecha:'13/11/2026'});
+ (S.docs[cid]=S.docs[cid]||{}).factura=true;
+ audit('Factura','Factura '+tipo+' emitida',`${nro} · ${c.nombre} · ${descU(u)} · total ${money(total)} · CAE ${cae}`);toast(`Factura ${tipo} ${nro} emitida. CAE ${cae}.`);render();}
+function facturacionHTML(){const ok=puede('facturar');const pend=S.clientes.filter(c=>['Reservado','Vendido'].includes(c.estado)&&uniDe(c.id)&&!S.facturas.some(f=>f.cliente===c.id)&&!(S.docs[c.id]||{}).factura);
+ return `<div class="card" style="margin-top:16px"><h3>Facturación</h3><div class="sub">Simulado: en el sistema real la factura se pide a ARCA y vuelve con el CAE en segundos. Al emitirla se marca sola en Documentación.</div>${ok?'':lockMsg('Caja o Administración')}
+ ${pend.length?`<div style="overflow-x:auto"><table><tr><th>Cliente</th><th>Unidad</th><th>Total</th><th>Condición IVA</th><th>CUIT</th><th></th></tr>${pend.map(c=>{const u=uniDe(c.id);const dsc=S.descuentos.filter(d=>d.cliente===c.id&&d.estado==='Aprobado').reduce((a,d)=>a+d.monto,0);return `<tr><td><b>${esc(c.nombre)}</b></td><td>${esc(descU(u))}<br><small>${esUtil(u)?'Utilitario · IVA '+S.config.ivaUtil+'%':'Auto · IVA '+S.config.ivaAuto+'%'}</small></td><td style="white-space:nowrap">${money(u.precio-dsc)}</td>
+  <td><select class="f" id="fcC_${c.id}" style="min-width:160px">${condIva.map(x=>`<option>${x}</option>`).join('')}</select></td><td><input id="fcT_${c.id}" placeholder="Solo si no es CF" style="width:140px"></td><td><button class="btn sm" onclick="emitirFactura('${c.id}')" ${ok?'':'disabled'}>Emitir factura</button></td></tr>`;}).join('')}</table></div>`:'<div class="hint">No hay operaciones pendientes de facturar.</div>'}
+ ${S.facturas.length?`<h3 style="margin-top:16px">Facturas emitidas</h3><div style="overflow-x:auto"><table><tr><th>Número</th><th>Cliente</th><th>Unidad</th><th>Neto</th><th>IVA</th><th>Total</th><th>CAE</th></tr>${S.facturas.slice().reverse().map(f=>`<tr><td style="white-space:nowrap"><b>${f.tipo} ${f.nro}</b><br><small>${f.fecha}</small></td><td>${esc(cli(f.cliente).nombre)}<br><small>${esc(f.cond)}${f.cuit?' · '+f.cuit:''}</small></td><td>${esc(f.unidad)}${f.vin?`<br><small>VIN ${esc(f.vin)}</small>`:''}</td><td style="white-space:nowrap">${money(f.neto)}</td><td style="white-space:nowrap">${money(f.ivaMonto)}<br><small>${f.iva}%</small></td><td style="white-space:nowrap"><b>${money(f.total)}</b></td><td><small>${f.cae}</small></td></tr>`).join('')}</table></div>`:''}</div>`;}
+
+const V3={
+usuarios(){const ok=puedeUsr();const asig=rolesQueAsigna();
+ return `<h2>Usuarios y roles</h2><p class="lead">Cada persona entra con su usuario y solo ve lo que le corresponde a su rol. Los usuarios no se borran: se desactivan, así su historial queda.</p>
+ <div class="grid g2" style="align-items:start">
+  <div class="card"><h3>Nuevo usuario</h3><div class="sub">${role()==='gerente'?'Como Gerente podés crear todos los roles menos Dueño y Gerente.':'Le llega un mail para que elija su contraseña.'}</div>${ok?'':lockMsg('el Dueño o el Gerente')}
+   <form onsubmit="crearUsuario(event)"><label>Nombre y apellido</label><input id="usN" placeholder="Ej: Martina Ruiz"><label>Mail</label><input id="usM" placeholder="martina@concesionaria.demo">
+   <label>Rol</label><select class="f" id="usR">${asig.map(r=>`<option value="${r}">${ROL_N[r]}</option>`).join('')}</select><button class="btn" ${ok?'':'disabled'}>Crear usuario</button></form></div>
+  <div class="card"><h3>Usuarios (${S.usuarios.filter(u=>u.activo).length} activos)</h3><div style="overflow-x:auto"><table><tr><th>Usuario</th><th>Rol</th><th></th></tr>
+   ${S.usuarios.map(u=>{const ed=ok&&asig.includes(u.rol);return `<tr style="${u.activo?'':'opacity:.55'}"><td><b>${esc(u.nombre)}</b><br><small style="color:var(--muted)">${esc(u.email)}</small></td>
+   <td>${ed?`<select class="f" style="min-width:150px" onchange="cambiarRol('${u.id}',this.value)">${asig.map(r=>`<option value="${r}" ${r===u.rol?'selected':''}>${ROL_N[r]}</option>`).join('')}</select>`:ROL_N[u.rol]}</td>
+   <td style="white-space:nowrap">${u.activo?'<span class="pill p-ok">Activo</span>':'<span class="pill p-mute">Inactivo</span>'} ${ed?`<button class="btn sm ${u.activo?'red':'ghost'}" onclick="toggleUsuario('${u.id}')">${u.activo?'Desactivar':'Reactivar'}</button>`:''}</td></tr>`;}).join('')}</table></div></div></div>
+ <div class="card" style="margin-top:16px"><h3>Qué puede hacer cada rol</h3><div class="sub">En el sistema real se pueden crear roles a medida, por ejemplo un vendedor que además cobre.</div>
+  <div style="overflow-x:auto"><table><tr><th>Permiso</th>${Object.keys(ROL_N).map(r=>`<th style="text-align:center">${ROL_N[r]}</th>`).join('')}</tr>
+  ${PERMS.map(([p,rs])=>`<tr><td>${p}</td>${Object.keys(ROL_N).map(r=>`<td style="text-align:center;color:${rs.includes(r)?'var(--ok)':'var(--line)'}">${rs.includes(r)?'✔':'—'}</td>`).join('')}</tr>`).join('')}</table></div></div>`;},
+comisiones(){const esV=role()==='vendedor';const det=esGer();const todas=ventasCom();
+ const meses=['Todos',...new Set(todas.map(v=>v.fecha.slice(0,7)))].sort();const MN=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+ const lblM=m=>m==='Todos'?'Todos los meses':MN[+m.slice(5)-1]+' '+m.slice(0,4);
+ const vs=todas.filter(v=>(comMes==='Todos'||v.fecha.startsWith(comMes))&&(!esV||v.c.vendedor==='Lucas Gómez'));
+ const sel=`<div><label>Período</label><select class="f" style="width:200px" onchange="comMes=this.value;render()">${meses.map(m=>`<option value="${m}" ${m===comMes?'selected':''}>${lblM(m)}</option>`).join('')}</select></div>`;
+ if(esV){const tot=vs.reduce((a,v)=>a+v.com,0);
+  return `<h2>Mis comisiones</h2><p class="lead">Se calculan solas sobre las ventas confirmadas por Caja. Una venta informada sin seña todavía no suma.</p>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:end;margin-bottom:16px"><div class="card" style="min-width:240px"><div class="kpi" style="color:var(--ok)">${money(tot)}</div><div class="kpi-l">${vs.length} venta(s) · ${lblM(comMes)}</div></div>${sel}</div>
+  <div class="card"><table><tr><th>Fecha</th><th>Cliente</th><th>Unidad</th><th style="text-align:right">Comisión</th></tr>${vs.map(v=>`<tr><td>${fmtF(v.fecha)}</td><td>${esc(v.c.nombre)}</td><td>${esc(descU(v.u))}</td><td style="text-align:right;white-space:nowrap"><b>${money(v.com)}</b></td></tr>`).join('')||'<tr><td colspan="4" style="color:var(--muted)">Sin ventas en el período.</td></tr>'}</table>
+  <div class="hint">El detalle del cálculo lo ven el Gerente y el Dueño.</div></div>`;}
+ if(!det)return `<h2>Comisiones</h2>${lockMsg('el Gerente o el Dueño')}`;
+ const pv=VENDEDORES.map(n=>{const x=vs.filter(v=>v.c.vendedor===n);return {n,q:x.length,neto:x.reduce((a,v)=>a+v.neto,0),com:x.reduce((a,v)=>a+v.com,0)};});const tot=pv.reduce((a,p)=>a+p.com,0);
+ return `<h2>Comisiones</h2><p class="lead">${S.config.comision}% sobre el precio final sin IVA (precio de lista menos descuento aprobado). IVA: autos ${S.config.ivaAuto}%, utilitarios ${S.config.ivaUtil}%. Solo ventas de 0km confirmadas por Caja.</p>
+ <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:end;margin-bottom:16px">${sel}<div class="card" style="padding:12px 16px"><div class="kpi" style="font-size:20px">${money(tot)}</div><div class="kpi-l">Total a pagar · ${lblM(comMes)}</div></div></div>
+ <div class="grid g2" style="align-items:start">
+  <div class="card"><h3>Por vendedor</h3><table><tr><th>Vendedor</th><th>Ventas</th><th style="text-align:right">Neto vendido</th><th style="text-align:right">Comisión</th></tr>${pv.map(p=>`<tr><td>${p.n}</td><td>${p.q}</td><td style="text-align:right;white-space:nowrap">${money(p.neto)}</td><td style="text-align:right;white-space:nowrap"><b>${money(p.com)}</b></td></tr>`).join('')}</table></div>
+  <div class="card"><h3>Configuración</h3>${role()==='duenio'?`<div class="grid g3" style="gap:0 10px"><div><label>% comisión</label><input id="cfC" type="number" step="0.1" value="${S.config.comision}"></div><div><label>IVA autos %</label><input id="cfA" type="number" step="0.5" value="${S.config.ivaAuto}"></div><div><label>IVA utilitarios %</label><input id="cfU" type="number" step="0.5" value="${S.config.ivaUtil}"></div></div><button class="btn" onclick="guardarConfig()">Guardar</button><div class="hint">Cada cambio queda en el Historial.</div>`:`<div class="hint">Comisión ${S.config.comision}% · IVA autos ${S.config.ivaAuto}% · IVA utilitarios ${S.config.ivaUtil}%. Solo el Dueño la cambia.</div>`}</div></div>
+ <div class="card" style="margin-top:16px"><h3>Detalle por venta</h3><div style="overflow-x:auto"><table><tr><th>Fecha</th><th>Vendedor</th><th>Cliente</th><th>Unidad</th><th style="text-align:right">Precio</th><th style="text-align:right">Descuento</th><th style="text-align:right">Final c/IVA</th><th>IVA</th><th style="text-align:right">Neto s/IVA</th><th style="text-align:right">Comisión</th></tr>
+ ${vs.map(v=>`<tr><td>${fmtF(v.fecha)}</td><td>${v.c.vendedor}</td><td>${esc(v.c.nombre)}</td><td>${esc(descU(v.u))}<br><small>${v.cat}</small></td><td style="text-align:right;white-space:nowrap">${money(v.precio)}</td><td style="text-align:right;white-space:nowrap">${v.dsc?'−'+money(v.dsc):'—'}</td><td style="text-align:right;white-space:nowrap">${money(v.final)}</td><td>${v.iva}%</td><td style="text-align:right;white-space:nowrap">${money(v.neto)}</td><td style="text-align:right;white-space:nowrap"><b>${money(v.com)}</b></td></tr>`).join('')||'<tr><td colspan="10" style="color:var(--muted)">Sin ventas en el período.</td></tr>'}</table></div></div>`;},
+};
+Object.assign(V,V3);
+syncVend();
+
+$('#role').addEventListener('change',()=>{altaTipo=null;imp=null;if(role()==='vendedor')tab='tablero';render();toast('Ahora ves el sistema como <b>'+ROLES[role()].n+'</b>');});
+render();
+</script>
+</body>
+</html>
