@@ -9,6 +9,8 @@
 ![WhatsApp](https://img.shields.io/badge/WhatsApp-Cloud%20API-25D366?logo=whatsapp&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-28%20passing-brightgreen)
 
+**[▶ Probar la demo online](https://marianomuri.github.io/dealership-crm/demo/)**: sin instalar nada. Usá el selector "Ver como" para cambiar de rol.
+
 ![Tablero del vendedor](docs/screenshots/tablero-vendedor.png)
 
 ## El problema
@@ -62,7 +64,7 @@ Los CRM comerciales resuelven el seguimiento de leads, pero no controlan caja, t
 
 ## Correrlo
 
-**Demo:** abrí `demo/index.html` en el navegador. No necesita instalación.
+**Demo:** [online](https://marianomuri.github.io/dealership-crm/demo/), o abrí `demo/index.html` en el navegador.
 
 **API:**
 
