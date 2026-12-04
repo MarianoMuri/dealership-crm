@@ -1,5 +1,5 @@
 const express = require('express');
-const { sequelize, Cliente, Pago, MensajeWA, Alerta, Auditoria } = require('../db');
+const { sequelize, Usuario, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria } = require('../db');
 const { requiereRol } = require('../middleware/auth');
 const { encolarConfirmacionPago, procesarMensaje } = require('../whatsapp/servicio');
 const { pesos } = require('../whatsapp/plantillas');
@@ -21,7 +21,7 @@ router.post('/', requiereRol('caja'), async (req, res) => {
   if (!(Number(monto) > 0)) return res.status(400).json({ error: 'El monto tiene que ser mayor a cero.' });
   if (!medio || !unidad) return res.status(400).json({ error: 'Faltan el medio de pago o la unidad.' });
 
-  const cliente = await Cliente.findByPk(clienteId);
+  const cliente = await Cliente.findByPk(clienteId, { include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }] });
   if (!cliente) return res.status(404).json({ error: 'Cliente inexistente.' });
 
   const pagaTercero = !!pagador && pagador.trim().toLowerCase() !== cliente.nombre.trim().toLowerCase();
@@ -42,8 +42,17 @@ router.post('/', requiereRol('caja'), async (req, res) => {
     if (pagaTercero) {
       await Alerta.create({
         tipo: 'Pago de un tercero',
-        detalle: `${pago.pagador} pagó ${pesos(monto)} de la operación de ${cliente.nombre} (recibo ${pago.recibo}). Vendedor: ${cliente.vendedor || '—'}.`,
+        detalle: `${pago.pagador} pagó ${pesos(monto)} de la operación de ${cliente.nombre} (recibo ${pago.recibo}). Vendedor: ${cliente.vendedor?.nombre || '—'}.`,
       }, { transaction });
+    }
+
+    // La seña confirma la venta que el vendedor informó (o la reserva si no la había informado).
+    if (concepto === 'Seña' && ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'].includes(cliente.estado)) {
+      const antes = cliente.estado;
+      await cliente.update({ estado: 'Reservado', proximoContacto: null }, { transaction });
+      await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: req.user.nombre, detalle: `Seña ${pesos(monto)} en Caja (recibo ${pago.recibo}). ${antes} → Reservado.` }, { transaction });
+    } else {
+      await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: req.user.nombre, detalle: `${concepto} ${pesos(monto)} en Caja (recibo ${pago.recibo}).` }, { transaction });
     }
 
     const mensaje = await encolarConfirmacionPago({ pago, cliente, transaction });

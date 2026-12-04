@@ -125,8 +125,7 @@ async function aplicarEstado({ id, status, timestamp, errors }) {
 async function registrarEntrante({ from, id, text, type, timestamp }) {
   const existe = await MensajeWA.findOne({ where: { waId: id } });
   if (existe) return existe; // Meta puede reenviar el mismo webhook
-  const clientes = await Cliente.findAll();
-  const cliente = clientes.find((c) => normalizarCelularAR(c.telefono) === from);
+  const cliente = await Cliente.findOne({ where: { telefonoNormalizado: from }, order: [['updatedAt', 'DESC']] });
   return MensajeWA.create({
     direccion: 'entrante', telefono: from, waId: id, estado: 'recibido',
     texto: type === 'text' ? text?.body : `[${type}]`,
