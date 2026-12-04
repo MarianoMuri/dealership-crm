@@ -110,3 +110,40 @@ El frontend tiene que renovar de a una sola vez (una promesa compartida). Dos re
 | Nadie se desactiva ni se cambia el rol a sí mismo | Evita escalar privilegios o borrar el rastro propio |
 | Siempre queda al menos un Dueño activo | El sistema nunca queda sin administrador |
 | Los usuarios no se borran | Su historial tiene que poder auditarse |
+
+## Clientes
+
+```mermaid
+stateDiagram-v2
+    [*] --> LeadNuevo: Recepción carga (con la pregunta del usado)
+    LeadNuevo --> EnSeguimiento: primer seguimiento
+    EnSeguimiento --> ProximoAVender
+    LeadNuevo --> VentaInformada: el vendedor informa
+    EnSeguimiento --> VentaInformada
+    ProximoAVender --> VentaInformada
+    VentaInformada --> Reservado: seña en Caja
+    EnSeguimiento --> Reservado: seña en Caja
+    Reservado --> Vendido
+    Vendido --> Entregado
+    LeadNuevo --> NoCompro: motivo obligatorio
+    EnSeguimiento --> NoCompro
+    ProximoAVender --> NoCompro
+```
+
+### 12. El contacto es de la empresa, no del vendedor
+- El cliente lo carga **Recepción** (o entra por la web o el WhatsApp de la empresa), nunca el vendedor.
+- **La pregunta del usado es obligatoria:** sí o no, y si es sí, con patente. Una vez declarado, el vendedor no lo puede quitar. Es la defensa contra el usado que se vende por afuera.
+- **El vendedor no cambia el teléfono.** Si pudiera, pondría el suyo y la confirmación del pago le llegaría a él.
+
+### 13. Asignación por turnos
+Le toca al vendedor activo que hace más tiempo no recibe un cliente (`MAX(asignadoEn)` por vendedor). Queda en la base, así que no se reinicia si se cae el servidor. Los vendedores desactivados no reciben clientes.
+
+**Clientes repetidos:** si el celular ya tiene una operación abierta, no se vuelve a asignar y el sistema avisa quién lo atiende. Así un vendedor no puede "recuperar" un cliente ajeno haciéndolo cargar de nuevo.
+
+### 14. Nada se cierra sin control
+- **"No compró"** exige un motivo, y si es "Otro", una explicación. Si el cliente tenía usado declarado, se genera una alerta para que la empresa lo llame.
+- **"Vendido"** no lo cierra el vendedor: queda como *venta informada* hasta que Caja registra la seña, que pasa el cliente a **Reservado**.
+- Cada contacto y cada cambio de estado queda como **evento** en la ficha. Los eventos no se editan ni se borran.
+
+### 15. Fechas en hora argentina
+Se guardan en UTC. "Hoy", "atrasado" y "próximos días" se calculan en `America/Argentina/Buenos_Aires`, así un seguimiento de las 22 h no aparece como del día siguiente.

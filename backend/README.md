@@ -25,7 +25,7 @@ Meta ─► webhook ─► enviado / entregado / leído / fallido ─► ficha d
 ```bash
 npm install
 cp .env.example .env        # completar JWT_SECRET; WA_SIMULAR=true para probar sin número
-npm test                    # 50 tests (49 en SQLite; la de concurrencia corre en PostgreSQL)
+npm test                    # 69 tests (68 en SQLite; la de concurrencia corre en PostgreSQL)
 npm run dev
 ```
 
@@ -55,6 +55,14 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 | POST | `/api/auth/definir-clave` | Link de invitación | Elegir la contraseña (alta o recuperación) |
 | POST | `/api/auth/olvide-clave` | Cualquiera | Manda el link de recuperación (no revela si el mail existe) |
 | GET | `/api/auth/yo` | Logueado | Datos del usuario actual |
+| POST | `/api/clientes` | Recepción, Gerente, Dueño | Alta con la pregunta del usado obligatoria; asignación por turnos |
+| GET | `/api/clientes` | Logueado | Listado con búsqueda y filtros (el vendedor ve solo los suyos) |
+| GET | `/api/clientes/:id` | Logueado | Ficha con el historial de contactos |
+| PATCH | `/api/clientes/:id` | Según el campo | Datos; el vendedor no cambia el teléfono ni quita el usado |
+| POST | `/api/clientes/:id/seguimientos` | Su vendedor, Gerente | Contacto realizado + próxima acción obligatoria |
+| POST | `/api/clientes/:id/no-compro` | Su vendedor, Gerente | Motivo obligatorio; alerta si tenía usado |
+| POST | `/api/clientes/:id/venta-informada` | Su vendedor | Queda pendiente hasta la seña en Caja |
+| GET | `/api/tablero` | Vendedor, Gerente, Dueño | Leads, seguimientos (atrasados, hoy, próximos) y ranking |
 | GET | `/api/usuarios` | Dueño, Gerente | Listado y roles que puede asignar |
 | POST | `/api/usuarios` | Dueño, Gerente | Alta con invitación por mail |
 | PATCH | `/api/usuarios/:id` | Dueño, Gerente | Cambiar rol, nombre, activar o desactivar |

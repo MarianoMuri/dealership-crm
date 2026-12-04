@@ -5,6 +5,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- Clientes: alta por Recepción con la pregunta del usado obligatoria (con patente) y celular validado.
+- Asignación por turnos entre vendedores activos, persistida en la base.
+- Detección de clientes repetidos por celular: no se reasignan y se avisa quién los atiende.
+- El vendedor ve solo sus clientes, no cambia el teléfono y no quita el usado declarado. Gerencia reasigna.
+- Seguimientos con próxima acción obligatoria, "no compró" con motivo (alerta si tenía usado) y venta informada.
+- La seña en Caja pasa el cliente a Reservado y queda en su historial.
+- Tablero del vendedor: leads demorados, recientes y de Recepción; seguimientos atrasados, de hoy y próximos; ranking.
+- Búsqueda de clientes sin distinguir mayúsculas, con paginación.
 - Login con mail y contraseña: token de acceso JWT (15 min) y token de sesión rotativo (30 días).
 - Detección de reuso del token de sesión: corta la sesión completa y genera alerta.
 - Bloqueo por 5 intentos fallidos, límite por IP y respuestas que no revelan si un mail existe.

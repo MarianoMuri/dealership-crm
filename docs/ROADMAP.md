@@ -11,10 +11,11 @@
 - ABM de usuarios y roles con permisos validados en el servidor
 - Límite de intentos de login, helmet y CORS
 
-## Sprint 2 · Clientes y tablero del vendedor
+## Sprint 2 · Clientes y tablero del vendedor ✅
 - Ingreso de clientes con asignación por turnos entre vendedores activos
 - Teléfono y usado declarado de solo lectura para el vendedor
 - Seguimientos (atrasados, hoy, próximos) y motivo obligatorio de no compra
+- Pendiente: WhatsApp de bienvenida al cliente desde el número de la empresa ("te va a atender…, los pagos solo en Caja")
 
 ## Sprint 3 · Stock
 - Alta de 0km y usados: manual e importación desde Excel con validación por fila
