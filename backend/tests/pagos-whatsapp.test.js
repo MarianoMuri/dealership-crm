@@ -3,6 +3,7 @@ const request = require('supertest');
 const { sequelize, Cliente, MensajeWA, Alerta, Auditoria } = require('../src/db');
 const { crearApp } = require('../src/app');
 const { procesarPendientes } = require('../src/whatsapp/servicio');
+const webhookRouter = require('../src/whatsapp/webhook');
 
 const app = crearApp();
 const CAJA = JSON.stringify({ nombre: 'Andrea López', rol: 'caja' });
@@ -128,7 +129,7 @@ describe('webhook de Meta', () => {
     const { raw, firma } = firmar(body);
     return request(app).post('/webhooks/whatsapp').set('Content-Type', 'application/json').set('x-hub-signature-256', firma).send(raw);
   };
-  const esperar = () => new Promise((r) => setTimeout(r, 50));
+  const esperar = () => webhookRouter.esperarProcesamiento();
 
   test('entregado y leído quedan registrados (y no retrocede si llegan desordenados)', async () => {
     await registrarSeña();

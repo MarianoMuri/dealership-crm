@@ -22,23 +22,32 @@ function firmaValida(req) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+// Los eventos se procesan en orden, uno detrás del otro, para no pisar estados de un mismo mensaje.
+let cola = Promise.resolve();
+
+async function procesarEventos(body) {
+  for (const entry of body.entry || []) {
+    for (const change of entry.changes || []) {
+      const v = change.value || {};
+      for (const st of v.statuses || []) await aplicarEstado(st);
+      for (const m of v.messages || []) await registrarEntrante(m);
+    }
+  }
+}
+
 // 2) Eventos: estados de los mensajes (enviado, entregado, leído, fallido) y mensajes de clientes.
-router.post('/', async (req, res) => {
+router.post('/', (req, res) => {
   if (!firmaValida(req)) return res.sendStatus(401); // nadie puede inventar un "entregado"
 
   // Meta reintenta si no respondemos rápido: contestamos 200 y procesamos.
   res.sendStatus(200);
-  try {
-    for (const entry of req.body.entry || []) {
-      for (const change of entry.changes || []) {
-        const v = change.value || {};
-        for (const st of v.statuses || []) await aplicarEstado(st);
-        for (const m of v.messages || []) await registrarEntrante(m);
-      }
-    }
-  } catch (err) {
-    console.error('[whatsapp] error procesando webhook:', err);
-  }
+  const body = req.body;
+  cola = cola
+    .then(() => procesarEventos(body))
+    .catch((err) => console.error('[whatsapp] error procesando webhook:', err));
 });
+
+/** Espera a que terminen los eventos recibidos (para tests y para apagar el servidor prolijamente). */
+router.esperarProcesamiento = () => cola;
 
 module.exports = router;
