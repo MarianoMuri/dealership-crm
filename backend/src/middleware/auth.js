@@ -1,22 +1,32 @@
+const { Usuario } = require('../db');
+const { verificarAcceso } = require('../auth/tokens');
+
 /**
- * Control de permisos por rol.
- *
- * En el CRM completo, req.user lo carga el middleware de login (JWT) con el usuario y su rol.
- * Acá, para poder probar el módulo solo, se acepta el encabezado "x-usuario" en desarrollo:
- *   x-usuario: {"nombre":"Andrea López","rol":"caja"}
- * En producción ese atajo está apagado.
+ * Lee el token "Authorization: Bearer ..." y carga el usuario desde la base.
+ * El rol y el estado se leen en cada pedido: si el Dueño desactiva a alguien
+ * o le cambia el rol, el cambio rige en el momento, sin esperar a que venza el token.
  */
-function cargarUsuario(req, _res, next) {
-  if (!req.user && process.env.NODE_ENV !== 'production' && req.get('x-usuario')) {
-    try { req.user = JSON.parse(req.get('x-usuario')); } catch { /* ignorado */ }
+async function autenticar(req, res, next) {
+  const h = req.get('authorization') || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7) : null;
+  if (!token) return res.status(401).json({ error: 'Tenés que iniciar sesión.' });
+
+  let id;
+  try { id = verificarAcceso(token); } catch {
+    return res.status(401).json({ error: 'La sesión venció o es inválida.' });
   }
-  next();
+  try {
+    const u = await Usuario.findByPk(id);
+    if (!u || !u.activo) return res.status(401).json({ error: 'Usuario inexistente o desactivado.' });
+    req.user = { id: u.id, nombre: u.nombre, email: u.email, rol: u.rol };
+    return next();
+  } catch (err) { return next(err); }
 }
 
 const requiereRol = (...roles) => (req, res, next) => {
   if (!req.user) return res.status(401).json({ error: 'Tenés que iniciar sesión.' });
   if (!roles.includes(req.user.rol)) return res.status(403).json({ error: 'Tu rol no puede hacer esta acción.' });
-  next();
+  return next();
 };
 
-module.exports = { cargarUsuario, requiereRol };
+module.exports = { autenticar, requiereRol };

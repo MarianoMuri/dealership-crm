@@ -1,21 +1,35 @@
+require('express-async-errors'); // los errores de handlers async llegan al manejador de errores
 const express = require('express');
-const { cargarUsuario } = require('./middleware/auth');
+const helmet = require('helmet');
+const cors = require('cors');
+const config = require('./config');
+const { autenticar } = require('./middleware/auth');
+const authRoutes = require('./routes/auth');
+const usuarios = require('./routes/usuarios');
 const pagos = require('./routes/pagos');
 const webhook = require('./whatsapp/webhook');
 
 function crearApp() {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1); // detrás del proxy del hosting: req.ip es la IP real del cliente
+
+  app.use(helmet());
+  app.use(cors({ origin: config.corsOrigins, credentials: false }));
   // Se guarda el cuerpo crudo: hace falta para validar la firma de los webhooks de Meta.
   app.use(express.json({ limit: '1mb', verify: (req, _res, buf) => { req.rawBody = buf; } }));
-  app.use(cargarUsuario);
 
   app.get('/salud', (_req, res) => res.json({ ok: true }));
-  app.use('/api/pagos', pagos);
-  app.use('/webhooks/whatsapp', webhook);
+  app.use('/api/auth', authRoutes);
+  app.use('/api/usuarios', autenticar, usuarios);
+  app.use('/api/pagos', autenticar, pagos);
+  app.use('/webhooks/whatsapp', webhook); // lo llama Meta: se valida con la firma, no con login
 
+  app.use((_req, res) => res.status(404).json({ error: 'No encontrado.' }));
   app.use((err, _req, res, _next) => {
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON inválido.' });
     console.error(err);
-    res.status(500).json({ error: 'Error interno.' });
+    return res.status(500).json({ error: 'Error interno.' });
   });
   return app;
 }
