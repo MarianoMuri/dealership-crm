@@ -1,0 +1,18 @@
+{
+  "name": "confirmacion_pago",
+  "language": "es_AR",
+  "category": "UTILITY",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Hola {{1}}, {{2}} recibió su {{3}} de {{4}} por la unidad {{5}}. Recibo N° {{6}}.\n\nSi usted entregó otro monto o se lo dio a otra persona, comuníquese con Administración al {{7}}.",
+      "example": {
+        "body_text": [["Carla", "Concesionaria Demo", "seña", "$1.200.000", "Strada Volcano Negro", "R-000007", "291 400-0000"]]
+      }
+    },
+    {
+      "type": "FOOTER",
+      "text": "Todos los pagos se hacen solo en Caja o a la cuenta de la empresa."
+    }
+  ]
+}

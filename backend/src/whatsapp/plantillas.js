@@ -1,0 +1,39 @@
+const config = require('../config');
+
+const pesos = (n) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
+
+// Meta no acepta saltos de línea, tabs ni más de 4 espacios seguidos dentro de un parámetro.
+const limpiar = (s) => String(s ?? '').replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, 200);
+
+/**
+ * Plantilla "confirmacion_pago" (categoría Utility). El texto aprobado está en
+ * plantillas/confirmacion_pago.json. El orden de los parámetros tiene que coincidir.
+ */
+function confirmacionPago({ cliente, pago }) {
+  const primerNombre = limpiar(cliente.nombre).split(' ')[0];
+  return {
+    nombre: 'confirmacion_pago',
+    parametros: [
+      primerNombre,                           // {{1}} Hola Carla
+      limpiar(config.whatsapp.empresa),       // {{2}} Concesionaria Demo
+      limpiar(pago.concepto).toLowerCase(),   // {{3}} seña
+      pesos(pago.monto),                      // {{4}} $1.200.000
+      limpiar(pago.unidad),                   // {{5}} Strada Volcano Negro
+      limpiar(pago.recibo),                   // {{6}} R-0007
+      limpiar(config.whatsapp.telefonoAdministracion) || 'Administración', // {{7}}
+    ],
+  };
+}
+
+function cuerpoPlantilla({ nombre, parametros }) {
+  return {
+    name: nombre,
+    language: { code: config.whatsapp.templateLang },
+    components: [{
+      type: 'body',
+      parameters: parametros.map((text) => ({ type: 'text', text })),
+    }],
+  };
+}
+
+module.exports = { confirmacionPago, cuerpoPlantilla, pesos };
