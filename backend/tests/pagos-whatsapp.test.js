@@ -24,9 +24,10 @@ const webhookEstado = (id, status, extra = {}) => ({
 let carla;
 beforeEach(async () => {
   await sequelize.sync({ force: true });
-  carla = await Cliente.create({ nombre: 'Carla Medina', telefono: '291 412-0045', vendedor: 'Sofía Díaz' });
   CAJA = (await crearUsuario('caja', 'Andrea López')).auth;
-  VENDEDOR = (await crearUsuario('vendedor', 'Lucas Gómez')).auth;
+  const vend = await crearUsuario('vendedor', 'Lucas Gómez');
+  VENDEDOR = vend.auth;
+  carla = await Cliente.create({ nombre: 'Carla Medina', telefono: '291 412-0045', telefonoNormalizado: '5492914120045', vendedorId: vend.u.id, estado: 'Venta informada' });
   global.fetch = jest.fn().mockResolvedValue(respuestaMeta());
 });
 afterAll(() => sequelize.close());
@@ -64,6 +65,12 @@ test('sin login no se puede registrar un pago', async () => {
 test('el pago queda a nombre del usuario logueado', async () => {
   const { body } = await registrarSeña();
   expect(body.pago.registradoPor).toBe('Andrea López');
+});
+
+test('la seña en Caja confirma la venta informada: el cliente pasa a Reservado', async () => {
+  await registrarSeña();
+  await carla.reload();
+  expect(carla.estado).toBe('Reservado');
 });
 
 test('el vendedor no puede registrar pagos ni disparar mensajes', async () => {

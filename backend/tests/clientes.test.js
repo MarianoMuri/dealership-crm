@@ -1,0 +1,206 @@
+const request = require('supertest');
+const { sequelize, Cliente, Evento, Alerta, Auditoria } = require('../src/db');
+const { crearApp } = require('../src/app');
+const { crearUsuario } = require('./helpers');
+
+const app = crearApp();
+const api = () => request(app);
+
+let recepcion; let gerente; let lucas; let sofia; let caja;
+const enUnaHora = () => new Date(Date.now() + 3600 * 1000).toISOString();
+
+beforeEach(async () => {
+  await sequelize.sync({ force: true });
+  recepcion = await crearUsuario('recepcion', 'Paula Vega');
+  gerente = await crearUsuario('gerente', 'Marcelo Ríos');
+  lucas = await crearUsuario('vendedor', 'Lucas Gómez');
+  sofia = await crearUsuario('vendedor', 'Sofía Díaz');
+  caja = await crearUsuario('caja', 'Andrea López');
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ messages: [{ id: `wamid.${Math.random()}` }] }) });
+});
+afterAll(() => sequelize.close());
+
+const alta = (datos = {}, quien = recepcion) => api().post('/api/clientes').set('Authorization', quien.auth).send({
+  nombre: 'Martín Rodríguez', telefono: '291 455-1201', origen: 'Salón', tieneUsado: false, ...datos,
+});
+
+describe('alta de clientes', () => {
+  test('Recepción carga el cliente y el sistema lo asigna; queda en el historial', async () => {
+    const res = await alta({ interes: 'Cronos Drive' });
+    expect(res.status).toBe(201);
+    expect(res.body.cliente).toMatchObject({ nombre: 'Martín Rodríguez', estado: 'Lead nuevo', origen: 'Salón', cargadoPor: 'Paula Vega' });
+    expect(['Lucas Gómez', 'Sofía Díaz']).toContain(res.body.cliente.vendedor.nombre);
+    expect(res.body.cliente.telefonoNormalizado).toBeUndefined();
+    expect(await Evento.count({ where: { clienteId: res.body.cliente.id } })).toBe(1);
+    expect(await Auditoria.count({ where: { accion: 'Alta de cliente' } })).toBe(1);
+  });
+
+  test('la pregunta del usado es obligatoria, y si dice que sí, la patente también', async () => {
+    const sinRespuesta = await api().post('/api/clientes').set('Authorization', recepcion.auth).send({ nombre: 'Ana López', telefono: '291 400-1111', origen: 'Web' });
+    expect(sinRespuesta.status).toBe(400);
+    expect(sinRespuesta.body.error).toMatch(/usado/);
+    expect((await alta({ tieneUsado: true, usadoModelo: 'Gol 2018' })).body.error).toMatch(/patente/);
+    expect((await alta({ tieneUsado: true, usadoPatente: 'XYZ', usadoModelo: 'Gol 2018' })).status).toBe(400);
+    const ok = await alta({ tieneUsado: true, usadoPatente: 'ac512kd', usadoModelo: 'Gol Trend 2017' });
+    expect(ok.body.cliente.usadoPatente).toBe('AC 512 KD');
+  });
+
+  test('el teléfono tiene que ser un celular válido', async () => {
+    expect((await alta({ telefono: '455-1201' })).status).toBe(400);
+  });
+
+  test('asignación por turnos pareja entre vendedores activos', async () => {
+    const asignados = [];
+    for (let i = 0; i < 6; i++) {
+      const r = await alta({ nombre: `Cliente ${i}`, telefono: `291 455-12${String(i).padStart(2, '0')}` });
+      asignados.push(r.body.cliente.vendedor.nombre);
+    }
+    expect(asignados.filter((n) => n === 'Lucas Gómez')).toHaveLength(3);
+    expect(asignados.filter((n) => n === 'Sofía Díaz')).toHaveLength(3);
+    for (let i = 1; i < 6; i++) expect(asignados[i]).not.toBe(asignados[i - 1]);
+  });
+
+  test('un vendedor desactivado no recibe clientes', async () => {
+    await sofia.u.update({ activo: false });
+    for (let i = 0; i < 3; i++) {
+      expect((await alta({ nombre: `Cliente ${i}`, telefono: `291 455-13${i}0` })).body.cliente.vendedor.nombre).toBe('Lucas Gómez');
+    }
+  });
+
+  test('cliente repetido: no se reasigna, avisa quién lo atiende', async () => {
+    const a = await alta();
+    const b = await alta({ nombre: 'Martin Rodriguez', telefono: '0291 15 455-1201' });
+    expect(b.status).toBe(409);
+    expect(b.body.error).toContain(a.body.cliente.vendedor.nombre);
+    expect(b.body.clienteId).toBe(a.body.cliente.id);
+  });
+
+  test('el Gerente puede elegir vendedor; Recepción no', async () => {
+    const g = await alta({ vendedorId: sofia.u.id }, gerente);
+    expect(g.body.cliente.vendedor.nombre).toBe('Sofía Díaz');
+    const r = await alta({ nombre: 'Otro Cliente', telefono: '291 400-2222', vendedorId: sofia.u.id });
+    expect(r.status).toBe(201); // se ignora el pedido y se asigna por turno
+  });
+
+  test('vendedor y caja no cargan clientes', async () => {
+    expect((await alta({}, lucas)).status).toBe(403);
+    expect((await alta({}, caja)).status).toBe(403);
+  });
+});
+
+describe('qué ve y qué puede editar cada uno', () => {
+  let cLucas; let cSofia;
+  beforeEach(async () => {
+    cLucas = (await alta({ vendedorId: lucas.u.id, tieneUsado: true, usadoPatente: 'AB123CD', usadoModelo: 'Onix 2019' }, gerente)).body.cliente;
+    cSofia = (await alta({ nombre: 'Laura Fernández', telefono: '291 433-8890', vendedorId: sofia.u.id }, gerente)).body.cliente;
+  });
+
+  test('el vendedor solo ve sus clientes', async () => {
+    const lista = await api().get('/api/clientes').set('Authorization', lucas.auth);
+    expect(lista.body.clientes.map((c) => c.id)).toEqual([cLucas.id]);
+    expect((await api().get(`/api/clientes/${cSofia.id}`).set('Authorization', lucas.auth)).status).toBe(404);
+    expect((await api().get('/api/clientes').set('Authorization', gerente.auth)).body.total).toBe(2);
+    const busca = await api().get('/api/clientes?q=laura').set('Authorization', gerente.auth);
+    expect(busca.body.clientes.map((c) => c.nombre)).toEqual(['Laura Fernández']);
+    expect((await api().get('/api/clientes?q=laura').set('Authorization', lucas.auth)).body.total).toBe(0);
+  });
+
+  test('el vendedor no puede cambiar el teléfono ni quitar el usado declarado', async () => {
+    expect((await api().patch(`/api/clientes/${cLucas.id}`).set('Authorization', lucas.auth).send({ telefono: '291 499-9999' })).status).toBe(403);
+    expect((await api().patch(`/api/clientes/${cLucas.id}`).set('Authorization', lucas.auth).send({ tieneUsado: false })).status).toBe(403);
+    expect((await api().patch(`/api/clientes/${cLucas.id}`).set('Authorization', lucas.auth).send({ usadoPatente: 'AA000AA' })).status).toBe(403);
+    expect((await api().patch(`/api/clientes/${cLucas.id}`).set('Authorization', lucas.auth).send({ interes: 'Pulse Audace' })).status).toBe(200);
+  });
+
+  test('el vendedor sí puede declarar un usado que el cliente no había mencionado', async () => {
+    const r = await api().patch(`/api/clientes/${cSofia.id}`).set('Authorization', sofia.auth).send({ tieneUsado: true, usadoPatente: 'AE220PL', usadoModelo: 'Onix 2019' });
+    expect(r.status).toBe(200);
+    expect(r.body.cliente).toMatchObject({ tieneUsado: true, usadoPatente: 'AE 220 PL' });
+  });
+
+  test('Gerencia reasigna y quita el usado, y queda registrado', async () => {
+    const r = await api().patch(`/api/clientes/${cLucas.id}`).set('Authorization', gerente.auth).send({ vendedorId: sofia.u.id, tieneUsado: false });
+    expect(r.status).toBe(200);
+    const a = await Auditoria.findOne({ where: { accion: 'Cliente editado' } });
+    expect(a.detalle).toMatch(/quitó el usado declarado AB 123 CD/);
+    expect(a.detalle).toMatch(/reasignado a Sofía Díaz/);
+    expect((await api().patch(`/api/clientes/${cSofia.id}`).set('Authorization', lucas.auth).send({ vendedorId: lucas.u.id })).status).toBe(404);
+  });
+});
+
+describe('seguimiento, no compró y venta informada', () => {
+  let c;
+  beforeEach(async () => {
+    c = (await alta({ vendedorId: lucas.u.id, tieneUsado: true, usadoPatente: 'AD117MN', usadoModelo: 'Fiesta 2018' }, gerente)).body.cliente;
+  });
+  const seguir = (datos, quien = lucas) => api().post(`/api/clientes/${c.id}/seguimientos`).set('Authorization', quien.auth).send(datos);
+
+  test('el seguimiento exige detalle y próxima acción futura, y pasa el lead a seguimiento', async () => {
+    expect((await seguir({ tipo: 'LLAMADO', detalle: 'corto', proximoContacto: enUnaHora() })).status).toBe(400);
+    expect((await seguir({ tipo: 'LLAMADO', detalle: 'Le pasé cotización del Cronos', proximoContacto: '2020-01-01T10:00:00Z' })).status).toBe(400);
+    const ok = await seguir({ tipo: 'WHATSAPP', detalle: 'Le pasé cotización del Cronos', proximoContacto: enUnaHora(), proximaAccion: 'Llamar para cerrar' });
+    expect(ok.status).toBe(201);
+    expect(ok.body.cliente).toMatchObject({ estado: 'En seguimiento', proximaAccion: 'Llamar para cerrar' });
+    expect(ok.body.cliente.primerContactoEn).toBeTruthy();
+  });
+
+  test('otro vendedor no puede registrar seguimientos de un cliente ajeno', async () => {
+    expect((await seguir({ tipo: 'LLAMADO', detalle: 'Intento de seguimiento ajeno', proximoContacto: enUnaHora() }, sofia)).status).toBe(404);
+  });
+
+  test('"no compró" exige motivo; con usado declarado genera alerta para llamarlo', async () => {
+    const nc = (datos) => api().post(`/api/clientes/${c.id}/no-compro`).set('Authorization', lucas.auth).send(datos);
+    expect((await nc({})).status).toBe(400);
+    expect((await nc({ motivo: 'Otro' })).body.error).toMatch(/explicá/);
+    const ok = await nc({ motivo: 'Precio', comentario: 'Consiguió mejor precio' });
+    expect(ok.body.cliente).toMatchObject({ estado: 'No compró', motivoNoCompra: 'Precio' });
+    const alerta = await Alerta.findOne({ where: { tipo: 'No vendido con usado declarado' } });
+    expect(alerta.detalle).toMatch(/Fiesta 2018 \(AD 117 MN\)/);
+    expect(alerta.detalle).toMatch(/Lucas Gómez/);
+    // Un cliente cerrado no admite más seguimientos
+    expect((await seguir({ tipo: 'LLAMADO', detalle: 'Volví a llamar al cliente', proximoContacto: enUnaHora() })).status).toBe(400);
+  });
+
+  test('la venta informada no cierra la venta: la confirma la seña en Caja', async () => {
+    const v = await api().post(`/api/clientes/${c.id}/venta-informada`).set('Authorization', lucas.auth).send({ unidad: 'Strada Volcano Negro' });
+    expect(v.body.cliente.estado).toBe('Venta informada');
+    await api().post('/api/pagos').set('Authorization', caja.auth)
+      .send({ clienteId: c.id, concepto: 'Seña', monto: 1000000, medio: 'Transferencia', unidad: 'Strada Volcano Negro' });
+    expect((await Cliente.findByPk(c.id)).estado).toBe('Reservado');
+    const eventos = (await api().get(`/api/clientes/${c.id}`).set('Authorization', lucas.auth)).body.eventos.map((e) => e.detalle);
+    expect(eventos.some((d) => /Venta informada → Reservado/.test(d))).toBe(true);
+  });
+});
+
+describe('tablero del vendedor', () => {
+  test('agrupa leads y seguimientos como en el prototipo', async () => {
+    const mk = (n, extra) => Cliente.create({ nombre: n, telefono: '291 400-0000', telefonoNormalizado: `549291${Math.floor(Math.random() * 1e7)}`, origen: 'Web', vendedorId: lucas.u.id, asignadoEn: new Date(), ...extra });
+    await mk('Demorado', { asignadoEn: new Date(Date.now() - 3 * 3600 * 1000) });
+    await mk('Reciente', { origen: 'Salón' });
+    await mk('Atrasado', { estado: 'En seguimiento', proximoContacto: new Date(Date.now() - 86400000) });
+    await mk('Más tarde', { estado: 'En seguimiento', proximoContacto: new Date(Date.now() + 2 * 86400000) });
+    await mk('Cerrado', { estado: 'Vendido' });
+    await mk('Perdido', { estado: 'No compró' });
+    await Cliente.create({ nombre: 'De Sofía', telefono: '291 400-0001', telefonoNormalizado: '5492914000001', vendedorId: sofia.u.id, estado: 'Vendido' });
+    await Cliente.create({ nombre: 'De Sofía 2', telefono: '291 400-0002', telefonoNormalizado: '5492914000002', vendedorId: sofia.u.id, estado: 'Entregado' });
+
+    const t = (await api().get('/api/tablero').set('Authorization', lucas.auth)).body;
+    expect(t.leadsNuevos.cantidad).toBe(2);
+    expect(t.leadsNuevos.demorados.clientes.map((c) => c.nombre)).toEqual(['Demorado']);
+    expect(t.leadsNuevos.derivadosRecientemente.clientes.map((c) => c.nombre)).toEqual(['Reciente']);
+    expect(t.leadsNuevos.recepcion.cantidad).toBe(1);
+    expect(t.enSeguimiento.atrasados.clientes.map((c) => c.nombre)).toEqual(['Atrasado']);
+    expect(t.enSeguimiento.proximosDias.clientes.map((c) => c.nombre)).toEqual(['Más tarde']);
+    expect(t).toMatchObject({ vendidos: 1, noCompraron: 1, posicion: 2 });
+    expect(t.ranking[0]).toMatchObject({ nombre: 'Sofía Díaz', ventas: 2 });
+  });
+
+  test('el Gerente elige de qué vendedor ver el tablero; Caja no tiene tablero', async () => {
+    expect((await api().get('/api/tablero').set('Authorization', gerente.auth)).status).toBe(400);
+    expect((await api().get(`/api/tablero?vendedorId=${sofia.u.id}`).set('Authorization', gerente.auth)).status).toBe(200);
+    expect((await api().get('/api/tablero').set('Authorization', caja.auth)).status).toBe(403);
+    // Un vendedor no puede pedir el tablero de otro: se ignora el parámetro
+    const t = (await api().get(`/api/tablero?vendedorId=${sofia.u.id}`).set('Authorization', lucas.auth)).body;
+    expect(t.posicion).toBeGreaterThan(0);
+  });
+});
