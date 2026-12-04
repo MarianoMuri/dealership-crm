@@ -6,8 +6,8 @@ const { procesarPendientes } = require('../src/whatsapp/servicio');
 const webhookRouter = require('../src/whatsapp/webhook');
 
 const app = crearApp();
-const CAJA = JSON.stringify({ nombre: 'Andrea López', rol: 'caja' });
-const VENDEDOR = JSON.stringify({ nombre: 'Lucas Gómez', rol: 'vendedor' });
+const { crearUsuario } = require('./helpers');
+let CAJA, VENDEDOR;
 
 const respuestaMeta = (id = 'wamid.ABC123') => ({ ok: true, status: 200, json: async () => ({ messages: [{ id }] }) });
 const errorMeta = (status, code, message) => ({ ok: false, status, json: async () => ({ error: { code, message } }) });
@@ -25,11 +25,13 @@ let carla;
 beforeEach(async () => {
   await sequelize.sync({ force: true });
   carla = await Cliente.create({ nombre: 'Carla Medina', telefono: '291 412-0045', vendedor: 'Sofía Díaz' });
+  CAJA = (await crearUsuario('caja', 'Andrea López')).auth;
+  VENDEDOR = (await crearUsuario('vendedor', 'Lucas Gómez')).auth;
   global.fetch = jest.fn().mockResolvedValue(respuestaMeta());
 });
 afterAll(() => sequelize.close());
 
-const registrarSeña = (extra = {}, usuario = CAJA) => request(app).post('/api/pagos').set('x-usuario', usuario)
+const registrarSeña = (extra = {}, usuario = CAJA) => request(app).post('/api/pagos').set('Authorization', usuario)
   .send({ clienteId: carla.id, concepto: 'Seña', monto: 1200000, medio: 'Transferencia', unidad: 'Strada Volcano Negro', ...extra });
 
 test('Caja registra la seña y el cliente recibe el WhatsApp con la plantilla correcta', async () => {
@@ -51,6 +53,17 @@ test('Caja registra la seña y el cliente recibe el WhatsApp con la plantilla co
   const msg = await MensajeWA.findOne();
   expect(msg).toMatchObject({ estado: 'enviado', waId: 'wamid.ABC123', intentos: 1 });
   expect(await Auditoria.count({ where: { accion: 'Confirmación de pago enviada' } })).toBe(1);
+});
+
+test('sin login no se puede registrar un pago', async () => {
+  const res = await request(app).post('/api/pagos').send({ clienteId: carla.id, concepto: 'Seña', monto: 1, medio: 'x', unidad: 'y' });
+  expect(res.status).toBe(401);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test('el pago queda a nombre del usuario logueado', async () => {
+  const { body } = await registrarSeña();
+  expect(body.pago.registradoPor).toBe('Andrea López');
 });
 
 test('el vendedor no puede registrar pagos ni disparar mensajes', async () => {
@@ -175,6 +188,6 @@ test('cada pago tiene su propio recibo', async () => {
 
 test('estado del aviso visible para Caja / Gerencia', async () => {
   const { body } = await registrarSeña();
-  const res = await request(app).get(`/api/pagos/${body.pago.id}/whatsapp`).set('x-usuario', CAJA);
+  const res = await request(app).get(`/api/pagos/${body.pago.id}/whatsapp`).set('Authorization', CAJA);
   expect(res.body[0]).toMatchObject({ plantilla: 'confirmacion_pago', estado: 'enviado', intentos: 1 });
 });
