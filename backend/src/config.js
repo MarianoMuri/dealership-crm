@@ -3,6 +3,20 @@ require('dotenv').config();
 const config = {
   port: Number(process.env.PORT || 3000),
   databaseUrl: process.env.DATABASE_URL || '', // vacío = SQLite en memoria (solo desarrollo y tests)
+  produccion: process.env.NODE_ENV === 'production',
+  // URL del frontend: se usa para armar los links de invitación y para CORS
+  appUrl: process.env.APP_URL || 'http://localhost:5173',
+  corsOrigins: (process.env.CORS_ORIGINS || process.env.APP_URL || 'http://localhost:5173')
+    .split(',').map((s) => s.trim()).filter(Boolean),
+
+  auth: {
+    jwtSecret: process.env.JWT_SECRET || '',
+    accessTtl: process.env.JWT_ACCESS_TTL || '15m',
+    refreshDias: Number(process.env.REFRESH_DIAS || 30),
+    invitacionHoras: Number(process.env.INVITACION_HORAS || 72),
+    maxIntentos: Number(process.env.LOGIN_MAX_INTENTOS || 5),
+    bloqueoMinutos: Number(process.env.LOGIN_BLOQUEO_MINUTOS || 15),
+  },
 
   whatsapp: {
     // Datos que da Meta al conectar el número (Meta Business > WhatsApp Manager > API)
