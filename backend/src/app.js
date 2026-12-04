@@ -7,6 +7,8 @@ const { autenticar } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
 const usuarios = require('./routes/usuarios');
 const pagos = require('./routes/pagos');
+const clientes = require('./routes/clientes');
+const tablero = require('./routes/tablero');
 const webhook = require('./whatsapp/webhook');
 
 function crearApp() {
@@ -22,6 +24,8 @@ function crearApp() {
   app.get('/salud', (_req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes);
   app.use('/api/usuarios', autenticar, usuarios);
+  app.use('/api/clientes', autenticar, clientes);
+  app.use('/api/tablero', autenticar, tablero);
   app.use('/api/pagos', autenticar, pagos);
   app.use('/webhooks/whatsapp', webhook); // lo llama Meta: se valida con la firma, no con login
 

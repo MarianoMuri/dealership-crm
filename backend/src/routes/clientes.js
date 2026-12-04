@@ -1,0 +1,73 @@
+const express = require('express');
+const { Op } = require('sequelize');
+const { sequelize, Usuario, Cliente, Evento, ESTADOS_CLIENTE, MOTIVOS_NO_COMPRA, ORIGENES } = require('../db');
+const { requiereRol } = require('../middleware/auth');
+const svc = require('../clientes/servicio');
+
+const router = express.Router();
+
+const conErrores = (fn) => async (req, res, next) => {
+  try { await fn(req, res); } catch (err) {
+    if (err instanceof svc.ErrorCliente) return res.status(err.status).json({ error: err.message, ...err.extra });
+    return next(err);
+  }
+};
+const vista = (c) => {
+  const j = c.toJSON();
+  if (c.vendedor) j.vendedor = { id: c.vendedor.id, nombre: c.vendedor.nombre };
+  delete j.telefonoNormalizado;
+  return j;
+};
+const conVendedor = { model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] };
+
+router.get('/opciones', (_req, res) => res.json({ origenes: ORIGENES, estados: ESTADOS_CLIENTE, motivosNoCompra: MOTIVOS_NO_COMPRA }));
+
+router.get('/', conErrores(async (req, res) => {
+  const where = { ...svc.alcance(req.user) };
+  if (req.query.estado) where.estado = String(req.query.estado).split(',').filter((e) => ESTADOS_CLIENTE.includes(e));
+  if (req.query.vendedorId && req.user.rol !== 'vendedor') where.vendedorId = Number(req.query.vendedorId);
+  const q = String(req.query.q || '').trim();
+  if (q) {
+    const like = `%${q.replace(/[%_\\]/g, '')}%`;
+    const op = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like; // sin distinguir mayúsculas
+    where[Op.or] = [{ nombre: { [op]: like } }, { telefono: { [op]: like } }, { usadoPatente: { [op]: like.toUpperCase() } }];
+  }
+  const limite = Math.min(Number(req.query.limite) || 50, 200);
+  const pagina = Math.max(Number(req.query.pagina) || 1, 1);
+  const { rows, count } = await Cliente.findAndCountAll({
+    where, include: [conVendedor], order: [['updatedAt', 'DESC']], limit: limite, offset: (pagina - 1) * limite,
+  });
+  res.json({ total: count, pagina, clientes: rows.map(vista) });
+}));
+
+router.post('/', requiereRol('recepcion', 'gerente', 'duenio'), conErrores(async (req, res) => {
+  const c = await svc.crear(req.body || {}, req.user);
+  res.status(201).json({ cliente: vista(c) });
+}));
+
+router.get('/:id', conErrores(async (req, res) => {
+  const c = await svc.buscarVisible(req.user, req.params.id, { include: [conVendedor, { model: Evento }], order: [[Evento, 'createdAt', 'DESC']] });
+  res.json({ cliente: vista(c), eventos: c.Eventos });
+}));
+
+router.patch('/:id', conErrores(async (req, res) => {
+  const c = await svc.editar(req.params.id, req.body || {}, req.user);
+  res.json({ cliente: vista(c) });
+}));
+
+router.post('/:id/seguimientos', conErrores(async (req, res) => {
+  const c = await svc.seguimiento(req.params.id, req.body || {}, req.user);
+  res.status(201).json({ cliente: vista(c) });
+}));
+
+router.post('/:id/no-compro', conErrores(async (req, res) => {
+  const c = await svc.noCompro(req.params.id, req.body || {}, req.user);
+  res.json({ cliente: vista(c) });
+}));
+
+router.post('/:id/venta-informada', conErrores(async (req, res) => {
+  const c = await svc.informarVenta(req.params.id, req.body || {}, req.user);
+  res.json({ cliente: vista(c) });
+}));
+
+module.exports = router;
