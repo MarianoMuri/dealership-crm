@@ -71,3 +71,42 @@ erDiagram
 ```
 
 `auditoria` es solo de inserción. En PostgreSQL, un trigger bloquea cualquier `UPDATE` o `DELETE` (ver `backend/README.md`).
+
+## Autenticación
+
+```mermaid
+sequenceDiagram
+    participant F as Frontend
+    participant API as API
+    participant DB as PostgreSQL
+    F->>API: POST /auth/login (mail, contraseña)
+    API->>DB: bcrypt.compare · intentos fallidos · bloqueo
+    API-->>F: access JWT (15 min) + refresh opaco (30 días)
+    F->>API: GET /api/... Authorization: Bearer <access>
+    API->>DB: carga el usuario: ¿activo? ¿rol?
+    F->>API: POST /auth/renovar (refresh)
+    API->>DB: revoca el refresh y emite otro (misma familia)
+```
+
+### 8. El rol se lee de la base en cada pedido
+El JWT solo lleva el id del usuario. Si el Dueño desactiva a alguien o le cambia el rol, el cambio rige en el pedido siguiente, sin esperar a que venza el token. Desactivar también revoca todas sus sesiones.
+
+### 9. Refresh tokens con rotación y detección de reuso
+El refresh es un valor al azar de 48 bytes; en la base se guarda solo su hash SHA-256. Cada renovación lo invalida y emite uno nuevo de la misma *familia*. Si llega uno ya usado, alguien lo copió: se revoca la familia completa, se genera una alerta y se deja registro. Estos cambios se guardan antes de responder el 401, fuera de cualquier transacción que pueda deshacerse.
+
+El frontend tiene que renovar de a una sola vez (una promesa compartida). Dos renovaciones en paralelo con el mismo token se interpretan como reuso.
+
+### 10. Contraseñas e invitaciones
+- **Contraseñas:** se guardan con bcrypt (costo 12). Mínimo 10 caracteres, con letras y números, y sin el nombre ni el usuario de la persona.
+- **Sin contraseñas por chat:** nadie crea contraseñas ajenas. El alta manda un link de un solo uso que vence a las 72 horas, y cada link nuevo anula el anterior.
+- **Respuestas que no revelan cuentas:** el login responde lo mismo si el mail no existe o si la contraseña es incorrecta, y compara contra un hash falso para tardar lo mismo en los dos casos. "Olvidé mi contraseña" responde igual exista o no el mail.
+- **Bloqueo:** 5 intentos fallidos bloquean el usuario 15 minutos y generan alerta. Aparte, hay un límite por IP.
+
+### 11. Reglas de roles
+| Regla | Por qué |
+|---|---|
+| Solo Dueño y Gerente administran usuarios | Separación de funciones |
+| El Gerente no crea ni modifica Dueños ni Gerentes | Que nadie pueda darse más poder que su jefe |
+| Nadie se desactiva ni se cambia el rol a sí mismo | Evita escalar privilegios o borrar el rastro propio |
+| Siempre queda al menos un Dueño activo | El sistema nunca queda sin administrador |
+| Los usuarios no se borran | Su historial tiene que poder auditarse |

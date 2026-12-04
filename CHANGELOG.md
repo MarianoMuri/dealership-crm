@@ -2,6 +2,24 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Semantic Versioning](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Agregado
+- Login con mail y contraseña: token de acceso JWT (15 min) y token de sesión rotativo (30 días).
+- Detección de reuso del token de sesión: corta la sesión completa y genera alerta.
+- Bloqueo por 5 intentos fallidos, límite por IP y respuestas que no revelan si un mail existe.
+- Usuarios: alta con invitación por mail (link de un solo uso), cambio de rol y desactivación.
+- Reglas de roles: el Gerente no toca Dueños ni Gerentes, nadie se modifica a sí mismo y siempre queda un Dueño.
+- "Olvidé mi contraseña", y cierre de sesiones al cambiarla.
+- Script `crear-duenio` para la instalación.
+- Encabezados de seguridad (helmet) y CORS configurable.
+
+### Cambiado
+- Los pagos requieren un usuario logueado con rol Caja; se quitó el encabezado de prueba `x-usuario`.
+
+### Corregido
+- Al detectar un token de sesión robado, la alerta y el cierre de sesiones ahora se guardan (antes se deshacían junto con la transacción).
+
 ## [0.1.0] - 2026-12-04
 
 ### Agregado

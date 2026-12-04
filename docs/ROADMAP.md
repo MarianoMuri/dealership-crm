@@ -6,7 +6,7 @@
 - Cola de salida con reintentos, webhook firmado y alertas
 - Tests de integración y CI
 
-## Sprint 1 · Autenticación y usuarios
+## Sprint 1 · Autenticación y usuarios ✅
 - Login con JWT y refresh token; contraseña elegida por el usuario desde un link por mail
 - ABM de usuarios y roles con permisos validados en el servidor
 - Límite de intentos de login, helmet y CORS

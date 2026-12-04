@@ -7,7 +7,7 @@
 ![Express](https://img.shields.io/badge/Express-4-000000?logo=express)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Sequelize-4169E1?logo=postgresql&logoColor=white)
 ![WhatsApp](https://img.shields.io/badge/WhatsApp-Cloud%20API-25D366?logo=whatsapp&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-28%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-50%20passing-brightgreen)
 
 **[▶ Probar la demo online](https://marianomuri.github.io/dealership-crm/demo/)**: sin instalar nada. Usá el selector "Ver como" para cambiar de rol.
 
@@ -36,12 +36,14 @@ Los CRM comerciales resuelven el seguimiento de leads, pero no controlan caja, t
 
 **Backend (`/backend`)**: API en Node.js con el circuito de pagos y WhatsApp listo para producción.
 
+- **Login y usuarios:** JWT con token de sesión rotativo y detección de robo, bloqueo por intentos, invitaciones por mail con link de un solo uso, y reglas de roles validadas en el servidor.
+
 - `POST /api/pagos`: solo el rol Caja. Guarda el pago, el historial, la alerta si paga un tercero y el aviso en cola, todo en **una sola transacción**.
 - Integración con la **WhatsApp Cloud API** mediante una plantilla Utility aprobada por Meta.
 - **Cola de salida (outbox) con reintentos**: 2, 4, 8 y 16 minutos. Toma atómica del mensaje e índice único, para que **ningún aviso salga dos veces**.
 - **Webhook firmado** (HMAC SHA-256 con `X-Hub-Signature-256`). Registra enviado, entregado, leído y fallido sin retroceder de estado aunque los eventos lleguen desordenados.
 - **Normalización de celulares argentinos** a E.164: `0291 15 455-1201` queda `5492914551201`. Si el número es ambiguo, no adivina: genera una alerta.
-- **28 tests de integración** con Jest y Supertest: permisos, reintentos, errores definitivos, idempotencia, firma y orden de estados.
+- **50 tests de integración** con Jest y Supertest: login, sesiones, roles, permisos, reintentos, idempotencia, firma y orden de estados.
 
 **Demo interactiva (`/demo`)**: prototipo navegable del CRM completo, con datos de ejemplo. Se usa con el selector "Ver como" para recorrer cada rol.
 
@@ -73,6 +75,7 @@ cd backend
 npm install
 cp .env.example .env     # WA_SIMULAR=true para probar sin número de WhatsApp
 npm test
+npm run crear-duenio -- "Nombre Apellido" mail@empresa.com
 npm run dev
 ```
 

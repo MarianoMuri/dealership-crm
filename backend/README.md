@@ -24,17 +24,24 @@ Meta ─► webhook ─► enviado / entregado / leído / fallido ─► ficha d
 
 ```bash
 npm install
-cp .env.example .env        # WA_SIMULAR=true para probar sin número
-npm test                    # 28 tests (27 en SQLite; la de concurrencia corre en PostgreSQL)
+cp .env.example .env        # completar JWT_SECRET; WA_SIMULAR=true para probar sin número
+npm test                    # 50 tests (49 en SQLite; la de concurrencia corre en PostgreSQL)
 npm run dev
 ```
 
-Registrar una seña de prueba (en desarrollo se pasa el usuario por encabezado):
+Primer uso: crear el Dueño (muestra el link para elegir la contraseña). Los demás usuarios se crean desde el sistema.
 
 ```bash
-curl -X POST localhost:3000/api/pagos \
-  -H 'Content-Type: application/json' \
-  -H 'x-usuario: {"nombre":"Andrea López","rol":"caja"}' \
+npm run crear-duenio -- "Valeria Ortiz" valeria@concesionaria.demo
+```
+
+Ingresar y registrar una seña (con un usuario de rol Caja):
+
+```bash
+TOKEN=$(curl -s -X POST localhost:3000/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"andrea@concesionaria.demo","clave":"..."}' | jq -r .accessToken)
+
+curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"clienteId":1,"concepto":"Seña","monto":1200000,"medio":"Transferencia","unidad":"Strada Volcano Negro"}'
 ```
 
@@ -42,6 +49,16 @@ curl -X POST localhost:3000/api/pagos \
 
 | Método | Ruta | Quién | Qué hace |
 |---|---|---|---|
+| POST | `/api/auth/login` | Cualquiera | Mail y contraseña → token de acceso (15 min) y token de sesión (30 días) |
+| POST | `/api/auth/renovar` | Cualquiera | Rota el token de sesión y entrega uno de acceso nuevo |
+| POST | `/api/auth/logout` | Cualquiera | Cierra la sesión |
+| POST | `/api/auth/definir-clave` | Link de invitación | Elegir la contraseña (alta o recuperación) |
+| POST | `/api/auth/olvide-clave` | Cualquiera | Manda el link de recuperación (no revela si el mail existe) |
+| GET | `/api/auth/yo` | Logueado | Datos del usuario actual |
+| GET | `/api/usuarios` | Dueño, Gerente | Listado y roles que puede asignar |
+| POST | `/api/usuarios` | Dueño, Gerente | Alta con invitación por mail |
+| PATCH | `/api/usuarios/:id` | Dueño, Gerente | Cambiar rol, nombre, activar o desactivar |
+| POST | `/api/usuarios/:id/reenviar-invitacion` | Dueño, Gerente | Nuevo link (anula el anterior) |
 | POST | `/api/pagos` | Caja | Registra el pago y dispara el WhatsApp |
 | GET | `/api/pagos/:id/whatsapp` | Caja, Administración, Gerente, Dueño | Estado del aviso: enviado, entregado, leído o fallido |
 | GET | `/webhooks/whatsapp` | Meta | Verificación del webhook |
@@ -60,7 +77,7 @@ curl -X POST localhost:3000/api/pagos \
 ## Producción
 
 - Usar migraciones en lugar de `sequelize.sync()`.
-- Reemplazar el encabezado `x-usuario` por el login JWT del CRM. En producción ese atajo ya está apagado.
+- Configurar `JWT_SECRET` (mínimo 32 caracteres), `APP_URL` y `CORS_ORIGINS`.
 - Historial inalterable en PostgreSQL:
   ```sql
   CREATE FUNCTION bloquear_cambios() RETURNS trigger AS $$
