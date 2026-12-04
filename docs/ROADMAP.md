@@ -1,0 +1,36 @@
+# Roadmap
+
+## Sprint 0 · v0.1.0 ✅
+- Prototipo navegable del CRM completo con 7 roles (`/demo`)
+- API de pagos con confirmación automática por WhatsApp Business
+- Cola de salida con reintentos, webhook firmado y alertas
+- Tests de integración y CI
+
+## Sprint 1 · Autenticación y usuarios
+- Login con JWT y refresh token; contraseña elegida por el usuario desde un link por mail
+- ABM de usuarios y roles con permisos validados en el servidor
+- Límite de intentos de login, helmet y CORS
+
+## Sprint 2 · Clientes y tablero del vendedor
+- Ingreso de clientes con asignación por turnos entre vendedores activos
+- Teléfono y usado declarado de solo lectura para el vendedor
+- Seguimientos (atrasados, hoy, próximos) y motivo obligatorio de no compra
+
+## Sprint 3 · Stock
+- Alta de 0km y usados: manual e importación desde Excel con validación por fila
+- Ficha de unidad: historial de precios, aprobación de bajas, bloqueo, gastos y margen
+- Recepción de 0km en playa
+
+## Sprint 4 · Caja, facturación y financiación
+- Facturación electrónica con ARCA (WSFE) y CAE
+- Carpetas de financiación por etapas; la liquidación entra como pago
+- Estado de cuenta automático al cliente antes de la entrega
+
+## Sprint 5 · Control
+- Panel del dueño con alertas cruzadas
+- Historial inalterable (trigger en PostgreSQL) y pantalla de auditoría
+- Comisiones (1% sin IVA, tasas configurables) y reportes exportables
+
+## Sprint 6 · Frontend
+- Migrar la demo a React por componentes, consumiendo la API
+- Deploy: API y base de datos en Railway o Render, frontend en Vercel o Netlify
