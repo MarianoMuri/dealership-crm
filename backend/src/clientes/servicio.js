@@ -1,0 +1,264 @@
+const { Op } = require('sequelize');
+const { sequelize, Usuario, Cliente, Evento, Alerta, Auditoria, ORIGENES, MOTIVOS_NO_COMPRA } = require('../db');
+const { normalizarCelularAR } = require('../whatsapp/telefono');
+const { diaLocal } = require('../util/fechas');
+
+class ErrorCliente extends Error {
+  constructor(mensaje, status = 400, extra = {}) { super(mensaje); this.status = status; this.extra = extra; }
+}
+
+const VER_TODOS = ['duenio', 'gerente', 'recepcion', 'admin', 'caja', 'usados'];
+const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
+
+const normalizarPatente = (p) => {
+  const s = String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (/^[A-Z]{2}\d{3}[A-Z]{2}$/.test(s)) return `${s.slice(0, 2)} ${s.slice(2, 5)} ${s.slice(5)}`;
+  if (/^[A-Z]{3}\d{3}$/.test(s)) return `${s.slice(0, 3)} ${s.slice(3)}`;
+  return null;
+};
+
+/** Qué clientes puede ver el usuario: el vendedor, solo los suyos. */
+function alcance(usuario) {
+  if (usuario.rol === 'vendedor') return { vendedorId: usuario.id };
+  if (VER_TODOS.includes(usuario.rol)) return {};
+  return { id: -1 };
+}
+
+async function buscarVisible(usuario, id, opciones = {}) {
+  const c = await Cliente.findOne({ where: { id, ...alcance(usuario) }, ...opciones });
+  if (!c) throw new ErrorCliente('Cliente inexistente.', 404);
+  return c;
+}
+
+/**
+ * Asignación por turnos: le toca al vendedor activo que hace más tiempo no recibe un cliente.
+ * Queda persistido en la base (no se reinicia si se cae el servidor) y es parejo para todos.
+ */
+async function proximoVendedor(transaction) {
+  const vendedores = await Usuario.findAll({ where: { rol: 'vendedor', activo: true }, order: [['id', 'ASC']], transaction });
+  if (!vendedores.length) throw new ErrorCliente('No hay vendedores activos para asignar el cliente.', 409);
+  const ultimos = await Cliente.findAll({
+    attributes: ['vendedorId', [sequelize.fn('MAX', sequelize.col('asignadoEn')), 'ultimo']],
+    where: { vendedorId: vendedores.map((v) => v.id) }, group: ['vendedorId'], raw: true, transaction,
+  });
+  const ultimo = new Map(ultimos.map((u) => [u.vendedorId, new Date(u.ultimo).getTime()]));
+  return vendedores.slice().sort((a, b) => (ultimo.get(a.id) || 0) - (ultimo.get(b.id) || 0) || a.id - b.id)[0];
+}
+
+async function crear(datos, actor) {
+  const nombre = String(datos.nombre || '').trim();
+  if (nombre.length < 3) throw new ErrorCliente('Cargá nombre y apellido.');
+  const telefonoNormalizado = normalizarCelularAR(datos.telefono);
+  if (!telefonoNormalizado) throw new ErrorCliente('El celular no es válido (incluí el código de área).');
+  const origen = datos.origen || 'Salón';
+  if (!ORIGENES.includes(origen)) throw new ErrorCliente('Origen inválido.');
+
+  // La pregunta del usado es obligatoria: sí o no, nunca "sin responder".
+  if (typeof datos.tieneUsado !== 'boolean') throw new ErrorCliente('Falta responder si entrega un usado.');
+  let usadoPatente = null;
+  if (datos.tieneUsado) {
+    usadoPatente = normalizarPatente(datos.usadoPatente);
+    if (!usadoPatente) throw new ErrorCliente('Si entrega usado, la patente es obligatoria (AB 123 CD o ABC 123).');
+    if (!String(datos.usadoModelo || '').trim()) throw new ErrorCliente('Si entrega usado, cargá modelo y año.');
+  }
+
+  return sequelize.transaction(async (transaction) => {
+    // Cliente repetido: no se vuelve a asignar. Evita que un vendedor "recupere" un cliente ajeno haciéndolo cargar de nuevo.
+    const existente = await Cliente.findOne({
+      where: { telefonoNormalizado, estado: ABIERTOS }, include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }], transaction,
+    });
+    if (existente) {
+      throw new ErrorCliente(`Ese cliente ya existe y lo atiende ${existente.vendedor?.nombre || 'otro vendedor'}.`, 409, { clienteId: existente.id });
+    }
+
+    let vendedor;
+    if (datos.vendedorId && ['duenio', 'gerente'].includes(actor.rol)) {
+      vendedor = await Usuario.findOne({ where: { id: datos.vendedorId, rol: 'vendedor', activo: true }, transaction });
+      if (!vendedor) throw new ErrorCliente('El vendedor elegido no existe o está inactivo.');
+    } else {
+      vendedor = await proximoVendedor(transaction);
+    }
+
+    const c = await Cliente.create({
+      nombre, telefono: String(datos.telefono).trim(), telefonoNormalizado,
+      email: datos.email ? String(datos.email).trim().toLowerCase() : null,
+      origen, interes: datos.interes ? String(datos.interes).trim() : null,
+      tieneUsado: datos.tieneUsado, usadoPatente, usadoModelo: datos.tieneUsado ? String(datos.usadoModelo).trim() : null,
+      estado: 'Lead nuevo', vendedorId: vendedor.id, asignadoEn: new Date(), cargadoPor: actor.nombre,
+    }, { transaction });
+
+    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Alta (${origen}). Asignado a ${vendedor.nombre}.${c.tieneUsado ? ` Declara usado: ${c.usadoModelo} (${c.usadoPatente}).` : ' Sin usado.'}` }, { transaction });
+    await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Alta de cliente', detalle: `${nombre} · ${origen} · asignado a ${vendedor.nombre}${c.tieneUsado ? ` · usado ${c.usadoPatente}` : ''}` }, { transaction });
+    c.vendedor = vendedor;
+    return c;
+  });
+}
+
+/** Edición de datos. El teléfono y el usado declarado no los toca el vendedor. */
+async function editar(id, datos, actor) {
+  const c = await buscarVisible(actor, id);
+  const esJefe = ['duenio', 'gerente'].includes(actor.rol);
+  const puedeDatos = esJefe || actor.rol === 'recepcion';
+  const cambios = {};
+  const detalle = [];
+
+  if (datos.telefono !== undefined) {
+    if (!puedeDatos) throw new ErrorCliente('El teléfono solo lo cambia Recepción o Gerencia.', 403);
+    const n = normalizarCelularAR(datos.telefono);
+    if (!n) throw new ErrorCliente('El celular no es válido.');
+    if (n !== c.telefonoNormalizado) { cambios.telefono = String(datos.telefono).trim(); cambios.telefonoNormalizado = n; detalle.push(`teléfono ${c.telefono} → ${cambios.telefono}`); }
+  }
+  if (datos.email !== undefined && puedeDatos) cambios.email = datos.email ? String(datos.email).trim().toLowerCase() : null;
+  if (datos.interes !== undefined) cambios.interes = datos.interes ? String(datos.interes).trim() : null;
+
+  if (datos.tieneUsado !== undefined || datos.usadoPatente !== undefined) {
+    const quiere = datos.tieneUsado ?? c.tieneUsado;
+    if (c.tieneUsado && quiere === false) {
+      if (!esJefe) throw new ErrorCliente('El usado declarado no se puede quitar. Pedíselo a Gerencia.', 403);
+      Object.assign(cambios, { tieneUsado: false, usadoPatente: null, usadoModelo: null });
+      detalle.push(`quitó el usado declarado ${c.usadoPatente}`);
+    } else if (quiere) {
+      if (c.tieneUsado && !esJefe && !puedeDatos) throw new ErrorCliente('El usado declarado solo lo corrige Recepción o Gerencia.', 403);
+      const p = normalizarPatente(datos.usadoPatente ?? c.usadoPatente);
+      if (!p) throw new ErrorCliente('Patente inválida (AB 123 CD o ABC 123).');
+      const m = String(datos.usadoModelo ?? c.usadoModelo ?? '').trim();
+      if (!m) throw new ErrorCliente('Cargá modelo y año del usado.');
+      if (p !== c.usadoPatente || m !== c.usadoModelo || !c.tieneUsado) {
+        Object.assign(cambios, { tieneUsado: true, usadoPatente: p, usadoModelo: m });
+        detalle.push(c.tieneUsado ? `usado ${c.usadoPatente} → ${p}` : `declara usado ${m} (${p})`);
+      }
+    }
+  }
+
+  if (datos.vendedorId !== undefined && Number(datos.vendedorId) !== c.vendedorId) {
+    if (!esJefe) throw new ErrorCliente('Solo Gerencia reasigna clientes.', 403);
+    const v = await Usuario.findOne({ where: { id: datos.vendedorId, rol: 'vendedor', activo: true } });
+    if (!v) throw new ErrorCliente('El vendedor elegido no existe o está inactivo.');
+    cambios.vendedorId = v.id; cambios.asignadoEn = new Date();
+    detalle.push(`reasignado a ${v.nombre}`);
+  }
+
+  if (!Object.keys(cambios).length) return c;
+  await sequelize.transaction(async (transaction) => {
+    await c.update(cambios, { transaction });
+    if (detalle.length) {
+      await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Datos: ${detalle.join(' · ')}` }, { transaction });
+      await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Cliente editado', detalle: `${c.nombre}: ${detalle.join(' · ')}` }, { transaction });
+    }
+  });
+  return c;
+}
+
+const TIPOS = ['LLAMADO', 'WHATSAPP', 'MAIL', 'VISITA', 'GENERAL'];
+const soloSuVendedor = (actor, c) => {
+  if (actor.rol === 'vendedor' && c.vendedorId !== actor.id) throw new ErrorCliente('Cliente inexistente.', 404);
+  if (!['vendedor', 'gerente', 'duenio'].includes(actor.rol)) throw new ErrorCliente('Tu rol no puede registrar seguimientos.', 403);
+};
+
+/** El vendedor registra qué hizo y agenda la próxima acción (obligatoria). */
+async function seguimiento(id, datos, actor) {
+  const c = await buscarVisible(actor, id);
+  soloSuVendedor(actor, c);
+  if (!ABIERTOS.includes(c.estado)) throw new ErrorCliente(`El cliente está "${c.estado}": no admite seguimientos.`);
+  const tipo = datos.tipo || 'GENERAL';
+  if (!TIPOS.includes(tipo)) throw new ErrorCliente('Tipo de contacto inválido.');
+  const detalle = String(datos.detalle || '').trim();
+  if (detalle.length < 10) throw new ErrorCliente('Detallá lo que hablaste con el cliente (mínimo 10 caracteres).');
+  const prox = new Date(datos.proximoContacto);
+  if (Number.isNaN(prox.getTime()) || prox <= new Date()) throw new ErrorCliente('La próxima acción tiene que tener fecha y hora futuras.');
+
+  const cambios = {
+    proximoContacto: prox,
+    proximaAccion: String(datos.proximaAccion || 'Realizar seguimiento').trim().slice(0, 120),
+    primerContactoEn: c.primerContactoEn || new Date(),
+  };
+  if (c.estado === 'Lead nuevo') cambios.estado = 'En seguimiento';
+  if (datos.proximoAVender === true && ['Lead nuevo', 'En seguimiento'].includes(c.estado)) cambios.estado = 'Próximo a vender';
+
+  await sequelize.transaction(async (transaction) => {
+    await c.update(cambios, { transaction });
+    await Evento.create({ clienteId: c.id, tipo, autor: actor.nombre, detalle }, { transaction });
+  });
+  return c;
+}
+
+/** "No compró" exige motivo. Si el cliente tenía usado, la empresa lo llama: ahí puede estar el desvío. */
+async function noCompro(id, datos, actor) {
+  const c = await buscarVisible(actor, id);
+  soloSuVendedor(actor, c);
+  if (!ABIERTOS.includes(c.estado)) throw new ErrorCliente(`El cliente está "${c.estado}".`);
+  if (!MOTIVOS_NO_COMPRA.includes(datos.motivo)) throw new ErrorCliente('Elegí el motivo de no compra.');
+  const comentario = String(datos.comentario || '').trim();
+  if (datos.motivo === 'Otro' && comentario.length < 10) throw new ErrorCliente('Si el motivo es "Otro", explicá qué pasó.');
+
+  await sequelize.transaction(async (transaction) => {
+    await c.update({ estado: 'No compró', motivoNoCompra: datos.motivo, proximoContacto: null }, { transaction });
+    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `No compró · ${datos.motivo}${comentario ? ` · ${comentario}` : ''}` }, { transaction });
+    await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Marcado como no compró', detalle: `${c.nombre} · ${datos.motivo}` }, { transaction });
+    const sospechoso = c.tieneUsado || datos.motivo === 'Vendió su usado por su cuenta';
+    if (sospechoso) {
+      await Alerta.create({
+        tipo: 'No vendido con usado declarado',
+        detalle: `${c.nombre} (${c.telefono}) ${c.tieneUsado ? `tenía ${c.usadoModelo} (${c.usadoPatente})` : 'dijo que vendió su usado por su cuenta'} y no compró. Motivo cargado por ${actor.nombre}: ${datos.motivo}. Llamar desde la empresa para confirmar qué hizo con el usado.`,
+      }, { transaction });
+    }
+  });
+  return c;
+}
+
+/** El vendedor informa la venta. No la cierra: queda pendiente hasta que Caja registre la seña. */
+async function informarVenta(id, datos, actor) {
+  const c = await buscarVisible(actor, id);
+  soloSuVendedor(actor, c);
+  if (!['Lead nuevo', 'En seguimiento', 'Próximo a vender'].includes(c.estado)) throw new ErrorCliente(`El cliente está "${c.estado}".`);
+  await sequelize.transaction(async (transaction) => {
+    await c.update({ estado: 'Venta informada', proximoContacto: null }, { transaction });
+    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Venta informada${datos.unidad ? ` · ${String(datos.unidad).slice(0, 80)}` : ''}. Pendiente de seña en Caja.` }, { transaction });
+    await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Venta informada', detalle: `${c.nombre} · pendiente de seña en Caja` }, { transaction });
+  });
+  return c;
+}
+
+/** Tablero del vendedor: los mismos grupos que el prototipo. */
+async function tablero(vendedorId) {
+  const clientes = await Cliente.findAll({
+    where: { vendedorId }, order: [['proximoContacto', 'ASC'], ['asignadoEn', 'ASC']],
+    attributes: ['id', 'nombre', 'telefono', 'origen', 'estado', 'tieneUsado', 'usadoPatente', 'asignadoEn', 'proximoContacto', 'proximaAccion', 'interes'],
+  });
+  const ahora = Date.now();
+  const hoy = diaLocal();
+  const leads = clientes.filter((c) => c.estado === 'Lead nuevo');
+  const seg = clientes.filter((c) => ['En seguimiento', 'Próximo a vender'].includes(c.estado));
+  const grupo = (lista) => ({ cantidad: lista.length, clientes: lista });
+
+  const ventas = await Cliente.findAll({
+    attributes: ['vendedorId', [sequelize.fn('COUNT', sequelize.col('id')), 'ventas']],
+    where: { estado: ['Reservado', 'Vendido', 'Entregado'] }, group: ['vendedorId'], raw: true,
+  });
+  const activos = await Usuario.findAll({ where: { rol: 'vendedor', activo: true }, attributes: ['id', 'nombre'] });
+  const porId = new Map(ventas.map((v) => [v.vendedorId, Number(v.ventas)]));
+  const ranking = activos.map((v) => ({ vendedorId: v.id, nombre: v.nombre, ventas: porId.get(v.id) || 0 }))
+    .sort((a, b) => b.ventas - a.ventas || a.nombre.localeCompare(b.nombre));
+
+  return {
+    leadsNuevos: {
+      cantidad: leads.length,
+      demorados: grupo(leads.filter((c) => ahora - new Date(c.asignadoEn) > 3600 * 1000)),
+      derivadosRecientemente: grupo(leads.filter((c) => ahora - new Date(c.asignadoEn) <= 3600 * 1000)),
+      recepcion: grupo(leads.filter((c) => c.origen === 'Salón')),
+    },
+    enSeguimiento: {
+      cantidad: seg.length,
+      atrasados: grupo(seg.filter((c) => c.proximoContacto && new Date(c.proximoContacto) < new Date())),
+      paraHoy: grupo(seg.filter((c) => c.proximoContacto && diaLocal(c.proximoContacto) === hoy && new Date(c.proximoContacto) >= new Date())),
+      proximosDias: grupo(seg.filter((c) => c.proximoContacto && diaLocal(c.proximoContacto) > hoy)),
+    },
+    proximosAVender: clientes.filter((c) => ['Próximo a vender', 'Venta informada', 'Reservado'].includes(c.estado)).length,
+    vendidos: clientes.filter((c) => ['Vendido', 'Entregado'].includes(c.estado)).length,
+    noCompraron: clientes.filter((c) => c.estado === 'No compró').length,
+    ranking,
+    posicion: ranking.findIndex((r) => r.vendedorId === vendedorId) + 1,
+  };
+}
+
+module.exports = { ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
