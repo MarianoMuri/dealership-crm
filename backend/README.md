@@ -25,7 +25,7 @@ Meta ─► webhook ─► enviado / entregado / leído / fallido ─► ficha d
 ```bash
 npm install
 cp .env.example .env        # completar JWT_SECRET; WA_SIMULAR=true para probar sin número
-npm test                    # 91 tests (90 en SQLite; la de concurrencia corre en PostgreSQL)
+npm test                    # 94 tests (93 en SQLite; la de concurrencia corre en PostgreSQL)
 npm run dev
 ```
 
@@ -67,8 +67,11 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 | POST | `/api/stock/0km` | Administración | Alta manual de un 0km (queda pendiente de recepción) |
 | POST | `/api/stock/:tipo/importar` | Administración (0km), Usados | Filas de Excel: sin `confirmar` valida; con `confirmar: true` importa las válidas |
 | POST | `/api/stock/0km/:id/recibir` | Administración | Recepción en playa: km, llaves, kit y daños |
-| POST | `/api/stock/usados` | Usados | Alta de usado (directo a stock solo con 08 de la concesionaria y fotos) |
-| POST | `/api/stock/usados/:id/ingresar` | Usados | Completa el ingreso de un usado pendiente |
+| POST | `/api/stock/usados` | Usados | Alta de usado (queda pendiente hasta tener fotos; titular obligatorio si el 08 no es de la concesionaria) |
+| POST | `/api/stock/usados/:id/fotos` | Usados, Gerente, Dueño | Subir fotos (multipart, campo `fotos`). La primera pasa el usado al stock |
+| GET | `/api/stock/usados/:id/fotos` | Logueado | Galería con links firmados |
+| GET | `/api/fotos/:id?exp=…&firma=…` | Link firmado | La foto (vence a los 60 min) |
+| POST | `/api/stock/usados/:id/ingresar` | Usados | Corregir titular y km de un usado pendiente |
 | GET | `/api/stock/:tipo/:id` | Logueado | Ficha con historial de precios, gastos y margen |
 | POST | `/api/stock/:tipo/:id/precio` | Gerente, Dueño, Usados | Cambio de precio con motivo; las bajas de Usados quedan pendientes |
 | POST | `/api/stock/precios/:id/resolver` | Gerente, Dueño | Aprobar o rechazar una baja |

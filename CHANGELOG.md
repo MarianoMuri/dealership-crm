@@ -6,7 +6,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Agregado
 - Stock de 0km: alta manual y por Excel (vista previa y confirmación, validación por fila) y recepción en playa con km, llaves, kit y daños.
-- Stock de usados: alta con 08 y fotos, ingreso de pendientes y vínculo con el cliente en parte de pago.
+- Stock de usados: entran al stock al tener fotos; si el 08 no es de la concesionaria, se registra a nombre de quién está. Vínculo con el cliente en parte de pago.
+- Fotos de usados: subida validada por contenido, almacenamiento y galería con links firmados que vencen.
 - Historial de precios; bajas de usados con aprobación de Gerencia.
 - Bloqueo de unidades con motivo, gastos de usados y margen real.
 - Venta de usados con alertas de venta rápida y barata y de comprador repetido.

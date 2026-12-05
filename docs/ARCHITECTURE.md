@@ -169,8 +169,16 @@ stateDiagram-v2
     }
 ```
 
-### 16. Ningún usado se vende sin haber entrado
-Un usado entra al stock solo con el **08 a nombre de la concesionaria** y al menos una foto. Si el 08 está a nombre de un tercero, queda pendiente y se genera una alerta. Si llegó en **parte de pago**, se vincula al cliente que lo entregó, y si la patente no coincide con la que el cliente había declarado, se genera otra alerta.
+### 16. Todo usado entra con fotos y con su titular a la vista
+- Todo usado nace **Pendiente de ingreso** y pasa a **En stock** cuando tiene al menos una foto.
+- **El titular siempre se sabe.** Si el 08 no está a nombre de la concesionaria (está a nombre de un tercero o todavía no hay 08), es **obligatorio cargar a nombre de quién está**. El usado entra igual, y en el caso de un tercero se genera una alerta informativa con el nombre del titular.
+- **Parte de pago:** el usado se vincula al cliente que lo entregó. Si la patente no coincide con la declarada, se genera una alerta.
+
+### 16 bis. Fotos
+- **Validación por contenido:** se aceptan JPG, PNG y WEBP, y el tipo se detecta por los primeros bytes del archivo, no por la extensión. Hasta 8 MB por foto y 30 por usado.
+- **Almacenamiento:** se guardan con un nombre al azar en `UPLOADS_DIR` (en producción, un volumen persistente o un bucket). En la base queda la referencia y quién la subió. **Las fotos no se borran.**
+- **Links firmados:** cada usado trae `fotosUrl`, su galería. Cada foto se sirve con un **link firmado (HMAC) que vence en 60 minutos**, así se puede usar en `<img src>` sin mandar el token y un link copiado deja de funcionar solo.
+- **Quién las ve:** todos los roles, porque el vendedor se las muestra al cliente. Las suben Usados o Gerencia.
 
 ### 17. Precios con historial y doble control
 - **Historial completo:** cada precio queda en `cambios_precio`, desde el de alta. Ninguno se pisa.
@@ -185,7 +193,7 @@ El frontend lee el archivo y manda las filas. El servidor valida cada una con la
 - que no esté repetida en el archivo ni ya cargada;
 - montos válidos.
 
-**Vista previa y confirmación:** sin `confirmar`, solo devuelve el resultado fila por fila. Con `confirmar: true`, importa las filas válidas en una transacción (máximo 500). Los usados importados quedan **pendientes de ingreso**, porque las fotos y el 08 se controlan uno por uno.
+**Vista previa y confirmación:** sin `confirmar`, solo devuelve el resultado fila por fila. Con `confirmar: true`, importa las filas válidas en una transacción (máximo 500). Los usados importados quedan **pendientes de ingreso** hasta que se les suben las fotos.
 
 ### 19. Costos visibles solo para quien corresponde
 El vendedor, Recepción y Caja ven el stock y el precio, pero no el costo, los gastos ni el margen. Administración ve los costos de los 0km, Usados los de los usados, y Gerencia y el Dueño ven todo.
@@ -194,7 +202,7 @@ El vendedor, Recepción y Caja ven el stock y el precio, pero no el costo, los g
 | Situación | Alerta |
 |---|---|
 | Toma más de 12% debajo del mercado | Toma muy por debajo del mercado |
-| 08 a nombre de un tercero | 08 a nombre de un tercero |
+| 08 a nombre de un tercero (entra igual, con el nombre del titular) | 08 a nombre de un tercero |
 | Usado de parte de pago con otra patente que la declarada | Usado distinto al declarado |
 | Usado vendido en 3 días o menos, más de 8% debajo del mercado | Usado vendido rápido y barato |
 | Mismo comprador de usados en 6 meses | Comprador de usados que se repite |
