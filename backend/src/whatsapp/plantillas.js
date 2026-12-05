@@ -25,6 +25,24 @@ function confirmacionPago({ cliente, pago }) {
   };
 }
 
+/**
+ * Plantilla "estado_cuenta" (Utility): antes de la entrega, el cliente recibe lo que la empresa
+ * tiene registrado. Si pagó algo que no figura, lo reclama antes de retirar la unidad.
+ */
+function estadoCuenta({ cliente, unidad, pagado, saldo }) {
+  return {
+    nombre: 'estado_cuenta',
+    parametros: [
+      limpiar(cliente.nombre).split(' ')[0],          // {{1}}
+      limpiar(config.whatsapp.empresa),               // {{2}}
+      limpiar(unidad),                                // {{3}}
+      pesos(pagado),                                  // {{4}} total registrado en Caja
+      pesos(Math.max(saldo, 0)),                      // {{5}} saldo
+      limpiar(config.whatsapp.telefonoAdministracion) || 'Administración', // {{6}}
+    ],
+  };
+}
+
 function cuerpoPlantilla({ nombre, parametros }) {
   return {
     name: nombre,
@@ -36,4 +54,4 @@ function cuerpoPlantilla({ nombre, parametros }) {
   };
 }
 
-module.exports = { confirmacionPago, cuerpoPlantilla, pesos };
+module.exports = { confirmacionPago, estadoCuenta, cuerpoPlantilla, pesos };

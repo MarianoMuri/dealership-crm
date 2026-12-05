@@ -32,6 +32,16 @@ async function encolarConfirmacionPago({ pago, cliente, transaction }) {
   }, { transaction });
 }
 
+/** Deja en cola cualquier plantilla para un cliente (dentro de la transacción del llamador). */
+async function encolarPlantilla({ plantilla, cliente, pagoId = null, transaction }) {
+  const telefono = normalizarCelularAR(cliente.telefono);
+  if (!telefono) {
+    await Alerta.create({ tipo: 'WhatsApp sin enviar', detalle: `El teléfono "${cliente.telefono}" de ${cliente.nombre} no es un celular válido (plantilla ${plantilla.nombre}).` }, { transaction });
+    return MensajeWA.create({ plantilla: plantilla.nombre, telefono: String(cliente.telefono), parametros: plantilla.parametros, estado: 'fallido', error: 'Teléfono inválido', clienteId: cliente.id, pagoId }, { transaction });
+  }
+  return MensajeWA.create({ plantilla: plantilla.nombre, telefono, parametros: plantilla.parametros, estado: 'pendiente', clienteId: cliente.id, pagoId }, { transaction });
+}
+
 /** Intenta enviar un mensaje pendiente. Nunca lanza: los errores quedan en el mensaje y en Alertas. */
 async function procesarMensaje(id, opciones = {}) {
   // Se "toma" el mensaje de forma atómica para que dos procesos no lo manden dos veces.
@@ -48,8 +58,9 @@ async function procesarMensaje(id, opciones = {}) {
     const waId = await enviarPlantilla(msg.telefono, cuerpoPlantilla({ nombre: msg.plantilla, parametros: msg.parametros }), opciones);
     await msg.update({ estado: 'enviado', waId, intentos, enviadoEn: new Date(), error: null, proximoIntento: null });
     await Auditoria.create({
-      usuario: 'Sistema', area: 'WhatsApp', accion: 'Confirmación de pago enviada',
-      detalle: `${msg.Cliente?.nombre} · recibo ${msg.Pago?.recibo} · ${msg.telefono}`,
+      usuario: 'Sistema', area: 'WhatsApp',
+      accion: msg.plantilla === 'confirmacion_pago' ? 'Confirmación de pago enviada' : msg.plantilla === 'estado_cuenta' ? 'Estado de cuenta enviado' : `WhatsApp enviado (${msg.plantilla})`,
+      detalle: `${msg.Cliente?.nombre}${msg.Pago ? ` · recibo ${msg.Pago.recibo}` : ''} · ${msg.telefono}`,
     });
   } catch (err) {
     const agotado = !err.reintentable || intentos >= config.whatsapp.maxIntentos;
@@ -135,5 +146,5 @@ async function registrarEntrante({ from, id, text, type, timestamp }) {
 }
 
 module.exports = {
-  encolarConfirmacionPago, procesarMensaje, procesarPendientes, iniciarProcesador, aplicarEstado, registrarEntrante,
+  encolarConfirmacionPago, encolarPlantilla, procesarMensaje, procesarPendientes, iniciarProcesador, aplicarEstado, registrarEntrante,
 };

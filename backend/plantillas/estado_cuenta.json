@@ -1,0 +1,13 @@
+{
+  "name": "estado_cuenta",
+  "language": "es_AR",
+  "category": "UTILITY",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Hola {{1}}, este es su estado de cuenta en {{2}} por la unidad {{3}}.\n\nPagos registrados en Caja: {{4}}\nSaldo pendiente: {{5}}\n\nSi usted entregó algún pago que no figura acá, comuníquese con Administración al {{6}} antes de retirar la unidad.",
+      "example": { "body_text": [["Carla", "Concesionaria Demo", "Strada Volcano Negro", "$16.200.000", "$14.000.000", "291 400-0000"]] }
+    },
+    { "type": "FOOTER", "text": "Todos los pagos se hacen solo en Caja o a la cuenta de la empresa." }
+  ]
+}
