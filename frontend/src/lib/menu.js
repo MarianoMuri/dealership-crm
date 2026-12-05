@@ -1,0 +1,15 @@
+/** Qué secciones ve cada rol. El backend vuelve a controlar cada acción: esto solo ordena la pantalla. */
+export const SECCIONES = [
+  { ruta: '/panel', titulo: 'Panel', roles: ['duenio', 'gerente'] },
+  { ruta: '/tablero', titulo: 'Tablero', roles: ['vendedor', 'gerente', 'duenio'] },
+  { ruta: '/clientes', titulo: 'Clientes', roles: ['vendedor', 'recepcion', 'gerente', 'duenio', 'caja', 'admin', 'usados'] },
+  { ruta: '/stock', titulo: 'Stock', roles: ['vendedor', 'recepcion', 'gerente', 'duenio', 'caja', 'admin', 'usados'] },
+  { ruta: '/caja', titulo: 'Caja', roles: ['caja', 'admin', 'gerente', 'duenio'] },
+  { ruta: '/comisiones', titulo: 'Comisiones', roles: ['vendedor', 'gerente', 'duenio'] },
+  { ruta: '/auditoria', titulo: 'Historial', roles: ['gerente', 'duenio'] },
+  { ruta: '/usuarios', titulo: 'Usuarios', roles: ['gerente', 'duenio'] },
+];
+
+export const seccionesDe = (rol) => SECCIONES.filter((s) => s.roles.includes(rol));
+export const inicioDe = (rol) => seccionesDe(rol)[0]?.ruta || '/clientes';
+export const puedeVer = (rol, ruta) => SECCIONES.some((s) => s.ruta === ruta && s.roles.includes(rol));
