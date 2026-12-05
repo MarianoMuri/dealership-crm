@@ -29,10 +29,12 @@
 - Carpetas de financiación por etapas; la liquidación entra como pago
 - Estado de cuenta automático al cliente antes de la entrega
 
-## Sprint 5 · Control
+## Sprint 5 · Control ✅
+- Documentación por venta y entrega con requisitos
 - Panel del dueño con alertas cruzadas
 - Historial inalterable (trigger en PostgreSQL) y pantalla de auditoría
-- Comisiones (1% sin IVA, tasas configurables) y reportes exportables
+- Comisiones (1% sin IVA, % configurable por el Dueño)
+- Pendiente: encuesta postventa automática y reportes exportables a Excel
 
 ## Sprint 6 · Frontend
 - Migrar la demo a React por componentes, consumiendo la API

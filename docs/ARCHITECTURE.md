@@ -248,3 +248,37 @@ El vendedor los pide para sus clientes, con motivo, y no se pueden apilar pedido
 
 ### 25. Financiación
 Etapas: carpeta → enviada → aprobada → prenda firmada → liquidada. El vendedor pide la financiación y Administración, Caja o Gerencia la tramitan. Al liquidarse, el monto entra como **pago en Caja** sobre la unidad reservada, con su WhatsApp. La entidad no se marca como "pago de un tercero". Si el cliente no tiene una unidad reservada, la carpeta no se liquida.
+
+## Control
+
+### 26. Documentación y entrega
+- **Checklist según la venta:**
+  - 0km: boleto, factura (se marca sola al facturar), certificado de fabricación, formulario 01, patentamiento, seguro y patente asignada;
+  - usado: boleto, informe de dominio, verificación policial, 08 firmado y seguro;
+  - en los dos casos, la **prenda** si hay crédito prendario.
+- **Desmarcar** un documento ya completo genera una alerta.
+- **La entrega la autorizan Gerencia o el Dueño** y el sistema la rechaza con la lista de lo que falta si no están: la factura del 0km, toda la documentación, **saldo cero** y el **estado de cuenta enviado al cliente después del último pago**, así el cliente vio el total final antes de retirar la unidad.
+
+### 27. Usado declarado que no entró
+Es la alerta central del sistema. Si el cliente declaró un usado al llegar y la venta se factura (0km) o se entrega (usado) sin que ese usado haya entrado en parte de pago, se genera **una** alerta para pedir el informe de dominio y llamar al cliente.
+
+### 28. Panel del dueño
+- **Alertas abiertas** por tipo.
+- **Indicadores por vendedor:**
+  - ventas y conversión;
+  - ventas con usado declarado y cuántos de esos usados no entraron;
+  - "no compró" con usado;
+  - pagos de terceros;
+  - descuentos aprobados.
+- Un vendedor con 3 o más banderas queda marcado para revisar.
+- **Cerrar una alerta** exige contar qué se verificó, y queda en el historial.
+
+### 29. Historial inalterable, en dos capas
+1. **Aplicación:** hooks de Sequelize impiden `update` y `destroy`, individuales o masivos, sobre `auditoria` y `eventos`.
+2. **Base de datos:** un trigger de PostgreSQL rechaza `UPDATE` y `DELETE` aunque alguien entre directo a la base. Se crea solo al sincronizar, y lo cubre un test.
+
+### 30. Comisiones
+- **Cálculo:** % sobre el **neto sin IVA** de cada factura, es decir, precio menos descuentos aprobados y sin IVA, con la alícuota que corresponda al auto o al utilitario.
+- **Valores congelados:** el vendedor y el % quedan **fijos en la factura**. Reasignar el cliente o cambiar el % después no altera lo ya facturado.
+- **Visibilidad:** el vendedor ve su total y la comisión de cada venta; el detalle del cálculo lo ven Gerencia y el Dueño.
+- **Quién define el %:** solo el Dueño, y cada cambio queda registrado.

@@ -25,7 +25,7 @@ Meta ─► webhook ─► enviado / entregado / leído / fallido ─► ficha d
 ```bash
 npm install
 cp .env.example .env        # completar JWT_SECRET; WA_SIMULAR=true para probar sin número
-npm test                    # 110 tests (108 en SQLite; las de concurrencia corren en PostgreSQL)
+npm test                    # 122 tests (119 en SQLite; las de concurrencia y el trigger del historial corren en PostgreSQL)
 npm run dev
 ```
 
@@ -78,6 +78,14 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 | POST | `/api/stock/:tipo/:id/bloquear` · `desbloquear` | Gerente, Dueño | Bloqueo para la venta con motivo |
 | POST | `/api/stock/usados/:id/gastos` | Usados, Gerente, Dueño | Gasto con proveedor (alerta si supera el 8% de la toma) |
 | POST | `/api/stock/usados/:id/vender` | Usados | Venta con alertas de venta rápida y barata y de comprador repetido |
+| GET | `/api/ventas/:clienteId/documentacion` | Admin, Gerencia, su vendedor | Checklist de la venta (0km o usado; prenda si hay crédito) |
+| PUT | `/api/ventas/:clienteId/documentacion/:clave` | Admin, Gerente, Dueño | Marcar o desmarcar un documento (desmarcar genera alerta) |
+| POST | `/api/ventas/:clienteId/entregar` | Gerente, Dueño | Entrega: exige documentación, saldo cero y estado de cuenta enviado |
+| GET | `/api/panel` | Gerente, Dueño | Alertas abiertas e indicadores por vendedor |
+| POST | `/api/alertas/:id/resolver` | Gerente, Dueño | Cerrar una alerta contando qué se verificó |
+| GET | `/api/auditoria` | Gerente, Dueño | Historial con filtros (área, usuario, texto, fechas) |
+| GET | `/api/comisiones?mes=AAAA-MM` | Vendedor (lo suyo), Gerente, Dueño | Comisiones sobre el neto facturado |
+| PUT | `/api/comisiones/porcentaje` | Dueño | Cambiar el % (rige para lo que se facture desde ese momento) |
 | GET | `/api/usuarios` | Dueño, Gerente | Listado y roles que puede asignar |
 | POST | `/api/usuarios` | Dueño, Gerente | Alta con invitación por mail |
 | PATCH | `/api/usuarios/:id` | Dueño, Gerente | Cambiar rol, nombre, activar o desactivar |
@@ -109,13 +117,7 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 
 - Usar migraciones en lugar de `sequelize.sync()`.
 - Configurar `JWT_SECRET` (mínimo 32 caracteres), `APP_URL` y `CORS_ORIGINS`.
-- Historial inalterable en PostgreSQL:
-  ```sql
-  CREATE FUNCTION bloquear_cambios() RETURNS trigger AS $$
-  BEGIN RAISE EXCEPTION 'La auditoría no se puede modificar ni borrar'; END; $$ LANGUAGE plpgsql;
-  CREATE TRIGGER auditoria_solo_insert BEFORE UPDATE OR DELETE ON auditoria
-    FOR EACH ROW EXECUTE FUNCTION bloquear_cambios();
-  ```
+- Historial inalterable: el trigger de PostgreSQL que rechaza `UPDATE` y `DELETE` en `auditoria` y `eventos` se crea solo al sincronizar la base (ver `src/db.js`). En producción conviene además que el usuario de la aplicación no tenga permisos de `TRUNCATE` ni `DROP`.
 - El token de Meta y el app secret van en las variables del hosting, nunca en el repo.
 
 ## Stack

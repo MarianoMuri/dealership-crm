@@ -5,6 +5,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- Documentación de cada venta (0km o usado, con prenda si hay crédito) y entrega con requisitos: documentación completa, saldo cero y estado de cuenta enviado después del último pago.
+- Alerta "Usado declarado que no entró" al facturar o entregar.
+- Panel del dueño: alertas abiertas, indicadores por vendedor y cierre de alertas con lo que se verificó.
+- Historial inalterable en la aplicación y en PostgreSQL (trigger), con filtros por área, usuario, texto y fechas.
+- Comisiones sobre el neto facturado; el vendedor y el % quedan fijos en la factura; el % lo define el Dueño.
 - La seña reserva la unidad, sea 0km o usado, de forma atómica (dos cajas no pueden reservar la misma). Los pagos quedan atados a la unidad.
 - Liberar una reserva (Gerencia, con motivo), con alerta si había pagos.
 - Descuentos: pedido del vendedor y aprobación de Gerencia.
