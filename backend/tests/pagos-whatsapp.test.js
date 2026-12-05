@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const request = require('supertest');
-const { sequelize, Cliente, MensajeWA, Alerta, Auditoria } = require('../src/db');
+const { sequelize, Cliente, Unidad, MensajeWA, Alerta, Auditoria } = require('../src/db');
 const { crearApp } = require('../src/app');
 const { procesarPendientes } = require('../src/whatsapp/servicio');
 const webhookRouter = require('../src/whatsapp/webhook');
@@ -21,19 +21,20 @@ const webhookEstado = (id, status, extra = {}) => ({
   entry: [{ changes: [{ field: 'messages', value: { statuses: [{ id, status, timestamp: '1763080000', ...extra }] } }] }],
 });
 
-let carla;
+let carla; let strada;
 beforeEach(async () => {
   await sequelize.sync({ force: true });
   CAJA = (await crearUsuario('caja', 'Andrea López')).auth;
   const vend = await crearUsuario('vendedor', 'Lucas Gómez');
   VENDEDOR = vend.auth;
   carla = await Cliente.create({ nombre: 'Carla Medina', telefono: '291 412-0045', telefonoNormalizado: '5492914120045', vendedorId: vend.u.id, estado: 'Venta informada' });
+  strada = await Unidad.create({ vin: '8AP359A1DTU123458', motor: 'M1', modelo: 'Strada', version: 'Volcano', categoria: 'Utilitario', color: 'Negro', precio: 31800000, estado: 'Disponible' });
   global.fetch = jest.fn().mockResolvedValue(respuestaMeta());
 });
 afterAll(() => sequelize.close());
 
 const registrarSeña = (extra = {}, usuario = CAJA) => request(app).post('/api/pagos').set('Authorization', usuario)
-  .send({ clienteId: carla.id, concepto: 'Seña', monto: 1200000, medio: 'Transferencia', unidad: 'Strada Volcano Negro', ...extra });
+  .send({ clienteId: carla.id, concepto: 'Seña', monto: 1200000, medio: 'Transferencia', unidadTipo: '0km', unidadId: strada.id, ...extra });
 
 test('Caja registra la seña y el cliente recibe el WhatsApp con la plantilla correcta', async () => {
   const res = await registrarSeña();
@@ -181,10 +182,19 @@ describe('webhook de Meta', () => {
 
 // SQLite en memoria no admite dos transacciones a la vez: esta prueba corre contra PostgreSQL (DATABASE_URL).
 (process.env.DATABASE_URL ? test : test.skip)('dos pagos simultáneos reciben recibos distintos', async () => {
-  const [a, b] = await Promise.all([registrarSeña(), registrarSeña({ concepto: 'Saldo', monto: 5000000 })]);
+  const otro = await Cliente.create({ nombre: 'Diego Sosa', telefono: '291 470-3321', telefonoNormalizado: '5492914703321', estado: 'En seguimiento' });
+  const cronos = await Unidad.create({ vin: '8AP359A1DTU123459', motor: 'M2', modelo: 'Cronos', color: 'Gris', precio: 28500000, estado: 'Disponible' });
+  const [a, b] = await Promise.all([registrarSeña(), registrarSeña({ clienteId: otro.id, unidadId: cronos.id })]);
   expect(a.status).toBe(201);
   expect(b.status).toBe(201);
   expect(a.body.pago.recibo).not.toBe(b.body.pago.recibo);
+});
+
+(process.env.DATABASE_URL ? test : test.skip)('dos cajas señando la misma unidad a la vez: una sola reserva', async () => {
+  const otro = await Cliente.create({ nombre: 'Diego Sosa', telefono: '291 470-3321', telefonoNormalizado: '5492914703321', estado: 'En seguimiento' });
+  const r = await Promise.all([registrarSeña(), registrarSeña({ clienteId: otro.id })]);
+  expect(r.map((x) => x.status).sort()).toEqual([201, 409]);
+  expect((await Unidad.findByPk(strada.id)).estado).toBe('Reservada');
 });
 
 test('cada pago tiene su propio recibo', async () => {

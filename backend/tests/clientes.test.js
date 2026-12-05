@@ -1,5 +1,5 @@
 const request = require('supertest');
-const { sequelize, Cliente, Evento, Alerta, Auditoria } = require('../src/db');
+const { sequelize, Cliente, Unidad, Evento, Alerta, Auditoria } = require('../src/db');
 const { crearApp } = require('../src/app');
 const { crearUsuario } = require('./helpers');
 
@@ -164,8 +164,9 @@ describe('seguimiento, no compró y venta informada', () => {
   test('la venta informada no cierra la venta: la confirma la seña en Caja', async () => {
     const v = await api().post(`/api/clientes/${c.id}/venta-informada`).set('Authorization', lucas.auth).send({ unidad: 'Strada Volcano Negro' });
     expect(v.body.cliente.estado).toBe('Venta informada');
+    const strada = await Unidad.create({ vin: '8AP359A1DTU123458', motor: 'M1', modelo: 'Strada', version: 'Volcano', color: 'Negro', precio: 31800000, estado: 'Disponible' });
     await api().post('/api/pagos').set('Authorization', caja.auth)
-      .send({ clienteId: c.id, concepto: 'Seña', monto: 1000000, medio: 'Transferencia', unidad: 'Strada Volcano Negro' });
+      .send({ clienteId: c.id, concepto: 'Seña', monto: 1000000, medio: 'Transferencia', unidadTipo: '0km', unidadId: strada.id });
     expect((await Cliente.findByPk(c.id)).estado).toBe('Reservado');
     const eventos = (await api().get(`/api/clientes/${c.id}`).set('Authorization', lucas.auth)).body.eventos.map((e) => e.detalle);
     expect(eventos.some((d) => /Venta informada → Reservado/.test(d))).toBe(true);
