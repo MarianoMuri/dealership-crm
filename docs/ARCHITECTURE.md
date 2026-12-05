@@ -147,3 +147,57 @@ Le toca al vendedor activo que hace más tiempo no recibe un cliente (`MAX(asign
 
 ### 15. Fechas en hora argentina
 Se guardan en UTC. "Hoy", "atrasado" y "próximos días" se calculan en `America/Argentina/Buenos_Aires`, así un seguimiento de las 22 h no aparece como del día siguiente.
+
+## Stock
+
+```mermaid
+stateDiagram-v2
+    state "0km" as K {
+        [*] --> PendienteRecepcion: alta (manual o Excel)
+        PendienteRecepcion --> Disponible: recibida sin observaciones
+        PendienteRecepcion --> Bloqueada: recibida con daños
+        Disponible --> Bloqueada: Gerencia
+        Bloqueada --> Disponible: Gerencia
+    }
+    state "Usado" as U {
+        [*] --> PendienteIngreso: sin 08 o sin fotos (o desde Excel)
+        [*] --> EnStock: 08 de la concesionaria + fotos
+        PendienteIngreso --> EnStock: ingreso completo
+        EnStock --> Bloqueado: Gerencia
+        Bloqueado --> EnStock: Gerencia
+        EnStock --> Vendido
+    }
+```
+
+### 16. Ningún usado se vende sin haber entrado
+Un usado entra al stock solo con el **08 a nombre de la concesionaria** y al menos una foto. Si el 08 está a nombre de un tercero, queda pendiente y se genera una alerta. Si llegó en **parte de pago**, se vincula al cliente que lo entregó, y si la patente no coincide con la que el cliente había declarado, se genera otra alerta.
+
+### 17. Precios con historial y doble control
+- **Historial completo:** cada precio queda en `cambios_precio`, desde el de alta. Ninguno se pisa.
+- **0km:** el precio lo cambian solo Gerencia o el Dueño.
+- **Usados:** el sector Usados puede subir el precio, pero **una baja queda pendiente** hasta que Gerencia la aprueba. Mientras tanto genera alerta, y no se pueden apilar dos bajas pendientes.
+- **Doble firma visible:** en la ficha se ve quién pidió cada baja y quién la aprobó.
+
+### 18. Importación desde Excel
+El frontend lee el archivo y manda las filas. El servidor valida cada una con las mismas reglas del alta manual:
+- VIN de 17 caracteres, sin I, O ni Q;
+- patente válida;
+- que no esté repetida en el archivo ni ya cargada;
+- montos válidos.
+
+**Vista previa y confirmación:** sin `confirmar`, solo devuelve el resultado fila por fila. Con `confirmar: true`, importa las filas válidas en una transacción (máximo 500). Los usados importados quedan **pendientes de ingreso**, porque las fotos y el 08 se controlan uno por uno.
+
+### 19. Costos visibles solo para quien corresponde
+El vendedor, Recepción y Caja ven el stock y el precio, pero no el costo, los gastos ni el margen. Administración ve los costos de los 0km, Usados los de los usados, y Gerencia y el Dueño ven todo.
+
+### 20. Alertas del stock
+| Situación | Alerta |
+|---|---|
+| Toma más de 12% debajo del mercado | Toma muy por debajo del mercado |
+| 08 a nombre de un tercero | 08 a nombre de un tercero |
+| Usado de parte de pago con otra patente que la declarada | Usado distinto al declarado |
+| Usado vendido en 3 días o menos, más de 8% debajo del mercado | Usado vendido rápido y barato |
+| Mismo comprador de usados en 6 meses | Comprador de usados que se repite |
+| Gasto mayor al 8% de la toma | Gasto alto en usado |
+| 0km recibido con daños o faltantes | Recepción de 0km con observaciones |
+| Baja de precio pedida por Usados | Baja de precio pendiente |

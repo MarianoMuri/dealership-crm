@@ -17,7 +17,7 @@
 - Seguimientos (atrasados, hoy, próximos) y motivo obligatorio de no compra
 - Pendiente: WhatsApp de bienvenida al cliente desde el número de la empresa ("te va a atender…, los pagos solo en Caja")
 
-## Sprint 3 · Stock
+## Sprint 3 · Stock ✅
 - Alta de 0km y usados: manual e importación desde Excel con validación por fila
 - Ficha de unidad: historial de precios, aprobación de bajas, bloqueo, gastos y margen
 - Recepción de 0km en playa

@@ -5,6 +5,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- Stock de 0km: alta manual y por Excel (vista previa y confirmación, validación por fila) y recepción en playa con km, llaves, kit y daños.
+- Stock de usados: alta con 08 y fotos, ingreso de pendientes y vínculo con el cliente en parte de pago.
+- Historial de precios; bajas de usados con aprobación de Gerencia.
+- Bloqueo de unidades con motivo, gastos de usados y margen real.
+- Venta de usados con alertas de venta rápida y barata y de comprador repetido.
+- Costos, gastos y márgenes visibles solo para los roles que corresponden.
 - Clientes: alta por Recepción con la pregunta del usado obligatoria (con patente) y celular validado.
 - Asignación por turnos entre vendedores activos, persistida en la base.
 - Detección de clientes repetidos por celular: no se reasignan y se avisa quién los atiende.

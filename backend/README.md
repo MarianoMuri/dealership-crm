@@ -25,7 +25,7 @@ Meta ─► webhook ─► enviado / entregado / leído / fallido ─► ficha d
 ```bash
 npm install
 cp .env.example .env        # completar JWT_SECRET; WA_SIMULAR=true para probar sin número
-npm test                    # 69 tests (68 en SQLite; la de concurrencia corre en PostgreSQL)
+npm test                    # 91 tests (90 en SQLite; la de concurrencia corre en PostgreSQL)
 npm run dev
 ```
 
@@ -63,6 +63,18 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 | POST | `/api/clientes/:id/no-compro` | Su vendedor, Gerente | Motivo obligatorio; alerta si tenía usado |
 | POST | `/api/clientes/:id/venta-informada` | Su vendedor | Queda pendiente hasta la seña en Caja |
 | GET | `/api/tablero` | Vendedor, Gerente, Dueño | Leads, seguimientos (atrasados, hoy, próximos) y ranking |
+| GET | `/api/stock` | Logueado | 0km y usados con resumen; costos solo para quien corresponde |
+| POST | `/api/stock/0km` | Administración | Alta manual de un 0km (queda pendiente de recepción) |
+| POST | `/api/stock/:tipo/importar` | Administración (0km), Usados | Filas de Excel: sin `confirmar` valida; con `confirmar: true` importa las válidas |
+| POST | `/api/stock/0km/:id/recibir` | Administración | Recepción en playa: km, llaves, kit y daños |
+| POST | `/api/stock/usados` | Usados | Alta de usado (directo a stock solo con 08 de la concesionaria y fotos) |
+| POST | `/api/stock/usados/:id/ingresar` | Usados | Completa el ingreso de un usado pendiente |
+| GET | `/api/stock/:tipo/:id` | Logueado | Ficha con historial de precios, gastos y margen |
+| POST | `/api/stock/:tipo/:id/precio` | Gerente, Dueño, Usados | Cambio de precio con motivo; las bajas de Usados quedan pendientes |
+| POST | `/api/stock/precios/:id/resolver` | Gerente, Dueño | Aprobar o rechazar una baja |
+| POST | `/api/stock/:tipo/:id/bloquear` · `desbloquear` | Gerente, Dueño | Bloqueo para la venta con motivo |
+| POST | `/api/stock/usados/:id/gastos` | Usados, Gerente, Dueño | Gasto con proveedor (alerta si supera el 8% de la toma) |
+| POST | `/api/stock/usados/:id/vender` | Usados | Venta con alertas de venta rápida y barata y de comprador repetido |
 | GET | `/api/usuarios` | Dueño, Gerente | Listado y roles que puede asignar |
 | POST | `/api/usuarios` | Dueño, Gerente | Alta con invitación por mail |
 | PATCH | `/api/usuarios/:id` | Dueño, Gerente | Cambiar rol, nombre, activar o desactivar |
