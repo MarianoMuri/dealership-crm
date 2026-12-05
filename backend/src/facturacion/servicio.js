@@ -5,6 +5,8 @@ const { normalizarCuit, normalizarDni } = require('./cuit');
 const { facturador } = require('./facturador');
 const { pesos } = require('../whatsapp/plantillas');
 const { ErrorCaja, unidadDelCliente, describir } = require('../caja/servicio');
+const { porcentajeComision } = require('../control/panel');
+const { verificarUsadoDeclarado } = require('../control/ventas');
 
 const CONDICIONES = ['Consumidor final', 'Responsable inscripto', 'Monotributista', 'Exento'];
 const redondear = (n) => Math.round(n * 100) / 100;
@@ -62,11 +64,13 @@ async function emitir(clienteId, datos, actor) {
         const numero = ultimo + 1;
         const { cae, vencimiento } = await facturador().solicitarCAE({ tipo, puntoVenta: pv, numero, docTipo, docNro, ...montos });
         const f = await Factura.create({
+          vendedorId: cliente.vendedorId, comisionPct: await porcentajeComision(transaction),
           tipo, puntoVenta: pv, numero, condicionIva, docTipo, docNro, unidadTipo: '0km', unidadId: actual.unidad.id,
           detalle, ...montos, cae, caeVencimiento: vencimiento, proveedor: facturador().nombre, emitidaPor: actor.nombre, clienteId: cliente.id,
         }, { transaction });
         await Unidad.update({ estado: 'Vendida' }, { where: { id: actual.unidad.id }, transaction });
         await cliente.update({ estado: 'Vendido' }, { transaction });
+        await verificarUsadoDeclarado(cliente, actor, transaction);
         const nro = `${tipo} ${String(pv).padStart(4, '0')}-${String(numero).padStart(8, '0')}`;
         await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Factura ${nro} por ${pesos(montos.total)} · CAE ${cae}` }, { transaction });
         await Auditoria.create({ usuario: actor.nombre, area: 'Factura', accion: `Factura ${tipo} emitida`, detalle: `${nro} · ${cliente.nombre} · ${detalle} · total ${pesos(montos.total)} · CAE ${cae}` }, { transaction });
