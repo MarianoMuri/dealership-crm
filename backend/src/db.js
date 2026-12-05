@@ -42,7 +42,9 @@ const Pago = sequelize.define('Pago', {
   concepto: { type: DataTypes.ENUM('Seña', 'Saldo', 'Liquidación de crédito'), allowNull: false },
   monto: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
   medio: { type: DataTypes.STRING, allowNull: false },
-  unidad: { type: DataTypes.STRING, allowNull: false }, // ej: "Strada Volcano Negro"
+  unidad: { type: DataTypes.STRING, allowNull: false }, // descripción, ej: "Strada Volcano Negro"
+  unidadTipo: { type: DataTypes.ENUM('0km', 'usado') },
+  unidadId: { type: DataTypes.INTEGER },
   pagador: { type: DataTypes.STRING },
   pagaTercero: { type: DataTypes.BOOLEAN, defaultValue: false },
   registradoPor: { type: DataTypes.STRING, allowNull: false },
@@ -132,6 +134,49 @@ Cliente.belongsTo(Usuario, { foreignKey: 'vendedorId', as: 'vendedor' });
 Cliente.hasMany(Evento, { foreignKey: { name: 'clienteId', allowNull: false } });
 Evento.belongsTo(Cliente, { foreignKey: 'clienteId' });
 
+// ---------- Caja ----------
+const ETAPAS_FINANCIACION = ['Carpeta en armado', 'Enviada a la entidad', 'Aprobada', 'Prenda firmada', 'Liquidada'];
+const TIPOS_FINANCIACION = ['Crédito prendario', 'Plan de ahorro', 'Leasing'];
+
+// El vendedor pide; Gerencia o el Dueño aprueban. Solo los aprobados se descuentan del precio.
+const Descuento = sequelize.define('Descuento', {
+  monto: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
+  motivo: { type: DataTypes.STRING, allowNull: false },
+  estado: { type: DataTypes.ENUM('pendiente', 'aprobado', 'rechazado'), allowNull: false, defaultValue: 'pendiente' },
+  pedidoPor: { type: DataTypes.STRING, allowNull: false },
+  resueltoPor: { type: DataTypes.STRING },
+}, { tableName: 'descuentos' });
+
+const Factura = sequelize.define('Factura', {
+  tipo: { type: DataTypes.ENUM('A', 'B'), allowNull: false },
+  puntoVenta: { type: DataTypes.INTEGER, allowNull: false },
+  numero: { type: DataTypes.INTEGER, allowNull: false },
+  condicionIva: { type: DataTypes.STRING, allowNull: false },
+  docTipo: { type: DataTypes.ENUM('CUIT', 'DNI'), allowNull: false },
+  docNro: { type: DataTypes.STRING(11), allowNull: false },
+  unidadTipo: { type: DataTypes.ENUM('0km', 'usado'), allowNull: false },
+  unidadId: { type: DataTypes.INTEGER, allowNull: false },
+  detalle: { type: DataTypes.STRING, allowNull: false },
+  neto: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
+  alicuota: { type: DataTypes.DECIMAL(5, 2), allowNull: false },
+  iva: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
+  total: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
+  cae: { type: DataTypes.STRING(14), allowNull: false },
+  caeVencimiento: { type: DataTypes.DATEONLY, allowNull: false },
+  proveedor: { type: DataTypes.STRING(20), allowNull: false }, // 'simulado' o 'arca'
+  emitidaPor: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'facturas', updatedAt: false, indexes: [{ unique: true, fields: ['tipo', 'puntoVenta', 'numero'] }, { unique: true, fields: ['unidadTipo', 'unidadId'] }] });
+
+const Financiacion = sequelize.define('Financiacion', {
+  tipo: { type: DataTypes.ENUM(...TIPOS_FINANCIACION), allowNull: false },
+  entidad: { type: DataTypes.STRING, allowNull: false },
+  monto: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
+  cuotas: { type: DataTypes.INTEGER, allowNull: false },
+  estado: { type: DataTypes.ENUM(...ETAPAS_FINANCIACION, 'Rechazada'), allowNull: false, defaultValue: 'Carpeta en armado' },
+  pedidoPor: { type: DataTypes.STRING, allowNull: false },
+  pagoId: { type: DataTypes.INTEGER }, // pago generado al liquidarse
+}, { tableName: 'financiaciones' });
+
 // ---------- Stock ----------
 const ESTADOS_0KM = ['Pendiente de recepción', 'Disponible', 'Bloqueada', 'Reservada', 'Vendida', 'Entregada'];
 const ESTADOS_USADO = ['Pendiente de ingreso', 'En stock', 'Bloqueado', 'Reservado', 'Vendido'];
@@ -154,6 +199,7 @@ const Unidad = sequelize.define('Unidad', {
   motivoBloqueo: { type: DataTypes.STRING },
   recibidaEn: { type: DataTypes.DATE },
   recepcion: { type: DataTypes.JSON }, // km, llaves, kit, daños al llegar a playa
+  reservadaEn: { type: DataTypes.DATE },
   cargadaPor: { type: DataTypes.STRING },
 }, { tableName: 'unidades' });
 
@@ -175,7 +221,8 @@ const Usado = sequelize.define('Usado', {
   estadoPrevio: { type: DataTypes.STRING },
   motivoBloqueo: { type: DataTypes.STRING },
   ingresoEn: { type: DataTypes.DATE },
-  comprador: { type: DataTypes.STRING },
+  comprador: { type: DataTypes.STRING }, // venta a un comerciante desde Usados
+  reservadoEn: { type: DataTypes.DATE },
   precioVenta: { type: DataTypes.DECIMAL(15, 2) },
   vendidoEn: { type: DataTypes.DATE },
   cargadoPor: { type: DataTypes.STRING },
@@ -215,8 +262,18 @@ Usado.hasMany(Gasto, { foreignKey: { name: 'usadoId', allowNull: false } });
 Gasto.belongsTo(Usado, { foreignKey: 'usadoId' });
 Cliente.hasMany(Usado, { foreignKey: 'clienteId' }); // usado entregado en parte de pago
 Usado.belongsTo(Cliente, { foreignKey: 'clienteId' });
-Cliente.hasMany(Unidad, { foreignKey: 'clienteId' });
-Unidad.belongsTo(Cliente, { foreignKey: 'clienteId' });
+// Cliente que compra la unidad (se completa con la seña en Caja).
+Cliente.hasMany(Unidad, { foreignKey: 'compradorId', as: 'unidadesCompradas' });
+Unidad.belongsTo(Cliente, { foreignKey: 'compradorId', as: 'compradorCliente' });
+Cliente.hasMany(Usado, { foreignKey: 'compradorId', as: 'usadosComprados' });
+Usado.belongsTo(Cliente, { foreignKey: 'compradorId', as: 'compradorCliente' });
+
+Cliente.hasMany(Descuento, { foreignKey: { name: 'clienteId', allowNull: false } });
+Descuento.belongsTo(Cliente, { foreignKey: 'clienteId' });
+Cliente.hasMany(Factura, { foreignKey: { name: 'clienteId', allowNull: false } });
+Factura.belongsTo(Cliente, { foreignKey: 'clienteId' });
+Cliente.hasMany(Financiacion, { foreignKey: { name: 'clienteId', allowNull: false } });
+Financiacion.belongsTo(Cliente, { foreignKey: 'clienteId' });
 
 Cliente.hasMany(Pago, { foreignKey: { name: 'clienteId', allowNull: false } });
 Pago.belongsTo(Cliente, { foreignKey: 'clienteId' });
@@ -230,4 +287,5 @@ module.exports = {
   ESTADOS_0KM, ESTADOS_USADO, TITULAR_08, ORIGEN_USADO,
   Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
   Unidad, Usado, CambioPrecio, Gasto, Foto,
+  Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION,
 };

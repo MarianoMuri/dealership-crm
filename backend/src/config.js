@@ -14,6 +14,14 @@ const config = {
   fotosMaxMb: Number(process.env.FOTOS_MAX_MB || 8),
   fotosLinkMinutos: Number(process.env.FOTOS_LINK_MINUTOS || 60),
 
+  facturacion: {
+    proveedor: process.env.FACTURADOR || 'simulado', // 'simulado' hasta tener certificado de ARCA
+    puntoVenta: Number(process.env.PUNTO_VENTA || 3),
+    ivaAutos: Number(process.env.IVA_AUTOS || 21),
+    ivaUtilitarios: Number(process.env.IVA_UTILITARIOS || 10.5),
+    cuitEmisor: process.env.CUIT_EMISOR || '',
+  },
+
   auth: {
     jwtSecret: process.env.JWT_SECRET || '',
     accessTtl: process.env.JWT_ACCESS_TTL || '15m',
