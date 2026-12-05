@@ -167,6 +167,8 @@ const Usado = sequelize.define('Usado', {
   mercado: { type: DataTypes.DECIMAL(15, 2), allowNull: false }, // referencia (InfoAuto, publicaciones)
   precio: { type: DataTypes.DECIMAL(15, 2) }, // precio publicado
   titular08: { type: DataTypes.ENUM(...TITULAR_08), allowNull: false, defaultValue: 'Sin 08 todavía' },
+  // A nombre de quién está el auto (titular del título / 08). Obligatorio si no es de la concesionaria.
+  titularNombre: { type: DataTypes.STRING },
   origen: { type: DataTypes.ENUM(...ORIGEN_USADO), allowNull: false, defaultValue: 'Compra directa' },
   fotos: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   estado: { type: DataTypes.ENUM(...ESTADOS_USADO), allowNull: false, defaultValue: 'Pendiente de ingreso' },
@@ -198,6 +200,17 @@ const Gasto = sequelize.define('Gasto', {
   cargadoPor: { type: DataTypes.STRING, allowNull: false },
 }, { tableName: 'gastos', updatedAt: false });
 
+// Fotos de los usados: el archivo va al almacenamiento; en la base, la referencia. No se borran.
+const Foto = sequelize.define('Foto', {
+  archivo: { type: DataTypes.STRING, allowNull: false }, // ruta relativa dentro del almacenamiento
+  tipoMime: { type: DataTypes.STRING(20), allowNull: false },
+  bytes: { type: DataTypes.INTEGER, allowNull: false },
+  nombreOriginal: { type: DataTypes.STRING },
+  subidaPor: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'fotos', updatedAt: false });
+
+Usado.hasMany(Foto, { foreignKey: { name: 'usadoId', allowNull: false } });
+Foto.belongsTo(Usado, { foreignKey: 'usadoId' });
 Usado.hasMany(Gasto, { foreignKey: { name: 'usadoId', allowNull: false } });
 Gasto.belongsTo(Usado, { foreignKey: 'usadoId' });
 Cliente.hasMany(Usado, { foreignKey: 'clienteId' }); // usado entregado en parte de pago
@@ -216,5 +229,5 @@ module.exports = {
   sequelize, ROLES, ORIGENES, ESTADOS_CLIENTE, MOTIVOS_NO_COMPRA,
   ESTADOS_0KM, ESTADOS_USADO, TITULAR_08, ORIGEN_USADO,
   Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
-  Unidad, Usado, CambioPrecio, Gasto,
+  Unidad, Usado, CambioPrecio, Gasto, Foto,
 };

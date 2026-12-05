@@ -9,6 +9,11 @@ const config = {
   corsOrigins: (process.env.CORS_ORIGINS || process.env.APP_URL || 'http://localhost:5173')
     .split(',').map((s) => s.trim()).filter(Boolean),
 
+  // Fotos: carpeta local (en producción, un volumen persistente del hosting o un bucket compatible con S3).
+  uploadsDir: process.env.UPLOADS_DIR || require('path').join(__dirname, '..', 'uploads'),
+  fotosMaxMb: Number(process.env.FOTOS_MAX_MB || 8),
+  fotosLinkMinutos: Number(process.env.FOTOS_LINK_MINUTOS || 60),
+
   auth: {
     jwtSecret: process.env.JWT_SECRET || '',
     accessTtl: process.env.JWT_ACCESS_TTL || '15m',
