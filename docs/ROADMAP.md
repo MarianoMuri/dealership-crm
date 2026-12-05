@@ -22,9 +22,10 @@
 - Ficha de unidad: historial de precios, aprobación de bajas, bloqueo, gastos y margen
 - Recepción de 0km en playa
 
-## Sprint 4 · Caja, facturación y financiación
+## Sprint 4 · Caja, facturación y financiación ✅
 - La seña en Caja reserva la unidad, sea **0km o usado**: queda bloqueada para cualquier otra venta
-- Facturación electrónica con ARCA (WSFE) y CAE
+- Facturación A/B con numeración y CAE (facturador simulado); **ARCA real pendiente del certificado digital**
+- Pendiente del contador: factura de usados (régimen de IVA de bienes usados)
 - Carpetas de financiación por etapas; la liquidación entra como pago
 - Estado de cuenta automático al cliente antes de la entrega
 

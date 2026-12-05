@@ -25,7 +25,7 @@ Meta ─► webhook ─► enviado / entregado / leído / fallido ─► ficha d
 ```bash
 npm install
 cp .env.example .env        # completar JWT_SECRET; WA_SIMULAR=true para probar sin número
-npm test                    # 94 tests (93 en SQLite; la de concurrencia corre en PostgreSQL)
+npm test                    # 110 tests (108 en SQLite; las de concurrencia corren en PostgreSQL)
 npm run dev
 ```
 
@@ -82,7 +82,15 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 | POST | `/api/usuarios` | Dueño, Gerente | Alta con invitación por mail |
 | PATCH | `/api/usuarios/:id` | Dueño, Gerente | Cambiar rol, nombre, activar o desactivar |
 | POST | `/api/usuarios/:id/reenviar-invitacion` | Dueño, Gerente | Nuevo link (anula el anterior) |
-| POST | `/api/pagos` | Caja | Registra el pago y dispara el WhatsApp |
+| POST | `/api/pagos` | Caja | Registra el pago y dispara el WhatsApp. La seña indica `unidadTipo` (`0km`/`usado`) y `unidadId`, y la reserva |
+| POST | `/api/stock/:tipo/:id/liberar-reserva` | Gerente, Dueño | Libera la reserva con motivo (alerta si había pagos) |
+| GET | `/api/caja/estado-cuenta/:clienteId` | Caja, Admin, Gerencia, su vendedor | Precio − descuentos − usado entregado − pagos = saldo |
+| POST | `/api/caja/estado-cuenta/:clienteId/enviar` | Caja, Admin, Gerencia | Estado de cuenta por WhatsApp (plantilla `estado_cuenta`) |
+| POST | `/api/caja/descuentos` | Su vendedor | Pedido de descuento con motivo |
+| POST | `/api/caja/descuentos/:id/resolver` | Gerente, Dueño | Aprobar o rechazar |
+| POST | `/api/caja/facturas` | Caja, Administración | Factura A o B del 0km reservado (CUIT validado, numeración correlativa) |
+| POST | `/api/caja/financiaciones` | Su vendedor, Admin, Caja, Gerencia | Solicitud de crédito prendario, plan de ahorro o leasing |
+| POST | `/api/caja/financiaciones/:id/avanzar` · `rechazar` | Admin, Caja, Gerencia | Etapas; al liquidarse entra como pago |
 | GET | `/api/pagos/:id/whatsapp` | Caja, Administración, Gerente, Dueño | Estado del aviso: enviado, entregado, leído o fallido |
 | GET | `/webhooks/whatsapp` | Meta | Verificación del webhook |
 | POST | `/webhooks/whatsapp` | Meta | Estados de los mensajes y mensajes de clientes |
@@ -91,7 +99,7 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 
 1. Crear o verificar la cuenta de **Meta Business** a nombre de la empresa
 2. En **WhatsApp Manager**, conectar el número de la empresa. Si ya está en la app WhatsApp Business, se puede usar la coexistencia y seguir usando la app.
-3. Enviar a aprobación la plantilla `plantillas/confirmacion_pago.json` (categoría **Utility**, idioma `es_AR`).
+3. Enviar a aprobación las plantillas `plantillas/confirmacion_pago.json` y `plantillas/estado_cuenta.json` (categoría **Utility**, idioma `es_AR`).
 4. Crear un **token de usuario del sistema** con permisos `whatsapp_business_messaging` y `whatsapp_business_management`.
 5. Completar `.env`: `WA_PHONE_NUMBER_ID`, `WA_TOKEN`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN`, `TEL_ADMINISTRACION`, y poner `WA_SIMULAR=false`.
 6. En la app de Meta, configurar el webhook con la URL `https://<dominio>/webhooks/whatsapp`, el mismo `WA_VERIFY_TOKEN`, y suscribirse al campo `messages`.

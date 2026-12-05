@@ -209,3 +209,42 @@ El vendedor, Recepción y Caja ven el stock y el precio, pero no el costo, los g
 | Gasto mayor al 8% de la toma | Gasto alto en usado |
 | 0km recibido con daños o faltantes | Recepción de 0km con observaciones |
 | Baja de precio pedida por Usados | Baja de precio pendiente |
+
+## Caja
+
+```mermaid
+sequenceDiagram
+    participant C as Caja
+    participant API as API
+    participant DB as PostgreSQL
+    C->>API: POST /pagos (Seña, unidadTipo, unidadId)
+    API->>DB: UPDATE unidad SET estado='Reservada', comprador=… WHERE id=… AND estado='Disponible'
+    alt 0 filas
+        API-->>C: 409 "la unidad no está disponible"
+    else 1 fila
+        API->>DB: pago + historial + cliente "Reservado" + WhatsApp en cola
+        API-->>C: 201 + recibo
+    end
+```
+
+### 21. La seña reserva la unidad (0km o usado)
+- **Reserva atómica:** la seña indica qué unidad se reserva. La reserva es un `UPDATE … WHERE estado = libre`: si dos cajas señan la misma unidad a la vez, una sola gana (hay un test de concurrencia contra PostgreSQL).
+- **Pagos atados a la unidad:** los saldos y la liquidación del crédito van siempre sobre la unidad reservada del cliente. No se puede pagar sin seña ni imputar un pago a otra unidad.
+- **Una reserva sale de circulación:** un usado reservado ya no lo puede vender el sector Usados.
+- **Liberar una reserva:** lo hacen solo Gerencia o el Dueño, con motivo. La unidad vuelve a la venta, el cliente vuelve a seguimiento y, si había pagos, se genera una alerta para definir la devolución.
+
+### 22. Estado de cuenta
+`precio − descuentos aprobados − usado entregado en parte de pago − pagos en Caja = saldo`. Se manda por WhatsApp desde el número de la empresa (plantilla `estado_cuenta`): si el cliente pagó algo que no figura, lo reclama antes de retirar la unidad.
+
+### 23. Descuentos
+El vendedor los pide para sus clientes, con motivo, y no se pueden apilar pedidos pendientes. Gerencia o el Dueño aprueban o rechazan, y solo los aprobados bajan el precio.
+
+### 24. Facturación
+- **Tipo de factura:** A para responsables inscriptos, con CUIT validado por dígito verificador. B para el resto, con DNI o CUIT obligatorio porque es la venta de un auto.
+- **Montos:** total = precio − descuentos aprobados. El usado entregado es un medio de pago y no baja el precio. Neto e IVA según la categoría, con alícuotas configurables (autos y utilitarios).
+- **Numeración:** correlativa por tipo y punto de venta. Un índice único evita números repetidos, se reintenta si dos cajas facturan a la vez y una unidad no se factura dos veces.
+- **Facturador intercambiable:** hoy `simulado`. El de **ARCA** (WSAA + WSFEv1) se conecta cuando estén el certificado digital y el punto de venta electrónico; mientras tanto responde 503 con un mensaje claro y no deja nada a medias.
+- **Usados:** la factura queda bloqueada hasta que el contador defina el régimen de IVA de bienes usados.
+
+### 25. Financiación
+Etapas: carpeta → enviada → aprobada → prenda firmada → liquidada. El vendedor pide la financiación y Administración, Caja o Gerencia la tramitan. Al liquidarse, el monto entra como **pago en Caja** sobre la unidad reservada, con su WhatsApp. La entidad no se marca como "pago de un tercero". Si el cliente no tiene una unidad reservada, la carpeta no se liquida.

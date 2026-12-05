@@ -5,6 +5,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- La seña reserva la unidad, sea 0km o usado, de forma atómica (dos cajas no pueden reservar la misma). Los pagos quedan atados a la unidad.
+- Liberar una reserva (Gerencia, con motivo), con alerta si había pagos.
+- Descuentos: pedido del vendedor y aprobación de Gerencia.
+- Estado de cuenta y envío por WhatsApp (plantilla `estado_cuenta`).
+- Facturación A/B: CUIT validado, IVA por categoría, numeración correlativa y facturador intercambiable (simulado; ARCA pendiente del certificado).
+- Financiación por etapas; al liquidarse entra como pago en Caja.
 - Stock de 0km: alta manual y por Excel (vista previa y confirmación, validación por fila) y recepción en playa con km, llaves, kit y daños.
 - Stock de usados: entran al stock al tener fotos; si el 08 no es de la concesionaria, se registra a nombre de quién está. Vínculo con el cliente en parte de pago.
 - Fotos de usados: subida validada por contenido, almacenamiento y galería con links firmados que vencen.
