@@ -11,6 +11,7 @@ const clientes = require('./routes/clientes');
 const tablero = require('./routes/tablero');
 const stock = require('./routes/stock');
 const fotos = require('./routes/fotos');
+const caja = require('./routes/caja');
 const webhook = require('./whatsapp/webhook');
 
 function crearApp() {
@@ -31,6 +32,7 @@ function crearApp() {
   app.use('/api/stock', autenticar, stock);
   app.use('/api/fotos', fotos); // links firmados: sin login, vencen solos
   app.use('/api/pagos', autenticar, pagos);
+  app.use('/api/caja', autenticar, caja);
   app.use('/webhooks/whatsapp', webhook); // lo llama Meta: se valida con la firma, no con login
 
   app.use((_req, res) => res.status(404).json({ error: 'No encontrado.' }));

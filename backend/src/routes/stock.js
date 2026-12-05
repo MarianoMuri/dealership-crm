@@ -3,6 +3,7 @@ const multer = require('multer');
 const config = require('../config');
 const { TITULAR_08, ORIGEN_USADO } = require('../db');
 const svc = require('../stock/servicio');
+const caja = require('../caja/servicio');
 
 // Las fotos se reciben en memoria y se validan por su contenido antes de guardarse.
 const subir = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.fotosMaxMb * 1024 * 1024, files: 30 } }).array('fotos', 30);
@@ -69,6 +70,18 @@ router.post('/:tipo/:id/precio', h(async (req, res) => {
   if (!t) return res.status(404).json({ error: 'No encontrado.' });
   res.json(await svc.cambiarPrecio(t, req.params.id, req.body || {}, req.user));
 }));
+// Liberar una reserva (Gerencia): la unidad vuelve a estar a la venta y se avisa si había pagos.
+router.post('/:tipo/:id/liberar-reserva', async (req, res, next) => {
+  const t = tipo(req);
+  if (!t) return res.status(404).json({ error: 'No encontrado.' });
+  try {
+    const r = await caja.liberarReserva(t, req.params.id, req.body || {}, req.user);
+    return res.json({ unidad: svc.vistaUnidad(t, r.unidad, req.user), pagado: r.pagado });
+  } catch (err) {
+    if (err instanceof caja.ErrorCaja) return res.status(err.status).json({ error: err.message });
+    return next(err);
+  }
+});
 router.post('/:tipo/:id/bloquear', h(async (req, res) => {
   const t = tipo(req);
   if (!t) return res.status(404).json({ error: 'No encontrado.' });
