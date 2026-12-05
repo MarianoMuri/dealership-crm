@@ -36,6 +36,17 @@
 - Comisiones (1% sin IVA, % configurable por el Dueño)
 - Pendiente: encuesta postventa automática y reportes exportables a Excel
 
-## Sprint 6 · Frontend
-- Migrar la demo a React por componentes, consumiendo la API
-- Deploy: API y base de datos en Railway o Render, frontend en Vercel o Netlify
+## Sprint 6 · Frontend y deploy ✅
+- Aplicación React (Vite) conectada a la API: todas las pantallas por rol
+- Sesión: access token en memoria y renovación automática con el refresh token
+- Importación de Excel en el navegador con vista previa por fila
+- Una sola imagen Docker (la API sirve el frontend) y blueprint de Render con PostgreSQL y disco para fotos
+- Datos de prueba (`npm run datos-demo`)
+
+## Próximo · Puesta en marcha
+- Elegir hosting y dominio; cargar las variables de producción
+- Número de WhatsApp y aprobación de las plantillas `confirmacion_pago` y `estado_cuenta`
+- Proveedor de mail para invitaciones y recuperación de contraseña
+- Migraciones de base de datos (hoy `sequelize.sync`) y backups automáticos
+- Certificado de ARCA y punto de venta electrónico
+- Pendientes de sprints anteriores: WhatsApp de bienvenida, encuesta postventa, reportes a Excel

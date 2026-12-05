@@ -25,7 +25,8 @@ Meta ─► webhook ─► enviado / entregado / leído / fallido ─► ficha d
 ```bash
 npm install
 cp .env.example .env        # completar JWT_SECRET; WA_SIMULAR=true para probar sin número
-npm test                    # 122 tests (119 en SQLite; las de concurrencia y el trigger del historial corren en PostgreSQL)
+npm test                    # 126 tests (123 en SQLite; las de concurrencia y el trigger del historial corren en PostgreSQL)
+npm run datos-demo          # opcional, base vacía: un usuario por rol, stock y clientes de prueba
 npm run dev
 ```
 
@@ -42,7 +43,7 @@ TOKEN=$(curl -s -X POST localhost:3000/api/auth/login -H 'Content-Type: applicat
   -d '{"email":"andrea@concesionaria.demo","clave":"..."}' | jq -r .accessToken)
 
 curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"clienteId":1,"concepto":"Seña","monto":1200000,"medio":"Transferencia","unidad":"Strada Volcano Negro"}'
+  -d '{"clienteId":1,"concepto":"Seña","monto":1200000,"medio":"Transferencia","unidadTipo":"0km","unidadId":1}'
 ```
 
 ## Endpoints

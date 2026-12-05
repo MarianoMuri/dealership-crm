@@ -282,3 +282,23 @@ Es la alerta central del sistema. Si el cliente declaró un usado al llegar y la
 - **Valores congelados:** el vendedor y el % quedan **fijos en la factura**. Reasignar el cliente o cambiar el % después no altera lo ya facturado.
 - **Visibilidad:** el vendedor ve su total y la comisión de cada venta; el detalle del cálculo lo ven Gerencia y el Dueño.
 - **Quién define el %:** solo el Dueño, y cada cambio queda registrado.
+
+## Frontend y deploy
+
+### 31. React + Vite, sin librería de componentes
+La demo ya tenía el diseño validado con el cliente, así que se pasó a componentes de React con el mismo CSS. Sin librería de UI ni de estado global: cada pantalla pide sus datos con un hook (`useDatos`) y las acciones usan `useAccion` (estado de "enviando" y error). Menos dependencias, menos superficie que mantener.
+
+### 32. Tokens en el navegador
+- **Access token (15 min) solo en memoria:** no queda guardado en el navegador.
+- **Refresh token en `localStorage`** para no pedir login en cada pestaña. Rota en cada uso y el backend detecta reutilización (decisión 13): si alguien lo copia y lo usa, se corta toda la familia de sesiones.
+- **Una sola renovación a la vez:** si varios pedidos reciben 401 juntos, esperan la misma renovación. Mandar el mismo refresh dos veces se vería como un robo y cerraría la sesión. Lo cubre un test.
+- La alternativa (cookie `httpOnly`) protege mejor contra XSS pero exige CSRF y complica un deploy en dominios separados. Como mitigación, la API sirve el frontend con la CSP de helmet (`script-src 'self'`) y React escapa todo el contenido.
+
+### 33. Los permisos viven en el servidor
+El menú por rol solo ordena la pantalla. Cada acción la vuelve a validar la API, así que un usuario que fuerce una URL o un botón recibe 403.
+
+### 34. Excel en el navegador con `read-excel-file`
+El archivo se lee en el navegador y a la API llegan filas en JSON (validadas fila por fila, decisión 18). Se descartó el paquete `xlsx` de npm porque la versión publicada ahí tiene vulnerabilidades conocidas sin parche.
+
+### 35. Un solo servicio
+La API sirve el build del frontend (`frontend/dist`): mismo dominio, sin CORS, y las fotos con links firmados funcionan sin configuración extra. `index.html` va sin caché y los archivos con hash se cachean un año, así cada deploy se ve al instante. Las rutas `/api`, `/webhooks` y `/salud` nunca devuelven el frontend. Imagen Docker en dos etapas y blueprint de Render con PostgreSQL y disco persistente para las fotos.

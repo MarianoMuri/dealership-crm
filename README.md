@@ -4,10 +4,11 @@
 
 [![CI](https://github.com/MarianoMuri/dealership-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/MarianoMuri/dealership-crm/actions/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Express](https://img.shields.io/badge/Express-4-000000?logo=express)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Sequelize-4169E1?logo=postgresql&logoColor=white)
 ![WhatsApp](https://img.shields.io/badge/WhatsApp-Cloud%20API-25D366?logo=whatsapp&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-122%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-139%20passing-brightgreen)
 
 **[▶ Probar la demo online](https://marianomuri.github.io/dealership-crm/demo/)**: sin instalar nada. Usá el selector "Ver como" para cambiar de rol.
 
@@ -34,6 +35,16 @@ Los CRM comerciales resuelven el seguimiento de leads, pero no controlan caja, t
 
 ## Qué incluye
 
+**Aplicación web (`/frontend`)**: React + Vite, conectada a la API. Cada rol entra con su mail y ve solo sus secciones.
+
+- Tablero del vendedor, clientes con su historial, seguimientos, "no compró", venta informada, descuentos y financiación.
+- Stock de 0km y usados con alta manual o **importación desde Excel** (vista previa fila por fila), fotos de usados y titular del 08.
+- Caja: buscar al cliente, registrar la seña eligiendo el 0km o usado que se reserva, ver el recibo y el estado del WhatsApp. Facturas, descuentos y carpetas de financiación.
+- Ficha de la venta: estado de cuenta, documentación y entrega (si falta algo, dice qué).
+- Panel del dueño, historial, comisiones y usuarios con invitación por mail.
+
+![Caja: recibo y WhatsApp al cliente](docs/screenshots/app-caja.png)
+
 **Backend (`/backend`)**: API en Node.js con el circuito de pagos y WhatsApp listo para producción.
 
 - **Control:** documentación y entrega con requisitos, alerta de usado declarado que no entró, panel del dueño con indicadores por vendedor, historial inalterable (también para quien entre directo a la base) y comisiones congeladas en la factura.
@@ -47,9 +58,9 @@ Los CRM comerciales resuelven el seguimiento de leads, pero no controlan caja, t
 - **Cola de salida (outbox) con reintentos**: 2, 4, 8 y 16 minutos. Toma atómica del mensaje e índice único, para que **ningún aviso salga dos veces**.
 - **Webhook firmado** (HMAC SHA-256 con `X-Hub-Signature-256`). Registra enviado, entregado, leído y fallido sin retroceder de estado aunque los eventos lleguen desordenados.
 - **Normalización de celulares argentinos** a E.164: `0291 15 455-1201` queda `5492914551201`. Si el número es ambiguo, no adivina: genera una alerta.
-- **122 tests de integración** con Jest y Supertest: control, caja, reservas, facturación, stock, precios, clientes, tablero, login, sesiones, roles, permisos, reintentos, idempotencia, firma y orden de estados.
+- **126 tests de integración** con Jest y Supertest (más 13 del frontend con Vitest y Testing Library): control, caja, reservas, facturación, stock, precios, clientes, tablero, login, sesiones, roles, permisos, reintentos, idempotencia, firma y orden de estados.
 
-**Demo interactiva (`/demo`)**: prototipo navegable del CRM completo, con datos de ejemplo. Se usa con el selector "Ver como" para recorrer cada rol.
+**Demo interactiva (`/demo`)**: el prototipo navegable con el que se diseñó el sistema, con datos de ejemplo y sin backend. Se usa con el selector "Ver como" para recorrer cada rol.
 
 - Tablero del vendedor con leads, seguimientos (atrasados, hoy, próximos) y ranking.
 - Ingreso de clientes con asignación automática de vendedor por turnos.
@@ -62,39 +73,43 @@ Los CRM comerciales resuelven el seguimiento de leads, pero no controlan caja, t
 
 ## Capturas
 
-| Panel del dueño | Historial |
+| Panel del dueño | Entrega bloqueada: dice qué falta |
 |---|---|
-| ![Panel del dueño](docs/screenshots/panel-dueno.png) | ![Historial](docs/screenshots/historial.png) |
-| **Ficha de unidad** | **Comisiones** |
-| ![Ficha de unidad](docs/screenshots/ficha-unidad.png) | ![Comisiones](docs/screenshots/comisiones.png) |
+| ![Panel del dueño](docs/screenshots/app-panel.png) | ![Entrega](docs/screenshots/app-entrega.png) |
+| **Usado con titular del 08 y fotos** | **Comisiones (demo)** |
+| ![Usado](docs/screenshots/app-usado.png) | ![Comisiones](docs/screenshots/comisiones.png) |
 
 ## Correrlo
 
-**Demo:** [online](https://marianomuri.github.io/dealership-crm/demo/), o abrí `demo/index.html` en el navegador.
+**Demo sin instalar nada:** [online](https://marianomuri.github.io/dealership-crm/demo/).
 
-**API:**
+**Sistema completo en local** (Node 20+ y PostgreSQL):
 
 ```bash
+# API
 cd backend
 npm install
-cp .env.example .env     # WA_SIMULAR=true para probar sin número de WhatsApp
-npm test
-npm run crear-duenio -- "Nombre Apellido" mail@empresa.com
-npm run dev
+cp .env.example .env          # completar DATABASE_URL y JWT_SECRET; WA_SIMULAR=true para probar sin WhatsApp
+npm run datos-demo            # opcional: un usuario por rol, stock y clientes de prueba
+npm run dev                   # http://localhost:3000
+
+# Frontend (en otra terminal)
+cd frontend
+npm install
+npm run dev                   # http://localhost:5173 (usa la API local)
 ```
 
-```bash
-curl -X POST localhost:3000/api/pagos \
-  -H 'Content-Type: application/json' \
-  -H 'x-usuario: {"nombre":"Andrea López","rol":"caja"}' \
-  -d '{"clienteId":1,"concepto":"Seña","monto":1200000,"medio":"Transferencia","unidad":"Strada Volcano Negro"}'
-```
+Con `datos-demo`, todos los usuarios entran con la contraseña `Demo-Concesionaria-2026` (`duenio@demo.local`, `caja@demo.local`, `lucia@demo.local`, etc.). En una instalación real, el primer usuario se crea con `npm run crear-duenio -- "Nombre Apellido" mail@empresa.com` y el resto desde la pantalla de Usuarios.
+
+**Tests:** `npm test` en `backend` (con `TEST_DATABASE_URL` corre también contra PostgreSQL) y en `frontend`.
+
+**Deploy:** una sola imagen Docker en la que la API sirve el frontend. El `render.yaml` crea el servicio, la base PostgreSQL y el disco para las fotos. Ver [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 La configuración de WhatsApp está en [`backend/README.md`](backend/README.md). Las decisiones técnicas están en [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), y lo que viene en [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Stack
 
-Node.js · Express · Sequelize · PostgreSQL · WhatsApp Cloud API (Meta) · Jest · Supertest · GitHub Actions · HTML/CSS/JS (demo)
+React · Vite · React Router · Node.js · Express · Sequelize · PostgreSQL · WhatsApp Cloud API (Meta) · Jest · Supertest · Vitest · Testing Library · Docker · GitHub Actions
 
 ## Autor
 

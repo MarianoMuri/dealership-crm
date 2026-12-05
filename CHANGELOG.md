@@ -5,6 +5,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- Aplicación web en React + Vite conectada a la API, con menú y permisos por rol: tablero, clientes, ficha de la venta, stock, caja, panel, historial, comisiones y usuarios.
+- Sesión con access token en memoria y renovación automática (una sola renovación aunque haya pedidos simultáneos).
+- Importación de Excel en el navegador con vista previa; plantillas descargables (la de usados incluye "Nombre del titular").
+- La API sirve el build del frontend: un solo servicio, mismo dominio, con caché larga para los archivos con hash.
+- Dockerfile, `render.yaml` y job de CI que construye la imagen y verifica que arranca.
+- Script `npm run datos-demo` con un usuario por rol, stock y clientes de prueba.
 - Documentación de cada venta (0km o usado, con prenda si hay crédito) y entrega con requisitos: documentación completa, saldo cero y estado de cuenta enviado después del último pago.
 - Alerta "Usado declarado que no entró" al facturar o entregar.
 - Panel del dueño: alertas abiertas, indicadores por vendedor y cierre de alertas con lo que se verificó.
