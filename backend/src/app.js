@@ -1,4 +1,6 @@
 require('express-async-errors'); // los errores de handlers async llegan al manejador de errores
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -36,6 +38,16 @@ function crearApp() {
   app.use('/api/caja', autenticar, caja);
   app.use('/api', autenticar, control); // /ventas, /panel, /alertas, /auditoria, /comisiones
   app.use('/webhooks/whatsapp', webhook); // lo llama Meta: se valida con la firma, no con login
+
+  // Frontend: los archivos con hash se cachean un año; index.html nunca, así cada deploy se ve al instante.
+  const index = path.join(config.webDir, 'index.html');
+  if (fs.existsSync(index)) {
+    app.use(express.static(config.webDir, {
+      index: false,
+      setHeaders: (res, archivo) => res.setHeader('Cache-Control', archivo.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache'),
+    }));
+    app.get(/^\/(?!api\/|webhooks\/|salud$).*/, (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(index));
+  }
 
   app.use((_req, res) => res.status(404).json({ error: 'No encontrado.' }));
   app.use((err, _req, res, _next) => {

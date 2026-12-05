@@ -9,3 +9,5 @@ process.env.JWT_SECRET = 'secreto-de-prueba-con-mas-de-treinta-y-dos-caracteres'
 process.env.APP_URL = 'http://crm.test';
 process.env.LOGIN_LIMITE_IP = '1000';
 process.env.UPLOADS_DIR = require('path').join(require('os').tmpdir(), `crm-test-uploads-${process.pid}`);
+// Los tests no dependen de que exista un build del frontend; web.test.js arma uno temporal.
+process.env.WEB_DIR = require('path').join(require('os').tmpdir(), `crm-test-web-inexistente-${process.pid}`);

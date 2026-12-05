@@ -9,6 +9,9 @@ const config = {
   corsOrigins: (process.env.CORS_ORIGINS || process.env.APP_URL || 'http://localhost:5173')
     .split(',').map((s) => s.trim()).filter(Boolean),
 
+  // Build del frontend (frontend/dist). Si existe, la API lo sirve: un solo servicio, mismo dominio.
+  webDir: process.env.WEB_DIR || require('path').join(__dirname, '..', '..', 'frontend', 'dist'),
+
   // Fotos: carpeta local (en producción, un volumen persistente del hosting o un bucket compatible con S3).
   uploadsDir: process.env.UPLOADS_DIR || require('path').join(__dirname, '..', 'uploads'),
   fotosMaxMb: Number(process.env.FOTOS_MAX_MB || 8),
