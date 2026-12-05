@@ -17,12 +17,29 @@ beforeEach(async () => {
   vendedor = await crearUsuario('vendedor', 'Lucas Gómez');
   caja = await crearUsuario('caja', 'Andrea López');
 });
-afterAll(() => sequelize.close());
+afterAll(async () => {
+  await sequelize.close();
+  await require('fs/promises').rm(process.env.UPLOADS_DIR, { recursive: true, force: true });
+});
 
 const km0 = (extra = {}) => ({ vin: '8AP359A1DTU123456', motor: '552A12345678', modelo: 'Cronos', version: 'Drive 1.3', categoria: 'Auto', color: 'Gris', anio: 2026, costo: 24500000, precio: 28500000, ...extra });
-const usado = (extra = {}) => ({ patente: 'AB123CD', modelo: 'Gol Trend', anio: 2018, km: 85000, color: 'Blanco', costo: 9800000, mercado: 11000000, origen: 'Compra directa', titular08: 'Concesionaria', fotos: 4, ...extra });
+const usado = (extra = {}) => ({ patente: 'AB123CD', modelo: 'Gol Trend', anio: 2018, km: 85000, color: 'Blanco', costo: 9800000, mercado: 11000000, origen: 'Compra directa', titular08: 'Concesionaria', ...extra });
 const post = (quien, url, body) => api().post(url).set('Authorization', quien.auth).send(body);
 const get = (quien, url) => api().get(url).set('Authorization', quien.auth);
+
+// Fotos de prueba: alcanza con la firma del formato (el servidor valida por contenido, no por extensión).
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 7)]);
+const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 3)]);
+const subirFotos = (quien, id, archivos = [['frente.png', PNG]]) => {
+  let r = api().post(`/api/stock/usados/${id}/fotos`).set('Authorization', quien.auth);
+  for (const [nombre, buf] of archivos) r = r.attach('fotos', buf, nombre);
+  return r;
+};
+/** Alta + una foto: queda "En stock". */
+async function usadoEnStock(extra = {}) {
+  const u = (await post(usados, '/api/stock/usados', usado(extra))).body.unidad;
+  return (await subirFotos(usados, u.id)).body.unidad;
+}
 
 describe('alta de 0km', () => {
   test('Administración da de alta: queda pendiente de recepción con el precio de alta en el historial', async () => {
@@ -94,20 +111,65 @@ describe('importación desde Excel', () => {
 });
 
 describe('usados: alta e ingreso', () => {
-  test('con 08 a nombre de la concesionaria y fotos entra directo a stock', async () => {
+  test('el alta queda pendiente y la primera foto lo pasa al stock', async () => {
     const r = await post(usados, '/api/stock/usados', usado());
-    expect(r.body.unidad).toMatchObject({ patente: 'AB 123 CD', estado: 'En stock', precio: 11000000 });
+    expect(r.body.unidad).toMatchObject({ patente: 'AB 123 CD', estado: 'Pendiente de ingreso', precio: 11000000, fotos: 0 });
+    expect(r.body.unidad.fotosUrl).toBe(`/api/stock/usados/${r.body.unidad.id}/fotos`);
+    const f = await subirFotos(usados, r.body.unidad.id, [['frente.png', PNG], ['lateral.jpg', JPG]]);
+    expect(f.status).toBe(201);
+    expect(f.body.unidad).toMatchObject({ estado: 'En stock', fotos: 2 });
+    expect(f.body.fotos).toHaveLength(2);
+    expect(await Auditoria.count({ where: { accion: 'Ingreso de usado' } })).toBe(1);
   });
 
-  test('sin fotos o sin 08 queda pendiente; para ingresar hacen falta 08 de la concesionaria y fotos', async () => {
-    const u = (await post(usados, '/api/stock/usados', usado({ fotos: 0, titular08: 'Sin 08 todavía' }))).body.unidad;
+  test('si el 08 no es de la concesionaria, entra igual pero hay que decir a nombre de quién está', async () => {
+    const sinNombre = await post(usados, '/api/stock/usados', usado({ titular08: 'Otro (tercero)' }));
+    expect(sinNombre.status).toBe(400);
+    expect(sinNombre.body.error).toMatch(/a nombre de quién/);
+    const r = await post(usados, '/api/stock/usados', usado({ titular08: 'Otro (tercero)', titularNombre: 'Jorge Benítez' }));
+    expect(r.body.unidad).toMatchObject({ titular08: 'Otro (tercero)', titularNombre: 'Jorge Benítez' });
+    const al = await Alerta.findOne({ where: { tipo: '08 a nombre de un tercero' } });
+    expect(al.detalle).toMatch(/Jorge Benítez/);
+    expect((await subirFotos(usados, r.body.unidad.id)).body.unidad.estado).toBe('En stock');
+    expect((await Auditoria.findOne({ where: { accion: 'Ingreso de usado' } })).detalle).toMatch(/a nombre de Jorge Benítez/);
+  });
+
+  test('"sin 08 todavía" también exige el nombre del titular', async () => {
+    expect((await post(usados, '/api/stock/usados', usado({ titular08: 'Sin 08 todavía' }))).status).toBe(400);
+    expect((await post(usados, '/api/stock/usados', usado({ titular08: 'Sin 08 todavía', titularNombre: 'María Gómez' }))).status).toBe(201);
+  });
+
+  test('corregir el titular de un pendiente queda registrado; si ya tenía fotos, entra al stock', async () => {
+    const u = (await post(usados, '/api/stock/usados/importar', { filas: [usado()], confirmar: true }), await Usado.findOne());
     expect(u.estado).toBe('Pendiente de ingreso');
-    expect((await post(usados, `/api/stock/usados/${u.id}/ingresar`, { titular08: 'Concesionaria', fotos: 0 })).status).toBe(400);
-    const tercero = await post(usados, `/api/stock/usados/${u.id}/ingresar`, { titular08: 'Otro (tercero)', fotos: 3 });
-    expect(tercero.status).toBe(409);
-    expect(await Alerta.count({ where: { tipo: '08 a nombre de un tercero' } })).toBe(1);
-    const ok = await post(usados, `/api/stock/usados/${u.id}/ingresar`, { titular08: 'Concesionaria', fotos: 3, km: 86000 });
-    expect(ok.body.unidad).toMatchObject({ estado: 'En stock', km: 86000 });
+    const r = await post(usados, `/api/stock/usados/${u.id}/ingresar`, { titular08: 'Otro (tercero)', titularNombre: 'Ana Ruiz', km: 86000 });
+    expect(r.body.unidad).toMatchObject({ estado: 'Pendiente de ingreso', titularNombre: 'Ana Ruiz', km: 86000 });
+    expect((await Auditoria.findOne({ where: { accion: 'Titular del usado actualizado' } })).detalle).toMatch(/la concesionaria → Ana Ruiz/);
+  });
+
+  test('fotos: solo imágenes reales, links firmados que vencen', async () => {
+    const u = (await post(usados, '/api/stock/usados', usado())).body.unidad;
+    const trucha = await subirFotos(usados, u.id, [['virus.png', Buffer.from('MZ esto no es una imagen, aunque diga .png')]]);
+    expect(trucha.status).toBe(400);
+    expect(trucha.body.error).toMatch(/JPG, PNG o WEBP/);
+    expect((await subirFotos(vendedor, u.id)).status).toBe(403);
+    await subirFotos(usados, u.id);
+
+    // Cualquier rol ve las fotos (el vendedor se las muestra al cliente)
+    const lista = (await get(vendedor, `/api/stock/usados/${u.id}/fotos`)).body.fotos;
+    expect(lista).toHaveLength(1);
+    const img = await api().get(lista[0].url);
+    expect(img.status).toBe(200);
+    expect(img.headers['content-type']).toBe('image/png');
+    expect(Buffer.compare(img.body, PNG)).toBe(0);
+    // Sin firma, con firma adulterada o vencida: no
+    const id = lista[0].id;
+    expect((await api().get(`/api/fotos/${id}`)).status).toBe(403);
+    expect((await api().get(lista[0].url.replace(/firma=.{4}/, 'firma=XXXX'))).status).toBe(403);
+    const vencida = lista[0].url.replace(/exp=\d+/, 'exp=1000');
+    expect((await api().get(vencida)).status).toBe(403);
+    // La ficha trae la galería
+    expect((await get(vendedor, `/api/stock/usados/${u.id}`)).body.unidad.galeria).toHaveLength(1);
   });
 
   test('toma muy por debajo del mercado genera alerta', async () => {
@@ -126,7 +188,7 @@ describe('usados: alta e ingreso', () => {
   });
 
   test('no se repite una patente que ya está en stock', async () => {
-    await post(usados, '/api/stock/usados', usado());
+    await usadoEnStock();
     expect((await post(usados, '/api/stock/usados', usado({ modelo: 'Otro' }))).status).toBe(409);
   });
 });
@@ -134,7 +196,7 @@ describe('usados: alta e ingreso', () => {
 describe('precios', () => {
   let u; let k;
   beforeEach(async () => {
-    u = (await post(usados, '/api/stock/usados', usado())).body.unidad;
+    u = await usadoEnStock();
     k = (await post(admin, '/api/stock/0km', km0())).body.unidad;
   });
   const precio = (quien, tipo, id, body) => post(quien, `/api/stock/${tipo}/${id}/precio`, body);
@@ -178,7 +240,7 @@ describe('precios', () => {
 
 describe('bloqueo, gastos, venta y visibilidad', () => {
   let u;
-  beforeEach(async () => { u = (await post(usados, '/api/stock/usados', usado())).body.unidad; });
+  beforeEach(async () => { u = await usadoEnStock(); });
 
   test('Gerencia bloquea y desbloquea; un bloqueado no se vende', async () => {
     expect((await post(usados, `/api/stock/usados/${u.id}/bloquear`, { motivo: 'En reparación' })).status).toBe(403);
@@ -214,7 +276,7 @@ describe('bloqueo, gastos, venta y visibilidad', () => {
     expect(r.body.unidad).toMatchObject({ estado: 'Vendido', comprador: 'Automotores Del Sur SRL' });
     expect(await Alerta.count({ where: { tipo: 'Usado vendido rápido y barato' } })).toBe(1);
 
-    const otro = (await post(usados, '/api/stock/usados', usado({ patente: 'AE220PL', modelo: 'Onix', mercado: 15000000, costo: 13900000 }))).body.unidad;
+    const otro = await usadoEnStock({ patente: 'AE220PL', modelo: 'Onix', mercado: 15000000, costo: 13900000 });
     await Usado.update({ ingresoEn: new Date(Date.now() - 20 * DIA) }, { where: { id: otro.id } });
     await post(usados, `/api/stock/usados/${otro.id}/vender`, { comprador: 'automotores del sur srl', precio: 15000000 });
     expect(await Alerta.count({ where: { tipo: 'Usado vendido rápido y barato' } })).toBe(1); // este no fue barato
