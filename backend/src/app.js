@@ -9,6 +9,7 @@ const usuarios = require('./routes/usuarios');
 const pagos = require('./routes/pagos');
 const clientes = require('./routes/clientes');
 const tablero = require('./routes/tablero');
+const stock = require('./routes/stock');
 const webhook = require('./whatsapp/webhook');
 
 function crearApp() {
@@ -26,6 +27,7 @@ function crearApp() {
   app.use('/api/usuarios', autenticar, usuarios);
   app.use('/api/clientes', autenticar, clientes);
   app.use('/api/tablero', autenticar, tablero);
+  app.use('/api/stock', autenticar, stock);
   app.use('/api/pagos', autenticar, pagos);
   app.use('/webhooks/whatsapp', webhook); // lo llama Meta: se valida con la firma, no con login
 
