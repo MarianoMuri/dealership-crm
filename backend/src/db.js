@@ -78,6 +78,9 @@ const Alerta = sequelize.define('Alerta', {
   tipo: { type: DataTypes.STRING, allowNull: false },
   detalle: { type: DataTypes.TEXT },
   resuelta: { type: DataTypes.BOOLEAN, defaultValue: false },
+  resueltaPor: { type: DataTypes.STRING },
+  resolucion: { type: DataTypes.TEXT }, // qué se verificó o qué se hizo
+  resueltaEn: { type: DataTypes.DATE },
 }, { tableName: 'alertas' });
 
 // Historial inalterable: solo se inserta. Ver el trigger sugerido en el README.
@@ -134,6 +137,20 @@ Cliente.belongsTo(Usuario, { foreignKey: 'vendedorId', as: 'vendedor' });
 Cliente.hasMany(Evento, { foreignKey: { name: 'clienteId', allowNull: false } });
 Evento.belongsTo(Cliente, { foreignKey: 'clienteId' });
 
+// Documentación de cada venta (checklist). Cada ítem guarda quién lo marcó.
+const Documento = sequelize.define('Documento', {
+  clave: { type: DataTypes.STRING(30), allowNull: false },
+  completo: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  valor: { type: DataTypes.STRING }, // por ejemplo, la patente asignada
+  actualizadoPor: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'documentos', indexes: [{ unique: true, fields: ['clienteId', 'clave'] }] });
+
+// Parámetros que define el Dueño (por ahora, el % de comisión). Cada cambio queda en la auditoría.
+const Configuracion = sequelize.define('Configuracion', {
+  clave: { type: DataTypes.STRING(40), primaryKey: true },
+  valor: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'configuracion' });
+
 // ---------- Caja ----------
 const ETAPAS_FINANCIACION = ['Carpeta en armado', 'Enviada a la entidad', 'Aprobada', 'Prenda firmada', 'Liquidada'];
 const TIPOS_FINANCIACION = ['Crédito prendario', 'Plan de ahorro', 'Leasing'];
@@ -164,6 +181,8 @@ const Factura = sequelize.define('Factura', {
   cae: { type: DataTypes.STRING(14), allowNull: false },
   caeVencimiento: { type: DataTypes.DATEONLY, allowNull: false },
   proveedor: { type: DataTypes.STRING(20), allowNull: false }, // 'simulado' o 'arca'
+  vendedorId: { type: DataTypes.INTEGER }, // queda fijo al facturar: la comisión no cambia si después se reasigna el cliente
+  comisionPct: { type: DataTypes.DECIMAL(5, 2) }, // % vigente al facturar: un cambio posterior no altera lo ya facturado
   emitidaPor: { type: DataTypes.STRING, allowNull: false },
 }, { tableName: 'facturas', updatedAt: false, indexes: [{ unique: true, fields: ['tipo', 'puntoVenta', 'numero'] }, { unique: true, fields: ['unidadTipo', 'unidadId'] }] });
 
@@ -272,6 +291,9 @@ Cliente.hasMany(Descuento, { foreignKey: { name: 'clienteId', allowNull: false }
 Descuento.belongsTo(Cliente, { foreignKey: 'clienteId' });
 Cliente.hasMany(Factura, { foreignKey: { name: 'clienteId', allowNull: false } });
 Factura.belongsTo(Cliente, { foreignKey: 'clienteId' });
+Cliente.hasMany(Documento, { foreignKey: { name: 'clienteId', allowNull: false } });
+Documento.belongsTo(Cliente, { foreignKey: 'clienteId' });
+Factura.belongsTo(Usuario, { foreignKey: 'vendedorId', as: 'vendedor', constraints: false });
 Cliente.hasMany(Financiacion, { foreignKey: { name: 'clienteId', allowNull: false } });
 Financiacion.belongsTo(Cliente, { foreignKey: 'clienteId' });
 
@@ -282,10 +304,32 @@ MensajeWA.belongsTo(Cliente, { foreignKey: 'clienteId' });
 Pago.hasMany(MensajeWA, { foreignKey: 'pagoId' });
 MensajeWA.belongsTo(Pago, { foreignKey: 'pagoId' });
 
+// ---------- Historial inalterable ----------
+// 1) Desde la aplicación: Auditoría y Eventos no se editan ni se borran.
+for (const M of [Auditoria, Evento]) {
+  const bloquear = () => { throw new Error(`${M.name}: el historial no se puede modificar ni borrar.`); };
+  M.addHook('beforeUpdate', bloquear);
+  M.addHook('beforeDestroy', bloquear);
+  M.addHook('beforeBulkUpdate', bloquear);
+  M.addHook('beforeBulkDestroy', bloquear);
+}
+// 2) En la base: aunque alguien entre directo a PostgreSQL, un trigger rechaza UPDATE y DELETE.
+sequelize.addHook('afterBulkSync', async () => {
+  if (sequelize.getDialect() !== 'postgres') return;
+  await sequelize.query(`
+    CREATE OR REPLACE FUNCTION historial_inalterable() RETURNS trigger AS $$
+    BEGIN RAISE EXCEPTION 'El historial no se puede modificar ni borrar'; END; $$ LANGUAGE plpgsql;`);
+  for (const tabla of ['auditoria', 'eventos']) {
+    await sequelize.query(`DROP TRIGGER IF EXISTS ${tabla}_inalterable ON ${tabla};
+      CREATE TRIGGER ${tabla}_inalterable BEFORE UPDATE OR DELETE ON ${tabla} FOR EACH ROW EXECUTE FUNCTION historial_inalterable();`);
+  }
+});
+
 module.exports = {
   sequelize, ROLES, ORIGENES, ESTADOS_CLIENTE, MOTIVOS_NO_COMPRA,
   ESTADOS_0KM, ESTADOS_USADO, TITULAR_08, ORIGEN_USADO,
   Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
   Unidad, Usado, CambioPrecio, Gasto, Foto,
   Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION,
+  Documento, Configuracion,
 };
