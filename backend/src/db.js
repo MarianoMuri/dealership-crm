@@ -132,6 +132,79 @@ Cliente.belongsTo(Usuario, { foreignKey: 'vendedorId', as: 'vendedor' });
 Cliente.hasMany(Evento, { foreignKey: { name: 'clienteId', allowNull: false } });
 Evento.belongsTo(Cliente, { foreignKey: 'clienteId' });
 
+// ---------- Stock ----------
+const ESTADOS_0KM = ['Pendiente de recepción', 'Disponible', 'Bloqueada', 'Reservada', 'Vendida', 'Entregada'];
+const ESTADOS_USADO = ['Pendiente de ingreso', 'En stock', 'Bloqueado', 'Reservado', 'Vendido'];
+const TITULAR_08 = ['Concesionaria', 'Otro (tercero)', 'Sin 08 todavía'];
+const ORIGEN_USADO = ['Compra directa', 'Parte de pago', 'Consignación'];
+
+// Las unidades no se borran: solo cambian de estado.
+const Unidad = sequelize.define('Unidad', {
+  vin: { type: DataTypes.STRING(17), allowNull: false, unique: true },
+  motor: { type: DataTypes.STRING, allowNull: false },
+  modelo: { type: DataTypes.STRING, allowNull: false },
+  version: { type: DataTypes.STRING },
+  categoria: { type: DataTypes.ENUM('Auto', 'Utilitario'), allowNull: false, defaultValue: 'Auto' },
+  color: { type: DataTypes.STRING, allowNull: false },
+  anio: { type: DataTypes.INTEGER },
+  costo: { type: DataTypes.DECIMAL(15, 2) },
+  precio: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
+  estado: { type: DataTypes.ENUM(...ESTADOS_0KM), allowNull: false, defaultValue: 'Pendiente de recepción' },
+  estadoPrevio: { type: DataTypes.STRING },
+  motivoBloqueo: { type: DataTypes.STRING },
+  recibidaEn: { type: DataTypes.DATE },
+  recepcion: { type: DataTypes.JSON }, // km, llaves, kit, daños al llegar a playa
+  cargadaPor: { type: DataTypes.STRING },
+}, { tableName: 'unidades' });
+
+const Usado = sequelize.define('Usado', {
+  patente: { type: DataTypes.STRING(12), allowNull: false },
+  modelo: { type: DataTypes.STRING, allowNull: false },
+  anio: { type: DataTypes.INTEGER, allowNull: false },
+  km: { type: DataTypes.INTEGER },
+  color: { type: DataTypes.STRING },
+  costo: { type: DataTypes.DECIMAL(15, 2), allowNull: false }, // valor de toma
+  mercado: { type: DataTypes.DECIMAL(15, 2), allowNull: false }, // referencia (InfoAuto, publicaciones)
+  precio: { type: DataTypes.DECIMAL(15, 2) }, // precio publicado
+  titular08: { type: DataTypes.ENUM(...TITULAR_08), allowNull: false, defaultValue: 'Sin 08 todavía' },
+  origen: { type: DataTypes.ENUM(...ORIGEN_USADO), allowNull: false, defaultValue: 'Compra directa' },
+  fotos: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  estado: { type: DataTypes.ENUM(...ESTADOS_USADO), allowNull: false, defaultValue: 'Pendiente de ingreso' },
+  estadoPrevio: { type: DataTypes.STRING },
+  motivoBloqueo: { type: DataTypes.STRING },
+  ingresoEn: { type: DataTypes.DATE },
+  comprador: { type: DataTypes.STRING },
+  precioVenta: { type: DataTypes.DECIMAL(15, 2) },
+  vendidoEn: { type: DataTypes.DATE },
+  cargadoPor: { type: DataTypes.STRING },
+}, { tableName: 'usados', indexes: [{ fields: ['patente'] }] });
+
+// Historial de precios: ninguno se pisa. Las bajas de un usado pedidas por Usados quedan "pendiente" hasta que Gerencia decide.
+const CambioPrecio = sequelize.define('CambioPrecio', {
+  tipo: { type: DataTypes.ENUM('0km', 'usado'), allowNull: false },
+  unidadId: { type: DataTypes.INTEGER, allowNull: false },
+  de: { type: DataTypes.DECIMAL(15, 2) },
+  a: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
+  motivo: { type: DataTypes.STRING, allowNull: false },
+  estado: { type: DataTypes.ENUM('aplicado', 'pendiente', 'rechazado'), allowNull: false },
+  pedidoPor: { type: DataTypes.STRING, allowNull: false },
+  resueltoPor: { type: DataTypes.STRING },
+}, { tableName: 'cambios_precio', indexes: [{ fields: ['tipo', 'unidadId'] }] });
+
+const Gasto = sequelize.define('Gasto', {
+  concepto: { type: DataTypes.STRING, allowNull: false },
+  monto: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
+  proveedor: { type: DataTypes.STRING, allowNull: false },
+  cargadoPor: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'gastos', updatedAt: false });
+
+Usado.hasMany(Gasto, { foreignKey: { name: 'usadoId', allowNull: false } });
+Gasto.belongsTo(Usado, { foreignKey: 'usadoId' });
+Cliente.hasMany(Usado, { foreignKey: 'clienteId' }); // usado entregado en parte de pago
+Usado.belongsTo(Cliente, { foreignKey: 'clienteId' });
+Cliente.hasMany(Unidad, { foreignKey: 'clienteId' });
+Unidad.belongsTo(Cliente, { foreignKey: 'clienteId' });
+
 Cliente.hasMany(Pago, { foreignKey: { name: 'clienteId', allowNull: false } });
 Pago.belongsTo(Cliente, { foreignKey: 'clienteId' });
 Cliente.hasMany(MensajeWA, { foreignKey: 'clienteId' });
@@ -141,5 +214,7 @@ MensajeWA.belongsTo(Pago, { foreignKey: 'pagoId' });
 
 module.exports = {
   sequelize, ROLES, ORIGENES, ESTADOS_CLIENTE, MOTIVOS_NO_COMPRA,
+  ESTADOS_0KM, ESTADOS_USADO, TITULAR_08, ORIGEN_USADO,
   Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
+  Unidad, Usado, CambioPrecio, Gasto,
 };
