@@ -1,6 +1,16 @@
 const express = require('express');
+const multer = require('multer');
+const config = require('../config');
 const { TITULAR_08, ORIGEN_USADO } = require('../db');
 const svc = require('../stock/servicio');
+
+// Las fotos se reciben en memoria y se validan por su contenido antes de guardarse.
+const subir = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.fotosMaxMb * 1024 * 1024, files: 30 } }).array('fotos', 30);
+const recibirFotos = (req, res, next) => subir(req, res, (err) => {
+  if (!err) return next();
+  const msj = err.code === 'LIMIT_FILE_SIZE' ? `Cada foto puede pesar hasta ${config.fotosMaxMb} MB.` : err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE' ? 'Máximo 30 fotos por envío, en el campo "fotos".' : 'No se pudieron leer las fotos.';
+  return res.status(400).json({ error: msj });
+});
 
 const router = express.Router();
 
@@ -36,6 +46,11 @@ router.post('/:tipo/importar', h(async (req, res) => {
 
 router.post('/0km/:id/recibir', h(async (req, res) => res.json(v(req, '0km', await svc.recibir0km(req.params.id, req.body || {}, req.user)))));
 router.post('/usados/:id/ingresar', h(async (req, res) => res.json(v(req, 'usado', await svc.ingresarUsado(req.params.id, req.body || {}, req.user)))));
+router.post('/usados/:id/fotos', recibirFotos, h(async (req, res) => {
+  const u = await svc.subirFotos(req.params.id, req.files, req.user);
+  res.status(201).json({ unidad: svc.vistaUnidad('usado', u, req.user), fotos: await svc.listarFotos(u.id) });
+}));
+router.get('/usados/:id/fotos', h(async (req, res) => res.json({ fotos: await svc.listarFotos(req.params.id) })));
 router.post('/usados/:id/gastos', h(async (req, res) => res.status(201).json({ gasto: await svc.agregarGasto(req.params.id, req.body || {}, req.user) })));
 router.post('/usados/:id/vender', h(async (req, res) => res.json(v(req, 'usado', await svc.venderUsado(req.params.id, req.body || {}, req.user)))));
 

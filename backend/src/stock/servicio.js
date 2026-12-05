@@ -1,7 +1,8 @@
 const { Op } = require('sequelize');
 const {
-  sequelize, Cliente, Evento, Unidad, Usado, CambioPrecio, Gasto, Alerta, Auditoria, TITULAR_08, ORIGEN_USADO,
+  sequelize, Cliente, Evento, Unidad, Usado, CambioPrecio, Gasto, Foto, Alerta, Auditoria, TITULAR_08, ORIGEN_USADO,
 } = require('../db');
+const fotos = require('./fotos');
 const { normalizarPatente } = require('../util/patente');
 
 class ErrorStock extends Error {
@@ -72,9 +73,12 @@ function validarUsado(r, seen) {
   if (!ORIGEN_USADO.includes(origen)) e.push('Origen inválido');
   const titular08 = r.titular08 || 'Sin 08 todavía';
   if (!TITULAR_08.includes(titular08)) e.push('"08 a nombre de" inválido');
+  // Si no está a nombre de la concesionaria, hay que decir a nombre de quién está.
+  const titularNombre = titular08 === 'Concesionaria' ? null : String(r.titularNombre || '').trim();
+  if (titular08 !== 'Concesionaria' && (!titularNombre || titularNombre.length < 3)) e.push('Indicá a nombre de quién está el usado');
   return {
     errores: e,
-    datos: { patente, modelo: String(r.modelo || '').trim(), anio, km, color: String(r.color || '').trim() || null, costo, mercado, origen, titular08 },
+    datos: { patente, modelo: String(r.modelo || '').trim(), anio, km, color: String(r.color || '').trim() || null, costo, mercado, origen, titular08, titularNombre },
   };
 }
 
@@ -132,7 +136,7 @@ async function importar(tipo, filas, confirmar, actor) {
   await sequelize.transaction(async (transaction) => {
     for (const f of validas) {
       if (tipo === '0km') await crear0km(f.datos, actor, transaction);
-      else await crearUsado(f.datos, actor, { fotos: 0, excel: true }, transaction);
+      else await crearUsado(f.datos, actor, {}, transaction);
     }
     await Auditoria.create({ usuario: actor.nombre, area: 'Stock', accion: `Importación de ${tipo === '0km' ? '0km' : 'usados'}`, detalle: `${validas.length} unidad(es) desde Excel · ${resumen.conErrores} fila(s) rechazadas` }, { transaction });
   });
@@ -160,19 +164,20 @@ async function recibir0km(id, r, actor) {
 
 // ---------- Alta e ingreso de usados ----------
 
-async function crearUsado(datos, actor, { fotos = 0, excel = false, clienteId = null } = {}, transaction) {
-  // Entra directo a stock solo con el 08 a nombre de la concesionaria y fotos. Desde Excel siempre queda pendiente.
-  const directo = !excel && datos.titular08 === 'Concesionaria' && fotos > 0;
+const titularTexto = (u) => (u.titular08 === 'Concesionaria' ? 'la concesionaria' : `${u.titularNombre} (${u.titular08 === 'Otro (tercero)' ? '08 a nombre de un tercero' : 'sin 08 todavía'})`);
+
+/** Todo usado nace "Pendiente de ingreso" y entra al stock cuando tiene al menos una foto subida. */
+async function crearUsado(datos, actor, { clienteId = null } = {}, transaction) {
   const u = await Usado.create({
-    ...datos, fotos, clienteId, precio: datos.mercado, cargadoPor: actor.nombre,
-    estado: directo ? 'En stock' : 'Pendiente de ingreso', ingresoEn: directo ? new Date() : null,
+    ...datos, fotos: 0, clienteId, precio: datos.mercado, cargadoPor: actor.nombre, estado: 'Pendiente de ingreso', ingresoEn: null,
   }, { transaction });
   await CambioPrecio.create({ tipo: 'usado', unidadId: u.id, de: null, a: u.precio, motivo: 'Precio de alta (mercado)', estado: 'aplicado', pedidoPor: actor.nombre }, { transaction });
   if (Number(datos.costo) < Number(datos.mercado) * 0.88) {
     await Alerta.create({ tipo: 'Toma muy por debajo del mercado', detalle: `${describir('usado', u)} tomado a ${pesos(datos.costo)} con mercado en ${pesos(datos.mercado)} (${Math.round((1 - datos.costo / datos.mercado) * 100)}% abajo). Cargó ${actor.nombre}.` }, { transaction });
   }
   if (datos.titular08 === 'Otro (tercero)') {
-    await Alerta.create({ tipo: '08 a nombre de un tercero', detalle: `${describir('usado', u)} tiene el 08 firmado a nombre de otra persona. No puede entrar al stock. Averiguar quién es.` }, { transaction });
+    // No bloquea el ingreso: queda a la vista de quién es el titular real.
+    await Alerta.create({ tipo: '08 a nombre de un tercero', detalle: `${describir('usado', u)} tiene el 08 a nombre de ${datos.titularNombre}. Cargó ${actor.nombre}. Verificar la relación con el cliente que lo entregó.` }, { transaction });
   }
   return u;
 }
@@ -181,7 +186,6 @@ async function altaUsado(r, actor) {
   exigir(actor.rol === 'usados', 'El alta de usados la hace el sector Usados.');
   const { errores, datos } = validarUsado(r, new Set());
   if (errores.length) throw new ErrorStock(errores[0], 400, { errores });
-  const fotos = Math.max(0, Math.floor(Number(r.fotos) || 0));
   return sequelize.transaction(async (transaction) => {
     if ((await duplicadosUsados([datos.patente], transaction)).size) throw new ErrorStock('Esa patente ya está en stock.', 409);
     let clienteId = null;
@@ -196,33 +200,70 @@ async function altaUsado(r, actor) {
         await Alerta.create({ tipo: 'Usado distinto al declarado', detalle: `${c.nombre} declaró ${c.usadoModelo} (${c.usadoPatente}) pero ingresó ${datos.modelo} (${datos.patente}).` }, { transaction });
       }
     }
-    const u = await crearUsado(datos, actor, { fotos, clienteId }, transaction);
-    await Auditoria.create({ usuario: actor.nombre, area: 'Stock', accion: 'Alta de usado', detalle: `${describir('usado', u)} · ${datos.origen} · toma ${pesos(datos.costo)} · ${u.estado}` }, { transaction });
+    const u = await crearUsado(datos, actor, { clienteId }, transaction);
+    await Auditoria.create({ usuario: actor.nombre, area: 'Stock', accion: 'Alta de usado', detalle: `${describir('usado', u)} · ${datos.origen} · a nombre de ${titularTexto(u)} · toma ${pesos(datos.costo)}` }, { transaction });
     return u;
   });
 }
 
-/** Completa el ingreso de un usado pendiente: 08 a nombre de la concesionaria + fotos. */
+async function pasarAStock(u, actor, transaction) {
+  await u.update({ estado: 'En stock', ingresoEn: new Date() }, { transaction });
+  await Auditoria.create({ usuario: actor.nombre, area: 'Stock', accion: 'Ingreso de usado', detalle: `${describir('usado', u)} · a nombre de ${titularTexto(u)} · ${u.fotos} foto(s)` }, { transaction });
+}
+
+/** Corrige a nombre de quién está y los km de un usado pendiente. Si ya tiene fotos, entra al stock. */
 async function ingresarUsado(id, r, actor) {
   exigir(actor.rol === 'usados', 'El ingreso de usados lo registra el sector Usados.');
   const u = await buscar('usado', id);
   if (u.estado !== 'Pendiente de ingreso') throw new ErrorStock(`El usado está "${u.estado}".`);
-  if (!TITULAR_08.includes(r.titular08)) throw new ErrorStock('Indicá a nombre de quién está el 08.');
-  const fotos = Math.max(u.fotos, Math.floor(Number(r.fotos) || 0));
+  if (!TITULAR_08.includes(r.titular08)) throw new ErrorStock('Indicá el estado del 08.');
+  const titularNombre = r.titular08 === 'Concesionaria' ? null : String(r.titularNombre || '').trim();
+  if (r.titular08 !== 'Concesionaria' && (!titularNombre || titularNombre.length < 3)) throw new ErrorStock('Indicá a nombre de quién está el usado.');
   if (r.km !== undefined && !(Number(r.km) >= 0)) throw new ErrorStock('Km inválidos.');
 
   await sequelize.transaction(async (transaction) => {
-    if (r.titular08 !== 'Concesionaria') {
-      await u.update({ titular08: r.titular08, fotos }, { transaction });
-      if (r.titular08 === 'Otro (tercero)') await Alerta.create({ tipo: '08 a nombre de un tercero', detalle: `${describir('usado', u)} tiene el 08 firmado a nombre de otra persona. No puede entrar al stock.` }, { transaction });
-      return;
-    }
-    if (fotos < 1) throw new ErrorStock('Para entrar al stock hace falta al menos una foto.');
-    await u.update({ titular08: 'Concesionaria', fotos, km: r.km !== undefined ? Number(r.km) : u.km, estado: 'En stock', ingresoEn: new Date() }, { transaction });
-    await Auditoria.create({ usuario: actor.nombre, area: 'Stock', accion: 'Ingreso de usado', detalle: `${describir('usado', u)} · 08 a nombre de la concesionaria · ${fotos} foto(s)` }, { transaction });
+    const antes = titularTexto(u);
+    await u.update({ titular08: r.titular08, titularNombre, km: r.km !== undefined ? Number(r.km) : u.km }, { transaction });
+    if (antes !== titularTexto(u)) await Auditoria.create({ usuario: actor.nombre, area: 'Stock', accion: 'Titular del usado actualizado', detalle: `${describir('usado', u)}: ${antes} → ${titularTexto(u)}` }, { transaction });
+    if (r.titular08 === 'Otro (tercero)') await Alerta.create({ tipo: '08 a nombre de un tercero', detalle: `${describir('usado', u)} tiene el 08 a nombre de ${titularNombre}. Cargó ${actor.nombre}.` }, { transaction });
+    if (u.fotos > 0) await pasarAStock(u, actor, transaction);
   });
-  if (r.titular08 !== 'Concesionaria') throw new ErrorStock('El 08 tiene que estar a nombre de la concesionaria. Queda pendiente y se generó una alerta.', 409);
   return u;
+}
+
+const MAX_FOTOS = 30;
+
+/** Sube fotos. El primer lote de fotos de un usado pendiente lo pasa al stock. */
+async function subirFotos(id, archivos, actor) {
+  exigir(esJefe(actor) || actor.rol === 'usados', 'Las fotos las suben Usados o Gerencia.');
+  const u = await buscar('usado', id);
+  if (u.estado === 'Vendido') throw new ErrorStock('El usado ya se vendió.');
+  if (!archivos?.length) throw new ErrorStock('Elegí al menos una foto.');
+  if (u.fotos + archivos.length > MAX_FOTOS) throw new ErrorStock(`Máximo ${MAX_FOTOS} fotos por usado.`);
+
+  const revisados = archivos.map((f) => ({ f, tipo: fotos.tipoImagen(f.buffer) }));
+  const malos = revisados.filter((x) => !x.tipo).map((x) => x.f.originalname);
+  if (malos.length) throw new ErrorStock(`Solo se aceptan fotos JPG, PNG o WEBP: ${malos.join(', ')}`);
+
+  const guardadas = [];
+  for (const { f, tipo } of revisados) guardadas.push({ rel: await fotos.guardar(u.id, f.buffer, tipo.ext), f, tipo });
+
+  return sequelize.transaction(async (transaction) => {
+    for (const g of guardadas) {
+      await Foto.create({ usadoId: u.id, archivo: g.rel, tipoMime: g.tipo.mime, bytes: g.f.size, nombreOriginal: String(g.f.originalname || '').slice(0, 200), subidaPor: actor.nombre }, { transaction });
+    }
+    await u.update({ fotos: u.fotos + guardadas.length }, { transaction });
+    await Auditoria.create({ usuario: actor.nombre, area: 'Stock', accion: 'Fotos subidas', detalle: `${describir('usado', u)} · ${guardadas.length} foto(s)` }, { transaction });
+    if (u.estado === 'Pendiente de ingreso') await pasarAStock(u, actor, transaction);
+    return u;
+  });
+}
+
+/** Fotos con links firmados (sirven para <img src> y vencen solos). Las ven todos los roles. */
+async function listarFotos(id) {
+  const u = await buscar('usado', id);
+  const lista = await Foto.findAll({ where: { usadoId: u.id }, order: [['id', 'ASC']] });
+  return lista.map((f) => ({ id: f.id, url: fotos.linkFirmado(f.id), tipo: f.tipoMime, subidaPor: f.subidaPor, fecha: f.createdAt }));
 }
 
 // ---------- Precios ----------
@@ -367,6 +408,7 @@ function vistaUnidad(tipo, u, actor) {
   const j = u.toJSON();
   for (const k of ['costo', 'mercado', 'precio', 'precioVenta']) if (j[k] != null) j[k] = Number(j[k]);
   j.tipo = tipo;
+  if (tipo === 'usado') j.fotosUrl = `/api/stock/usados/${j.id}/fotos`;
   if (tipo === 'usado' && j.ingresoEn) j.diasEnStock = Math.floor(((j.vendidoEn ? new Date(j.vendidoEn) : new Date()) - new Date(j.ingresoEn)) / DIA);
   if (!veCostos(actor, tipo)) { delete j.costo; delete j.Gastos; delete j.recepcion; }
   return j;
@@ -378,6 +420,7 @@ async function ficha(tipo, id, actor) {
   const precios = await CambioPrecio.findAll({ where: { tipo, unidadId: u.id }, order: [['createdAt', 'DESC'], ['id', 'DESC']] });
   j.precios = precios.map((p) => ({ id: p.id, de: p.de == null ? null : Number(p.de), a: Number(p.a), motivo: p.motivo, estado: p.estado, pedidoPor: p.pedidoPor, resueltoPor: p.resueltoPor, fecha: p.createdAt }));
   j.bajaPendiente = j.precios.find((p) => p.estado === 'pendiente') || null;
+  if (tipo === 'usado') j.galeria = await listarFotos(u.id);
   if (tipo === 'usado' && veCostos(actor, tipo)) {
     const gastos = (u.Gastos || []).reduce((a, g) => a + Number(g.monto), 0);
     const venta = u.estado === 'Vendido' ? Number(u.precioVenta) : Number(u.precio);
@@ -418,5 +461,5 @@ async function listado(actor, filtros = {}) {
 module.exports = {
   ErrorStock, MOTIVOS_BLOQUEO, CONCEPTOS_GASTO,
   alta0km, importar, recibir0km, altaUsado, ingresarUsado, cambiarPrecio, resolverPrecio,
-  bloquear, desbloquear, agregarGasto, venderUsado, ficha, listado, vistaUnidad,
+  bloquear, desbloquear, agregarGasto, venderUsado, ficha, listado, vistaUnidad, subirFotos, listarFotos, MAX_FOTOS,
 };
