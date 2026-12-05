@@ -1,0 +1,46 @@
+# Blueprint de Render: un servicio web (API + frontend) y una base PostgreSQL.
+# Las variables marcadas con sync: false se cargan a mano en el panel (nunca en el repo).
+services:
+  - type: web
+    name: dealership-crm
+    runtime: docker
+    plan: starter            # el disco persistente para las fotos requiere un plan pago
+    healthCheckPath: /salud
+    disk:
+      name: fotos
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dealership-crm-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: APP_URL
+        sync: false          # la URL pública, ej. https://crm.tudominio.com
+      - key: EMPRESA_NOMBRE
+        sync: false
+      - key: TEL_ADMINISTRACION
+        sync: false
+      - key: WA_SIMULAR
+        value: "true"        # pasar a false cuando el número de WhatsApp esté verificado
+      - key: WA_PHONE_NUMBER_ID
+        sync: false
+      - key: WA_TOKEN
+        sync: false
+      - key: WA_APP_SECRET
+        sync: false
+      - key: WA_VERIFY_TOKEN
+        sync: false
+      - key: FACTURADOR
+        value: simulado      # 'arca' cuando esté el certificado digital
+      - key: PUNTO_VENTA
+        sync: false
+
+databases:
+  - name: dealership-crm-db
+    databaseName: dealership_crm
+    plan: basic-256mb
