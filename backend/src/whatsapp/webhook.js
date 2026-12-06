@@ -30,7 +30,8 @@ async function procesarEventos(body) {
     for (const change of entry.changes || []) {
       const v = change.value || {};
       for (const st of v.statuses || []) await aplicarEstado(st);
-      for (const m of v.messages || []) await registrarEntrante(m);
+      const perfiles = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name]));
+      for (const m of v.messages || []) await registrarEntrante({ ...m, nombrePerfil: perfiles[m.from] });
     }
   }
 }

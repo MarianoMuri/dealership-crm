@@ -61,6 +61,21 @@ function encuestaPostventa({ cliente, unidad, vendedor }) {
 
 const RESPUESTA_POSITIVA = 'Muy bien';
 
+/**
+ * Plantilla "seguimiento_lead" (Marketing): el asistente retoma el contacto con un cliente que dejó de responder.
+ * La novedad ({{3}}) sale de datos reales del stock, nunca la inventa la IA.
+ */
+function seguimientoLead({ cliente, novedad }) {
+  return {
+    nombre: 'seguimiento_lead',
+    parametros: [
+      limpiar(cliente.nombre).split(' ')[0] || 'Hola', // {{1}}
+      limpiar(config.whatsapp.empresa),                 // {{2}}
+      limpiar(novedad),                                 // {{3}}
+    ],
+  };
+}
+
 function cuerpoPlantilla({ nombre, parametros }) {
   return {
     name: nombre,
@@ -73,5 +88,5 @@ function cuerpoPlantilla({ nombre, parametros }) {
 }
 
 module.exports = {
-  confirmacionPago, estadoCuenta, encuestaPostventa, RESPUESTA_POSITIVA, cuerpoPlantilla, pesos,
+  confirmacionPago, estadoCuenta, encuestaPostventa, seguimientoLead, RESPUESTA_POSITIVA, cuerpoPlantilla, pesos,
 };

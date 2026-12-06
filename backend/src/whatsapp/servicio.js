@@ -6,6 +6,7 @@ const {
   confirmacionPago, encuestaPostventa, RESPUESTA_POSITIVA, cuerpoPlantilla, pesos,
 } = require('./plantillas');
 const { enviarPlantilla } = require('./cliente');
+const asistente = require('../asistente/agente');
 
 const minutos = (n) => n * 60 * 1000;
 
@@ -161,8 +162,9 @@ async function aplicarEstado({ id, status, timestamp, errors }) {
 }
 
 /** Texto de un mensaje entrante: texto libre o el botón que tocó (respuesta rápida de una plantilla). */
-function textoEntrante({ type, text, button, interactive }) {
+function textoEntrante({ type, text, button, interactive, image }) {
   if (type === 'text') return text?.body || '';
+  if (type === 'image') return image?.caption ? `[foto] ${image.caption}` : '[foto]';
   if (type === 'button') return button?.text || button?.payload || '';
   if (type === 'interactive') return interactive?.button_reply?.title || interactive?.list_reply?.title || '';
   return `[${type}]`;
@@ -190,19 +192,24 @@ async function registrarRespuestaEncuesta(cliente, texto) {
   }
 }
 
-/** Guarda un mensaje que escribió el cliente (queda en su ficha). */
-async function registrarEntrante(m) {
+/**
+ * Guarda un mensaje que escribió el cliente (queda en su ficha). Si no existe, y el asistente está activo,
+ * se crea el lead; si lo atiende el asistente, se programa la respuesta.
+ */
+async function registrarEntrante(m, opciones = {}) {
   const { from, id, timestamp } = m;
   const existe = await MensajeWA.findOne({ where: { waId: id } });
   if (existe) return existe; // Meta puede reenviar el mismo webhook
-  const cliente = await Cliente.findOne({ where: { telefonoNormalizado: from }, order: [['updatedAt', 'DESC']] });
+  const cliente = await asistente.clienteParaEntrante({ telefono: from, nombrePerfil: m.nombrePerfil });
   const texto = textoEntrante(m);
   const msg = await MensajeWA.create({
     direccion: 'entrante', telefono: from, waId: id, estado: 'recibido', texto,
+    mediaId: m.type === 'image' ? m.image?.id || null : null,
     clienteId: cliente?.id || null,
     createdAt: timestamp ? new Date(Number(timestamp) * 1000) : new Date(),
   });
   await registrarRespuestaEncuesta(cliente, texto);
+  if (cliente?.asistente === 'ia') asistente.programar(cliente.id, opciones);
   return msg;
 }
 

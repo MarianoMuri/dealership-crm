@@ -10,10 +10,10 @@ class ErrorWhatsApp extends Error {
 }
 
 /**
- * Envía un mensaje de plantilla por la Cloud API de Meta.
+ * Envía un mensaje por la Cloud API de Meta (plantilla, texto o imagen).
  * Devuelve el id del mensaje (wamid...). Lanza ErrorWhatsApp indicando si conviene reintentar.
  */
-async function enviarPlantilla(telefonoE164, plantilla, { fetchImpl = globalThis.fetch } = {}) {
+async function enviar(telefonoE164, contenido, { fetchImpl = globalThis.fetch } = {}) {
   const { phoneNumberId, token, apiVersion, simular } = config.whatsapp;
 
   if (simular) return `wamid.SIMULADO.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
@@ -30,8 +30,7 @@ async function enviarPlantilla(telefonoE164, plantilla, { fetchImpl = globalThis
         messaging_product: 'whatsapp',
         recipient_type: 'individual',
         to: telefonoE164,
-        type: 'template',
-        template: plantilla,
+        ...contenido,
       }),
     });
   } catch (err) {
@@ -52,4 +51,29 @@ async function enviarPlantilla(telefonoE164, plantilla, { fetchImpl = globalThis
   );
 }
 
-module.exports = { enviarPlantilla, ErrorWhatsApp };
+const enviarPlantilla = (telefono, plantilla, opciones) => enviar(telefono, { type: 'template', template: plantilla }, opciones);
+
+/** Texto libre: solo dentro de las 24 horas desde el último mensaje del cliente (lo controla quien llama). */
+const enviarTexto = (telefono, texto, opciones) => enviar(telefono, { type: 'text', text: { body: String(texto).slice(0, 4000), preview_url: false } }, opciones);
+
+/** Imagen por link público (los links firmados de las fotos del stock). */
+const enviarImagen = (telefono, url, caption, opciones) => enviar(telefono, { type: 'image', image: { link: url, ...(caption ? { caption: String(caption).slice(0, 900) } : {}) } }, opciones);
+
+/** Baja una imagen que mandó el cliente (foto del título, de la cédula o del auto). */
+async function descargarMedia(mediaId, { fetchImpl = globalThis.fetch, maxBytes = 5 * 1024 * 1024 } = {}) {
+  const { token, apiVersion } = config.whatsapp;
+  const auth = { Authorization: `Bearer ${token}` };
+  const meta = await fetchImpl(`https://graph.facebook.com/${apiVersion}/${encodeURIComponent(mediaId)}`, { headers: auth });
+  const info = await meta.json().catch(() => ({}));
+  if (!meta.ok || !info.url) throw new ErrorWhatsApp(`No se pudo obtener la imagen ${mediaId}`, { reintentable: false });
+  if (info.file_size && info.file_size > maxBytes) throw new ErrorWhatsApp('La imagen es demasiado grande', { reintentable: false });
+  const res = await fetchImpl(info.url, { headers: auth });
+  if (!res.ok) throw new ErrorWhatsApp(`No se pudo bajar la imagen (${res.status})`, { reintentable: false });
+  const buffer = Buffer.from(await res.arrayBuffer());
+  if (buffer.length > maxBytes) throw new ErrorWhatsApp('La imagen es demasiado grande', { reintentable: false });
+  return { buffer, tipo: info.mime_type || res.headers.get?.('content-type') || 'image/jpeg' };
+}
+
+module.exports = {
+  enviar, enviarPlantilla, enviarTexto, enviarImagen, descargarMedia, ErrorWhatsApp,
+};
