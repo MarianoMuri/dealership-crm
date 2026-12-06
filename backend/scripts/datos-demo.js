@@ -6,7 +6,9 @@
  * Todos los usuarios entran con la contraseña de DEMO_CLAVE (por defecto "Demo-Concesionaria-2026").
  */
 const config = require('../src/config');
-const { sequelize, Usuario } = require('../src/db');
+const {
+  sequelize, Usuario, Cliente, MensajeWA, Evento, LineaFinanciacion,
+} = require('../src/db');
 const { hashear } = require('../src/auth/claves');
 const clientes = require('../src/clientes/servicio');
 const stock = require('../src/stock/servicio');
@@ -76,6 +78,50 @@ const USUARIOS = [
   // Seña en Caja: reserva el 0km y le avisa al cliente por WhatsApp (simulado sin credenciales de Meta).
   await caja.registrarPago({ clienteId: c3.id, concepto: 'Seña', monto: 2000000, medio: 'Transferencia', unidadTipo: '0km', unidadId: ceroKm[0].id }, u.caja);
   await clientes.seguimiento(c2.id, { tipo: 'WHATSAPP', detalle: 'Pidió financiación para la pick-up, le paso opciones.', proximaAccion: 'Enviar simulación de crédito', proximoContacto: manana }, await vend(c2));
+
+  // Financiación (la actualiza Gerencia) y dos conversaciones de ejemplo del asistente de WhatsApp.
+  await LineaFinanciacion.bulkCreate([
+    { nombre: 'Prendario 24 meses', tipo: 'Crédito prendario', entidad: 'Banco Demo', tna: 52, cuotasMax: 24, porcentajeMax: 60, aplicaA: 'ambos', actualizadaPor: 'Gerente Demo' },
+    { nombre: 'Prendario 0km tasa fija', tipo: 'Crédito prendario', entidad: 'Financiera Demo', tna: 39.9, cuotasMax: 48, porcentajeMax: 70, aplicaA: '0km', actualizadaPor: 'Gerente Demo' },
+  ]);
+  const hace = (min) => new Date(Date.now() - min * 60 * 1000);
+  const conversacion = async (cliente, mensajes) => {
+    for (const [i, [quien, texto]] of mensajes.entries()) {
+      await MensajeWA.create({
+        direccion: quien === 'c' ? 'entrante' : 'saliente', telefono: cliente.telefonoNormalizado, clienteId: cliente.id, texto,
+        estado: quien === 'c' ? 'recibido' : 'leido', autor: quien === 'c' ? null : 'Asistente', waId: `wamid.demo.${cliente.id}.${i}`,
+        createdAt: hace((mensajes.length - i) * 3),
+      });
+    }
+  };
+  const ia1 = await Cliente.create({
+    nombre: 'Romina Sosa', telefono: '+5492914556677', telefonoNormalizado: '5492914556677', origen: 'WhatsApp', estado: 'Lead nuevo', tieneUsado: true,
+    usadoModelo: 'Gol Trend 2017', asistente: 'ia', puntaje: 55, puntajeMotivo: 'Busca SUV, entrega usado; todavía no definió plazo.', interes: 'SUV',
+    calificacion: { busca: 'SUV', formaPago: 'Usado + financiación', usado: { modelo: 'Gol Trend', anio: 2017, km: 98000 } },
+    ultimoMensajeEn: hace(6), cargadoPor: 'Asistente', seguimientosIA: 0, proximoSeguimientoIA: new Date(Date.now() + 2 * 24 * 3600 * 1000),
+  });
+  await conversacion(ia1, [
+    ['c', 'Hola! Vi la publicación, quería saber qué SUV tienen'],
+    ['a', '¡Hola Romina! Tenemos una SUV 1.2 Turbo Premier 0km a $45.900.000 y una SUV 1.6 2021 usada. ¿Buscás 0km o usada?'],
+    ['c', 'Puede ser usada. Tengo un Gol Trend 2017 para entregar'],
+    ['a', 'Buenísimo. ¿Cuántos kilómetros tiene el Gol? ¿Y pensás financiar una parte?'],
+    ['c', '98 mil km. Sí, financiaría el resto'],
+    ['a', 'Perfecto. Con el Gol como parte de pago, el resto se puede financiar hasta en 24 cuotas (sujeto a aprobación). ¿Para cuándo lo necesitarías?'],
+  ]);
+  const ia2 = await Cliente.create({
+    nombre: 'Diego Ferreyra', telefono: '+5492914778899', telefonoNormalizado: '5492914778899', origen: 'WhatsApp', estado: 'Próximo a vender', tieneUsado: false,
+    asistente: 'vendedor', puntaje: 85, puntajeMotivo: 'Quiere la pick-up, paga contado, compra este mes.', interes: 'Pick-up 2.8',
+    calificacion: { busca: 'Pick-up 2.8 4x4', formaPago: 'Contado', plazo: 'Este mes' }, vendedorId: Object.values(u).find((x) => x.rol === 'vendedor').id,
+    asignadoEn: hace(20), derivadoEn: hace(20), resumenIA: 'Quiere la pick-up 2.8 4x4, paga contado y compra este mes. Pidió venir el sábado a verla.',
+    proximoContacto: hace(-60), proximaAccion: 'Contactar: lo derivó el asistente', ultimoMensajeEn: hace(25), cargadoPor: 'Asistente',
+  });
+  await conversacion(ia2, [
+    ['c', 'Buenas, ¿la pick-up 2.8 4x4 está disponible?'],
+    ['a', '¡Hola Diego! Sí, la tenemos disponible a $52.400.000. ¿Cómo pensás pagarla?'],
+    ['c', 'Contado. ¿Puedo ir el sábado a verla?'],
+    ['a', '¡Claro! Te paso con un asesor del equipo para coordinar la visita. Te escribe en un rato.'],
+  ]);
+  await Evento.create({ clienteId: ia2.id, tipo: 'SISTEMA', autor: 'Asistente', detalle: `Derivado por el asistente: ${ia2.resumenIA}` });
 
   console.log(`\nDatos de prueba cargados. Contraseña de todos: ${CLAVE}`);
   for (const [rol, , email] of USUARIOS) console.log(`  ${rol.padEnd(10)} ${email}`);

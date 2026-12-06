@@ -25,7 +25,7 @@ Meta ─► webhook ─► enviado / entregado / leído / fallido ─► ficha d
 ```bash
 npm install
 cp .env.example .env        # completar JWT_SECRET; WA_SIMULAR=true para probar sin número
-npm test                    # 144 tests (138 en SQLite; concurrencia, trigger del historial y migraciones corren en PostgreSQL)
+npm test                    # 161 tests (155 en SQLite; concurrencia, trigger del historial y migraciones corren en PostgreSQL)
 npm run migrar              # aplica las migraciones pendientes (el servidor también lo hace al arrancar)
 npm run datos-demo          # opcional, base vacía: un usuario por rol, stock y clientes de prueba
 npm run dev
@@ -87,6 +87,11 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 | POST | `/api/alertas/:id/resolver` | Gerente, Dueño | Cerrar una alerta contando qué se verificó |
 | GET | `/api/auditoria` | Gerente, Dueño | Historial con filtros (área, usuario, texto, fechas) |
 | GET | `/api/comisiones?mes=AAAA-MM` | Vendedor (lo suyo), Gerente, Dueño | Comisiones sobre el neto facturado |
+| GET/PUT | `/api/asistente/ajustes` | Gerente, Dueño | Prender o apagar el asistente y elegir el modelo |
+| GET | `/api/asistente/conversaciones` | Gerente, Dueño | Conversaciones con puntaje y quién atiende |
+| GET | `/api/asistente/clientes/:id/conversacion` | Su vendedor, Gerencia | Mensajes de WhatsApp y calificación |
+| POST | `/api/asistente/clientes/:id/whatsapp` | Su vendedor, Gerencia | Responder por WhatsApp (dentro de las 24 h) |
+| GET/POST/PUT | `/api/asistente/financiacion` | Ver: todos · Cambiar: Gerencia | Líneas de financiación y simulador |
 | GET | `/api/reportes/{ventas,pagos,clientes,stock}.xlsx?mes=AAAA-MM` | Gerente, Dueño | Reportes en Excel (cada descarga queda en el historial) |
 | PUT | `/api/comisiones/porcentaje` | Dueño | Cambiar el % (rige para lo que se facture desde ese momento) |
 | GET | `/api/usuarios` | Dueño, Gerente | Listado y roles que puede asignar |
@@ -110,7 +115,7 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 
 1. Crear o verificar la cuenta de **Meta Business** a nombre de la empresa
 2. En **WhatsApp Manager**, conectar el número de la empresa. Si ya está en la app WhatsApp Business, se puede usar la coexistencia y seguir usando la app.
-3. Enviar a aprobación las plantillas de `plantillas/`: `confirmacion_pago`, `estado_cuenta` y `encuesta_postventa` (categoría **Utility**, idioma `es_AR`). La encuesta lleva tres botones de respuesta rápida: "Muy bien", "Regular" y "Mal".
+3. Enviar a aprobación las plantillas de `plantillas/`: `confirmacion_pago`, `estado_cuenta` y `encuesta_postventa` (categoría **Utility**) y `seguimiento_lead` (categoría **Marketing**, la usa el asistente para retomar contacto), idioma `es_AR`. La encuesta lleva tres botones de respuesta rápida: "Muy bien", "Regular" y "Mal".
 4. Crear un **token de usuario del sistema** con permisos `whatsapp_business_messaging` y `whatsapp_business_management`.
 5. Completar `.env`: `WA_PHONE_NUMBER_ID`, `WA_TOKEN`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN`, `TEL_ADMINISTRACION`, y poner `WA_SIMULAR=false`.
 6. En la app de Meta, configurar el webhook con la URL `https://<dominio>/webhooks/whatsapp`, el mismo `WA_VERIFY_TOKEN`, y suscribirse al campo `messages`.

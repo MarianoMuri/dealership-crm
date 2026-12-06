@@ -327,3 +327,28 @@ Servicio aparte con cron (`backup/`): `pg_dump` por la red interna del hosting (
 
 ### 40. Reportes en Excel
 Generados en el servidor con `exceljs`: ventas y comisiones, pagos, clientes y stock (con costos). Solo Gerencia y el Dueño, y **cada descarga queda en el historial** porque es información sensible que sale del sistema. Las fechas se escriben en hora de Argentina sin depender de la zona del servidor, y los totales van como fórmulas. `exceljs` arrastra avisos moderados de `npm audit` en dependencias de compresión que no se usan con datos externos; se revisa en cada actualización.
+
+## Asistente de ventas con IA
+
+### 41. Un asistente que atiende, califica y deriva
+- **Entrada:** un número nuevo que escribe al WhatsApp de la empresa se crea como cliente (origen WhatsApp) y lo atiende el asistente. Los clientes que carga Recepción no los toca.
+- **Calificación:** averigua qué busca, cómo paga, si entrega usado (modelo, año, km) y para cuándo, y guarda un **puntaje de 0 a 100** con el motivo. La patente no se pide al principio: sale después de la foto del título o la cédula, que el modelo lee.
+- **El usado declarado por WhatsApp alimenta el control antifraude** igual que si lo cargara Recepción (alerta "usado declarado que no entró").
+- **Derivación:** con 70 o más (o si pide una persona) se asigna un vendedor por turno, que recibe un resumen; desde ahí la IA deja de responder. Si una persona escribe desde el CRM, también toma la conversación.
+- **Sin stock:** le dice al cliente que puede entrar algo similar y deja un vendedor responsable con la búsqueda anotada; el asistente sigue la charla.
+
+### 42. Herramientas en vez de confianza en el prompt
+El modelo (API de Mensajes de Claude, con tool use) solo puede actuar mediante herramientas que ejecuta el servidor: buscar stock (sin costos), mandar fotos de usados, simular financiación con las líneas que carga Gerencia, registrar la calificación, avisar búsqueda sin stock, derivar y cerrar. No hay herramienta para reservar, cobrar, dar descuentos ni ver otros clientes, así que un mensaje que intente manipularlo no puede hacer nada de eso.
+
+### 43. Robustez y costos
+- **Espera de unos segundos** antes de responder: si el cliente manda varios mensajes seguidos, sale una sola respuesta.
+- **Límite de respuestas por hora y por cliente;** al superarlo, deriva y avisa.
+- **Si la IA falla,** el cliente recibe "en breve te contacta un asesor", se deriva y queda una alerta. Un barrido cada 5 minutos recupera respuestas perdidas por un reinicio.
+- **Caché del system prompt** y modelo elegible por Gerencia (Sonnet o Haiku) para controlar el costo.
+
+### 44. Seguimientos con la regla de 24 horas de WhatsApp
+- Dentro de las 24 h desde el último mensaje del cliente, texto libre; fuera, solo la plantilla aprobada `seguimiento_lead` (Marketing).
+- Seguimientos a los 2, 5, 10, 17 y 25 días sin respuesta (configurable); a los 30 pasa a **"Dormido"**. No se borra: si vuelve a escribir, se reactiva.
+- **La novedad del seguimiento sale de datos reales** (lo que hay en stock o lo que acaba de entrar), nunca la inventa la IA.
+- **Cuando entra una unidad** que coincide con lo que buscaba alguien (incluidos los dormidos), se le adelanta el seguimiento con esa novedad, una sola vez por unidad.
+- **Baja:** "no quiero comprar" cierra el contacto con el motivo; "no me escriban más" lo marca para no contactar y no recibe seguimientos.

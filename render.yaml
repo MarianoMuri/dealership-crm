@@ -39,6 +39,8 @@ services:
         value: simulado      # 'arca' cuando esté el certificado digital
       - key: PUNTO_VENTA
         sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false          # asistente de ventas por WhatsApp (sin clave queda apagado)
       - key: MAIL_PROVEEDOR
         value: resend
       - key: RESEND_API_KEY

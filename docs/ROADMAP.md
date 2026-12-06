@@ -49,6 +49,22 @@
 - Encuesta postventa por WhatsApp con alerta si hay reclamo (la bienvenida se agregó y después se quitó)
 - Reportes en Excel: ventas y comisiones, pagos, clientes y stock
 
+## Sprint 8 · Asistente de ventas con IA ✅
+- Atiende el WhatsApp 24 h, califica con puntaje, asesora con stock real, fotos y financiación, y deriva a un vendedor
+- Lee la foto del título o la cédula para sacar la patente del usado
+- Seguimientos a los 2, 5, 10, 17 y 25 días; "Dormido" a los 30; reactivación si escribe o si entra lo que busca
+- Pantallas: Asistente IA (ajustes y conversaciones), Financiación (líneas y simulador), conversación en la ficha del cliente
+
+## Sprint 9 · Más IA
+- Resumen diario para el dueño
+- Análisis de la respuesta de la encuesta postventa
+- Patrones raros por vendedor
+- Sugerencia de seguimiento y resumen de ficha para el vendedor
+- Lectura de mensajes entrantes de clientes que atiende un vendedor
+- Carga de documentos con foto (08, cédula, DNI)
+- Sugerencia de precio de toma
+- Preguntas al sistema en lenguaje común
+
 ## Próximo
 - Elegir hosting y dominio; cargar las variables de producción
 - Número de WhatsApp y aprobación de las cuatro plantillas
