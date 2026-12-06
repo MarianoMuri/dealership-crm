@@ -21,7 +21,12 @@ Una sola imagen Docker: la API sirve el frontend. Necesita PostgreSQL y un disco
 
 ## Backup diario a Google Drive
 
-El blueprint crea un trabajo programado (`dealership-crm-backup`) que todos los días a las 03:00 (hora de Argentina) copia la base por la red interna, la cifra y la sube a la carpeta **"Backups CRM (automático)"** de Drive. Conserva 30 días.
+El blueprint crea un trabajo programado (`dealership-crm-backup`) que todos los días a las 03:00 (hora de Argentina) copia la base por la red interna, la cifra y la sube a la carpeta **"Backups CRM (automático)"** de Drive.
+
+Qué se conserva:
+- **Cada copia es la base completa**, con todo el historial desde el primer día (en el sistema nada se borra).
+- **Diarias:** las de los últimos 30 días.
+- **Mensuales:** la primera copia de cada mes se guarda **para siempre**, así queda una foto de la base por mes durante años.
 
 Variables (manuales, en el panel del hosting):
 
@@ -29,7 +34,8 @@ Variables (manuales, en el panel del hosting):
 |---|---|
 | `BACKUP_PASSPHRASE` | Clave de cifrado. **Guardarla en un gestor de contraseñas:** sin ella ninguna copia se puede abrir |
 | `GDRIVE_CLIENT_ID`, `GDRIVE_CLIENT_SECRET`, `GDRIVE_REFRESH_TOKEN` | Acceso OAuth a Drive con permiso `drive.file`. Si ya hay un acceso creado para otro sistema, se pueden reutilizar los mismos valores: cada sistema usa su propia carpeta |
-| `BACKUP_RETENTION_DAYS` | Opcional, 30 por defecto |
+| `BACKUP_RETENTION_DAYS` | Opcional. Días de copias diarias (30 por defecto) |
+| `BACKUP_MENSUALES_ANIOS` | Opcional. Años que se guardan las copias mensuales. Vacío o 0: para siempre |
 | `BACKUP_CARPETA` | Opcional, nombre de la carpeta en Drive |
 
 Para probarlo sin esperar: *Trigger Run* en el trabajo programado. El log tiene que terminar en `Subido: crm-AAAA-MM-DD-HHMM.dump.enc`.

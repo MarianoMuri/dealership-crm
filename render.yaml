@@ -68,6 +68,8 @@ services:
         sync: false
       - key: GDRIVE_REFRESH_TOKEN
         sync: false
+      - key: BACKUP_MENSUALES_ANIOS
+        value: "0"           # 0 = la copia mensual se guarda para siempre
 
 databases:
   - name: dealership-crm-db

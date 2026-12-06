@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Cambiado
+- Backup: además de las copias diarias de 30 días, la primera copia de cada mes se guarda para siempre (configurable con `BACKUP_MENSUALES_ANIOS`).
+
 ## [1.0.0] - 2026-12-05
 
 Primera versión completa: API, aplicación web en React, deploy con Docker y puesta en marcha.

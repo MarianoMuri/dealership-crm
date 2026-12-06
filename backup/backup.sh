@@ -2,7 +2,7 @@
 # Copia diaria de la base: pg_dump → verificación → cifrado AES-256 → Google Drive.
 # Corre como trabajo programado (cron) del hosting, dentro de la red privada: la base no se expone a internet.
 # Variables: DATABASE_URL, BACKUP_PASSPHRASE, GDRIVE_CLIENT_ID, GDRIVE_CLIENT_SECRET, GDRIVE_REFRESH_TOKEN,
-#            BACKUP_RETENTION_DAYS (opcional, 30), BACKUP_CARPETA (opcional).
+#            BACKUP_RETENTION_DAYS (opcional, 30), BACKUP_MENSUALES_ANIOS (opcional, 0 = siempre), BACKUP_CARPETA (opcional).
 set -eu
 
 : "${DATABASE_URL:?Falta DATABASE_URL}"
