@@ -51,7 +51,7 @@
 
 ## Sprint 8 · Asistente de ventas con IA ✅
 - Atiende el WhatsApp 24 h, califica con puntaje, asesora con stock real, fotos y financiación, y deriva a un vendedor
-- Lee la foto del título o la cédula para sacar la patente del usado
+- Si no está el modelo pedido, ofrece alternativas del mismo segmento; solo promete ingresos de vehículos que vende la concesionaria
 - Seguimientos a los 2, 5, 10, 17 y 25 días; "Dormido" a los 30; reactivación si escribe o si entra lo que busca
 - Pantallas: Asistente IA (ajustes y conversaciones), Financiación (líneas y simulador), conversación en la ficha del cliente
 

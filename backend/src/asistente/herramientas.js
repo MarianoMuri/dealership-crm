@@ -16,6 +16,7 @@ const DEFINICIONES = [
       type: 'object',
       properties: {
         texto: { type: 'string', description: 'Modelo, marca o tipo (ej. "Cronos", "SUV", "pick-up"). Vacío = todo.' },
+        alternativas: { type: 'array', items: { type: 'string' }, maxItems: 8, description: 'Modelos del mismo segmento para ofrecer si no está el exacto (ej. para Hilux: ["Amarok", "S10", "Ranger"]).' },
         tipo: { type: 'string', enum: ['0km', 'usado', 'cualquiera'] },
         precio_max: { type: 'number', description: 'Precio máximo en pesos, si el cliente lo dijo.' },
       },
@@ -58,7 +59,7 @@ const DEFINICIONES = [
   },
   {
     name: 'avisar_busqueda_sin_stock',
-    description: 'Avisa al equipo de ventas que el cliente busca algo que hoy no está en stock.',
+    description: 'Avisa al equipo de ventas que el cliente busca un vehículo (auto, SUV, camioneta, pick-up o utilitario) que hoy no está en stock ni tiene alternativas. No usar para cosas que la concesionaria no vende.',
     input_schema: { type: 'object', properties: { busca: { type: 'string' } }, required: ['busca'] },
   },
   {
@@ -127,7 +128,20 @@ function aVista(tipo, u) {
   };
 }
 
-async function buscarStock({ texto, tipo = 'cualquiera', precio_max: precioMax }) {
+async function buscarStock({ texto, alternativas, tipo = 'cualquiera', precio_max: precioMax }) {
+  if (Array.isArray(alternativas) && alternativas.length) {
+    const exacto = await buscarStock({ texto, tipo, precio_max: precioMax });
+    if (exacto.unidades.length) return exacto;
+    const similares = [];
+    for (const alt of alternativas.slice(0, 8)) {
+      for (const u of (await buscarStock({ texto: alt, tipo, precio_max: precioMax })).unidades) {
+        if (!similares.some((x) => x.tipo === u.tipo && x.id === u.id)) similares.push(u);
+      }
+    }
+    return similares.length
+      ? { unidades: similares.slice(0, 8), nota: `No hay ${texto || 'el modelo pedido'}; estas son alternativas similares.` }
+      : { unidades: [], nota: 'No hay el modelo pedido ni alternativas similares.' };
+  }
   const op = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
   const palabras = String(texto || '').replace(/[%_\\]/g, '').split(/\s+/).filter((p) => p.length >= 2).slice(0, 4);
   const consulta = async (tp, todas) => {

@@ -191,6 +191,32 @@ describe('asistente de ventas por WhatsApp', () => {
   });
 });
 
+describe('alternativas y reglas', () => {
+  test('si no está la Hilux, ofrece pick-ups similares del stock', async () => {
+    await Usado.create({ patente: 'AF 111 GG', modelo: 'Amarok V6', anio: 2022, km: 40000, costo: 1, mercado: 52000000, precio: 52000000, titular08: 'Concesionaria', origen: 'Compra directa', estado: 'En stock', fotos: 1 });
+    await Unidad.create({ vin: '9BGTEST0000000001', motor: 'M2', modelo: 'S10', version: 'LTZ 4x4', categoria: 'Utilitario', color: 'Blanco', precio: 48000000, estado: 'Disponible' });
+    guion = [
+      herramienta('buscar_stock', { texto: 'Hilux', alternativas: ['Amarok', 'S10', 'Ranger'] }),
+      texto('Hilux no tenemos, pero sí una Amarok V6 2022 y una S10 LTZ 4x4 0km. ¿Te paso más info?'),
+    ];
+    await webhook([msg('Busco una Hilux')]);
+    const r = resultadoHerramienta(pedidosClaude[1]);
+    expect(r.unidades.map((u) => u.modelo).sort()).toEqual(['Amarok V6', 'S10']);
+    expect(r.nota).toMatch(/alternativas similares/);
+    expect((await Cliente.findOne()).vendedorId).toBeNull(); // hubo alternativas: no hace falta avisar sin stock
+  });
+
+  test('las instrucciones: no pide patente ni fotos, y no promete lo que la concesionaria no vende', async () => {
+    guion = [texto('Hola!')];
+    await webhook([msg('Hola')]);
+    const sys = pedidosClaude[0].system[0].text;
+    expect(sys).toMatch(/NO le pidas la patente ni fotos/);
+    expect(sys).toMatch(/Hilux → Amarok, S10/);
+    expect(sys).toMatch(/un avión.*no lo trabajamos/s);
+    expect(sys).not.toMatch(/pedile una foto/);
+  });
+});
+
 describe('seguimientos y "Dormido"', () => {
   async function leadQueNoResponde(diasSinResponder, enviados = 0) {
     return Cliente.create({

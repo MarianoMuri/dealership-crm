@@ -8,7 +8,7 @@
 ![Express](https://img.shields.io/badge/Express-4-000000?logo=express)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Sequelize-4169E1?logo=postgresql&logoColor=white)
 ![WhatsApp](https://img.shields.io/badge/WhatsApp-Cloud%20API-25D366?logo=whatsapp&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-176%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-178%20passing-brightgreen)
 
 **[▶ Probar la demo online](https://marianomuri.github.io/dealership-crm/demo/)**: sin instalar nada. Usá el selector "Ver como" para cambiar de rol.
 
@@ -54,7 +54,7 @@ Los CRM comerciales resuelven el seguimiento de leads, pero no controlan caja, t
 - **Caja:** la seña reserva la unidad (0km o usado) sin que dos cajas puedan reservar la misma, estado de cuenta por WhatsApp, descuentos con aprobación, facturación A/B con CUIT validado y financiación por etapas que se liquida como pago.
 - **Stock:** 0km y usados con alta manual o por Excel validada fila por fila, recepción en playa, usados con fotos y titular del 08 a la vista, bajas de precio con aprobación, gastos, margen real y alertas de ventas sospechosas.
 - **Clientes y tablero del vendedor:** alta por Recepción con la pregunta del usado obligatoria, asignación por turnos, detección de clientes repetidos, seguimientos con próxima acción, "no compró" con motivo y alerta, y un tablero con demorados, atrasados y ranking.
-- **Asistente de ventas con IA:** atiende el WhatsApp las 24 horas, califica a cada interesado con un puntaje, muestra el stock real con fotos, simula financiación con las tasas que carga Gerencia, lee la foto del título para sacar la patente del usado, deriva a un vendedor a los que están listos para comprar y hace seguimiento a los demás hasta que compran o pasan a "Dormido". Usa la API de Claude con herramientas: no puede reservar, cobrar ni dar descuentos.
+- **Asistente de ventas con IA:** atiende el WhatsApp las 24 horas, califica a cada interesado con un puntaje, muestra el stock real con fotos, simula financiación con las tasas que carga Gerencia, ofrece alternativas del mismo segmento si no está el modelo pedido, deriva a un vendedor a los que están listos para comprar y hace seguimiento a los demás hasta que compran o pasan a "Dormido". Usa la API de Claude con herramientas: no puede reservar, cobrar ni dar descuentos.
 - **Postventa y operación:** Encuesta postventa por WhatsApp con alerta si hay reclamo, mail con Resend, migraciones de base de datos y backup diario cifrado a Google Drive.
 - **Login y usuarios:** JWT con token de sesión rotativo y detección de robo, bloqueo por intentos, invitaciones por mail con link de un solo uso, y reglas de roles validadas en el servidor.
 
@@ -63,7 +63,7 @@ Los CRM comerciales resuelven el seguimiento de leads, pero no controlan caja, t
 - **Cola de salida (outbox) con reintentos**: 2, 4, 8 y 16 minutos. Toma atómica del mensaje e índice único, para que **ningún aviso salga dos veces**.
 - **Webhook firmado** (HMAC SHA-256 con `X-Hub-Signature-256`). Registra enviado, entregado, leído y fallido sin retroceder de estado aunque los eventos lleguen desordenados.
 - **Normalización de celulares argentinos** a E.164: `0291 15 455-1201` queda `5492914551201`. Si el número es ambiguo, no adivina: genera una alerta.
-- **161 tests** con Jest y Supertest (más 15 del frontend con Vitest y Testing Library), incluido uno que verifica que las migraciones dejen la base igual que los modelos: control, caja, reservas, facturación, stock, precios, clientes, tablero, login, sesiones, roles, permisos, reintentos, idempotencia, firma y orden de estados.
+- **163 tests** con Jest y Supertest (más 15 del frontend con Vitest y Testing Library), incluido uno que verifica que las migraciones dejen la base igual que los modelos: control, caja, reservas, facturación, stock, precios, clientes, tablero, login, sesiones, roles, permisos, reintentos, idempotencia, firma y orden de estados.
 
 **Demo interactiva (`/demo`)**: el prototipo navegable con el que se diseñó el sistema, con datos de ejemplo y sin backend. Se usa con el selector "Ver como" para recorrer cada rol.
 

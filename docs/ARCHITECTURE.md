@@ -332,10 +332,10 @@ Generados en el servidor con `exceljs`: ventas y comisiones, pagos, clientes y s
 
 ### 41. Un asistente que atiende, califica y deriva
 - **Entrada:** un número nuevo que escribe al WhatsApp de la empresa se crea como cliente (origen WhatsApp) y lo atiende el asistente. Los clientes que carga Recepción no los toca.
-- **Calificación:** averigua qué busca, cómo paga, si entrega usado (modelo, año, km) y para cuándo, y guarda un **puntaje de 0 a 100** con el motivo. La patente no se pide al principio: sale después de la foto del título o la cédula, que el modelo lee.
+- **Calificación:** averigua qué busca, cómo paga, si entrega usado (modelo, año, km) y para cuándo, y guarda un **puntaje de 0 a 100** con el motivo. Del usado alcanza con modelo, año y km: no se piden patente ni fotos (el peritaje lo coordina el vendedor). Si el cliente manda fotos por su cuenta, el modelo lee los datos.
 - **El usado declarado por WhatsApp alimenta el control antifraude** igual que si lo cargara Recepción (alerta "usado declarado que no entró").
 - **Derivación:** con 70 o más (o si pide una persona) se asigna un vendedor por turno, que recibe un resumen; desde ahí la IA deja de responder. Si una persona escribe desde el CRM, también toma la conversación.
-- **Sin stock:** le dice al cliente que puede entrar algo similar y deja un vendedor responsable con la búsqueda anotada; el asistente sigue la charla.
+- **Sin el modelo exacto:** primero ofrece alternativas del mismo segmento que haya en stock (Hilux → Amarok, S10, Ranger). Si no hay ninguna, le dice que puede entrar algo similar y deja un vendedor responsable con la búsqueda anotada; el asistente sigue la charla. Esto vale solo para lo que vende la concesionaria (autos, SUV, camionetas, utilitarios): si pide otra cosa, aclara que no se trabaja.
 
 ### 42. Herramientas en vez de confianza en el prompt
 El modelo (API de Mensajes de Claude, con tool use) solo puede actuar mediante herramientas que ejecuta el servidor: buscar stock (sin costos), mandar fotos de usados, simular financiación con las líneas que carga Gerencia, registrar la calificación, avisar búsqueda sin stock, derivar y cerrar. No hay herramienta para reservar, cobrar, dar descuentos ni ver otros clientes, así que un mensaje que intente manipularlo no puede hacer nada de eso.

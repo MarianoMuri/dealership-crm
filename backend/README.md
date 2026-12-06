@@ -25,7 +25,7 @@ Meta ─► webhook ─► enviado / entregado / leído / fallido ─► ficha d
 ```bash
 npm install
 cp .env.example .env        # completar JWT_SECRET; WA_SIMULAR=true para probar sin número
-npm test                    # 161 tests (155 en SQLite; concurrencia, trigger del historial y migraciones corren en PostgreSQL)
+npm test                    # 163 tests (157 en SQLite; concurrencia, trigger del historial y migraciones corren en PostgreSQL)
 npm run migrar              # aplica las migraciones pendientes (el servidor también lo hace al arrancar)
 npm run datos-demo          # opcional, base vacía: un usuario por rol, stock y clientes de prueba
 npm run dev
