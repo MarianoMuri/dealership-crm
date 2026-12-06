@@ -5,6 +5,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- Peritaje de usados: el perito carga km, VTV, grabado de autopartes, cubiertas, llaves, service, arreglos con costo estimado, observaciones y fotos, sin precios.
+- Cotización de la toma por Gerencia: carga el valor de la guía (ACARA u otra) y el sistema sugiere la toma con un descuento que define Gerencia (15 % por defecto). El vendedor ve la toma final en la ficha del cliente.
 - IA para el equipo: resumen diario por mail, análisis de la encuesta postventa, lectura de mensajes de clientes, señales por vendedor, ayuda para el vendedor, lectura de documentos con foto, toma sugerida y preguntas en lenguaje común. Todo con un camino sin IA.
 - Asistente de ventas por WhatsApp con IA (Claude): atiende 24 h, califica con puntaje, asesora con stock real, fotos y financiación, ofrece alternativas del mismo segmento, deriva a un vendedor y hace seguimiento hasta la venta o el pase a "Dormido".
 - Líneas de financiación que carga Gerencia, con simulador.
@@ -15,6 +17,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - WhatsApp de bienvenida al cliente nuevo: el cliente recibe WhatsApp recién cuando paga en Caja.
 
 ### Cambiado
+- El alta de un usado por el sector Usados sale de un peritaje cotizado: el valor de toma lo pone Gerencia. Cargar valores a mano o importar usados por Excel queda para Gerencia y el Dueño.
+- La toma sugerida con IA la ve solo Gerencia, junto a la cotización.
+- El asistente de WhatsApp no da ningún número por el usado: explica que hay que peritarlo e invita al cliente a la concesionaria.
 - Backup: además de las copias diarias de 30 días, la primera copia de cada mes se guarda para siempre (configurable con `BACKUP_MENSUALES_ANIOS`).
 
 ## [1.0.0] - 2026-12-05

@@ -368,5 +368,19 @@ Sin clave, o con las funciones apagadas por Gerencia, el sistema funciona igual 
 - **Señales por vendedor:** compara a cada vendedor con el resto en los últimos 90 días (usados que no entran, tomas contra mercado, descuentos, pagos de terceros, tiempo de primer contacto). Habla de señales, no de culpables.
 - **Ayuda para el vendedor:** resumen de la ficha, próximo paso y un mensaje de WhatsApp listo, con el stock que coincide. No se manda el teléfono del cliente.
 - **Documentos con foto:** lee cédula, título, 08 o DNI y completa el alta del usado. La foto no se guarda: solo viaja a la IA.
-- **Toma sugerida:** rango de toma y venta con el precio de mercado y las operaciones propias (toma, publicación, venta y días). Sin datos suficientes, no da números.
+- **Toma sugerida:** rango de toma y venta con el valor de la guía y las operaciones propias (toma, publicación, venta y días). Sin datos suficientes, no da números. La ve solo Gerencia, al cotizar un peritaje.
 - **Preguntas en lenguaje común:** el modelo solo tiene consultas de lectura y agregadas (ventas, pagos, clientes, stock, descuentos, alertas, comisiones, vendedores). No puede modificar nada, y cada pregunta queda en el historial.
+
+## Peritaje y toma
+
+### 48. Quien perita no pone precio
+El perito (sector Usados) carga cómo está el auto: km, VTV, grabado de autopartes, cubiertas, llaves, service, arreglos con costo estimado, observaciones y fotos. No ve ni carga valores. La toma la cotiza Gerencia: separar a quien revisa el auto de quien decide cuánto se paga evita que una misma persona arregle un precio bajo con el cliente o un comerciante.
+
+### 49. Valor de guía menos un porcentaje
+Gerencia carga el valor de la guía (ACARA por defecto; también CCA, InfoAuto u otra) y el sistema sugiere la toma restando el porcentaje vigente (15 % por defecto, lo cambia Gerencia y queda en el historial). Muestra también lo que darían los arreglos estimados y, con IA, el rango según las operaciones propias. La toma final la decide Gerencia; si se aparta de la sugerida, el historial dice para qué lado. El porcentaje vigente se guarda en cada cotización, así un cambio posterior no altera las anteriores. No se leen guías automáticamente: son publicaciones de terceros y se consultan a mano.
+
+### 50. El alta sale del peritaje
+Usados da de alta el usado eligiendo un peritaje cotizado: patente, modelo, año y km salen del peritaje; la toma y el valor de guía, de la cotización. Un peritaje se usa una sola vez (se marca "Tomado" dentro de la misma transacción). Sin peritaje, solo Gerencia o el Dueño cargan valores a mano o por Excel. Como el descuento sobre la guía lo decidió Gerencia, esa alta no dispara la alerta de "toma muy por debajo del mercado".
+
+### 51. El vendedor ve la toma, el cliente la escucha en persona
+El vendedor ve la toma final de los peritajes de sus clientes (no la guía ni la sugerida) y queda un evento en la ficha cuando Gerencia cotiza. El asistente de WhatsApp no da números por el usado: explica que hay que peritarlo e invita al cliente a la concesionaria.

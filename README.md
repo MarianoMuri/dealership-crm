@@ -8,7 +8,7 @@
 ![Express](https://img.shields.io/badge/Express-4-000000?logo=express)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Sequelize-4169E1?logo=postgresql&logoColor=white)
 ![WhatsApp](https://img.shields.io/badge/WhatsApp-Cloud%20API-25D366?logo=whatsapp&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-196%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-204%20passing-brightgreen)
 
 **[▶ Probar la demo online](https://marianomuri.github.io/dealership-crm/demo/)**: sin instalar nada. Usá el selector "Ver como" para cambiar de rol.
 
@@ -31,7 +31,7 @@ Los CRM comerciales resuelven el seguimiento de leads, pero no controlan caja, t
 | **El cliente es el control** | Caja registra un pago → WhatsApp automático al cliente con monto, unidad y recibo |
 | **Nada se borra** | Historial de todo lo que pasa en el sistema: quién, cuándo y qué. Las unidades y los usuarios se desactivan, no se eliminan |
 | **Cruces automáticos** | Alertas por pagos de terceros, usados declarados que no entraron, bajas de precio, usados vendidos baratos y encuestas postventa |
-| **Doble aprobación** | El vendedor *informa* la venta y Caja la confirma. Usados pide una baja de precio y el gerente la aprueba |
+| **Doble aprobación** | El vendedor *informa* la venta y Caja la confirma. Usados pide una baja de precio y el gerente la aprueba. El perito revisa el usado y Gerencia cotiza la toma |
 
 ## Qué incluye
 
@@ -42,11 +42,14 @@ Los CRM comerciales resuelven el seguimiento de leads, pero no controlan caja, t
 - Caja: buscar al cliente, registrar la seña eligiendo el 0km o usado que se reserva, ver el recibo y el estado del WhatsApp. Facturas, descuentos y carpetas de financiación.
 - Ficha de la venta: estado de cuenta, documentación y entrega (si falta algo, dice qué).
 - Asistente IA: conversaciones con puntaje, quién atiende, tomar la conversación y responder por WhatsApp desde el CRM; líneas de financiación con simulador.
+- Peritajes: el perito carga el estado del usado (VTV, grabado, cubiertas, arreglos, fotos) sin precios; Gerencia cotiza la toma con el valor de la guía menos un descuento configurable, y el alta del usado sale del peritaje.
 - Panel del dueño con reportes en Excel, historial, comisiones y usuarios con invitación por mail.
 
 ![Caja: recibo y WhatsApp al cliente](docs/screenshots/app-caja.png)
 
 ![Asistente IA: conversación de WhatsApp con puntaje y calificación](docs/screenshots/app-conversacion-ia.png)
+
+![Peritaje: Gerencia cotiza la toma con el valor de la guía menos el descuento](docs/screenshots/app-peritaje-cotizar.png)
 
 **Backend (`/backend`)**: API en Node.js con el circuito de pagos y WhatsApp listo para producción.
 
