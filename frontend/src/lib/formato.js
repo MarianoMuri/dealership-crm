@@ -29,6 +29,7 @@ const CLASE_ESTADO = {
   Reservado: 'p-ok', Reservada: 'p-ok', Vendido: 'p-ok', Vendida: 'p-ok', Entregado: 'p-ok', Entregada: 'p-ok',
   'No compró': 'p-bad', Dormido: 'p-mute', Disponible: 'p-info', 'En stock': 'p-info', Bloqueada: 'p-bad', Bloqueado: 'p-bad',
   'Pendiente de recepción': 'p-mute', 'Pendiente de ingreso': 'p-mute',
+  'Pendiente de cotización': 'p-warn', Cotizado: 'p-info', Tomado: 'p-ok', 'No tomado': 'p-bad',
   pendiente: 'p-warn', aprobado: 'p-ok', aplicado: 'p-ok', rechazado: 'p-bad',
   enviado: 'p-ok', entregado: 'p-ok', leido: 'p-ok', fallido: 'p-bad', enviando: 'p-mute',
 };

@@ -35,9 +35,19 @@ const subirFotos = (quien, id, archivos = [['frente.png', PNG]]) => {
   for (const [nombre, buf] of archivos) r = r.attach('fotos', buf, nombre);
   return r;
 };
+/** Alta como en la concesionaria: Usados perita, Gerencia cotiza la toma y Usados da de alta desde el peritaje. */
+async function altaUsado(extra = {}) {
+  const d = usado(extra);
+  const p = (await post(usados, '/api/peritajes', {
+    patente: d.patente, modelo: d.modelo, anio: d.anio, km: d.km, color: d.color, clienteId: d.clienteId,
+    vtv: 'Vigente', grabadoAutopartes: true, cubiertas: 'Buenas',
+  })).body.peritaje;
+  await post(gerente, `/api/peritajes/${p.id}/cotizar`, { valorGuia: d.mercado, toma: d.costo });
+  return post(usados, '/api/stock/usados', { peritajeId: p.id, origen: d.origen, titular08: d.titular08, titularNombre: d.titularNombre, clienteId: d.clienteId });
+}
 /** Alta + una foto: queda "En stock". */
 async function usadoEnStock(extra = {}) {
-  const u = (await post(usados, '/api/stock/usados', usado(extra))).body.unidad;
+  const u = (await altaUsado(extra)).body.unidad;
   return (await subirFotos(usados, u.id)).body.unidad;
 }
 
@@ -99,7 +109,7 @@ describe('importación desde Excel', () => {
   });
 
   test('usados importados entran como pendientes de ingreso (sin fotos)', async () => {
-    const r = await post(usados, '/api/stock/usados/importar', { filas: [usado(), usado({ patente: 'AC456EF', modelo: 'Onix' })], confirmar: true });
+    const r = await post(gerente, '/api/stock/usados/importar', { filas: [usado(), usado({ patente: 'AC456EF', modelo: 'Onix' })], confirmar: true });
     expect(r.body.importadas).toBe(2);
     expect(await Usado.count({ where: { estado: 'Pendiente de ingreso' } })).toBe(2);
   });
@@ -112,7 +122,7 @@ describe('importación desde Excel', () => {
 
 describe('usados: alta e ingreso', () => {
   test('el alta queda pendiente y la primera foto lo pasa al stock', async () => {
-    const r = await post(usados, '/api/stock/usados', usado());
+    const r = await altaUsado();
     expect(r.body.unidad).toMatchObject({ patente: 'AB 123 CD', estado: 'Pendiente de ingreso', precio: 11000000, fotos: 0 });
     expect(r.body.unidad.fotosUrl).toBe(`/api/stock/usados/${r.body.unidad.id}/fotos`);
     const f = await subirFotos(usados, r.body.unidad.id, [['frente.png', PNG], ['lateral.jpg', JPG]]);
@@ -123,10 +133,10 @@ describe('usados: alta e ingreso', () => {
   });
 
   test('si el 08 no es de la concesionaria, entra igual pero hay que decir a nombre de quién está', async () => {
-    const sinNombre = await post(usados, '/api/stock/usados', usado({ titular08: 'Otro (tercero)' }));
+    const sinNombre = await altaUsado({ titular08: 'Otro (tercero)' });
     expect(sinNombre.status).toBe(400);
     expect(sinNombre.body.error).toMatch(/a nombre de quién/);
-    const r = await post(usados, '/api/stock/usados', usado({ titular08: 'Otro (tercero)', titularNombre: 'Jorge Benítez' }));
+    const r = await altaUsado({ titular08: 'Otro (tercero)', titularNombre: 'Jorge Benítez' });
     expect(r.body.unidad).toMatchObject({ titular08: 'Otro (tercero)', titularNombre: 'Jorge Benítez' });
     const al = await Alerta.findOne({ where: { tipo: '08 a nombre de un tercero' } });
     expect(al.detalle).toMatch(/Jorge Benítez/);
@@ -135,12 +145,12 @@ describe('usados: alta e ingreso', () => {
   });
 
   test('"sin 08 todavía" también exige el nombre del titular', async () => {
-    expect((await post(usados, '/api/stock/usados', usado({ titular08: 'Sin 08 todavía' }))).status).toBe(400);
-    expect((await post(usados, '/api/stock/usados', usado({ titular08: 'Sin 08 todavía', titularNombre: 'María Gómez' }))).status).toBe(201);
+    expect((await altaUsado({ titular08: 'Sin 08 todavía' })).status).toBe(400);
+    expect((await altaUsado({ titular08: 'Sin 08 todavía', titularNombre: 'María Gómez' })).status).toBe(201);
   });
 
   test('corregir el titular de un pendiente queda registrado; si ya tenía fotos, entra al stock', async () => {
-    const u = (await post(usados, '/api/stock/usados/importar', { filas: [usado()], confirmar: true }), await Usado.findOne());
+    const u = (await post(gerente, '/api/stock/usados/importar', { filas: [usado()], confirmar: true }), await Usado.findOne());
     expect(u.estado).toBe('Pendiente de ingreso');
     const r = await post(usados, `/api/stock/usados/${u.id}/ingresar`, { titular08: 'Otro (tercero)', titularNombre: 'Ana Ruiz', km: 86000 });
     expect(r.body.unidad).toMatchObject({ estado: 'Pendiente de ingreso', titularNombre: 'Ana Ruiz', km: 86000 });
@@ -148,7 +158,7 @@ describe('usados: alta e ingreso', () => {
   });
 
   test('fotos: solo imágenes reales, links firmados que vencen', async () => {
-    const u = (await post(usados, '/api/stock/usados', usado())).body.unidad;
+    const u = (await altaUsado()).body.unidad;
     const trucha = await subirFotos(usados, u.id, [['virus.png', Buffer.from('MZ esto no es una imagen, aunque diga .png')]]);
     expect(trucha.status).toBe(400);
     expect(trucha.body.error).toMatch(/JPG, PNG o WEBP/);
@@ -173,14 +183,14 @@ describe('usados: alta e ingreso', () => {
   });
 
   test('toma muy por debajo del mercado genera alerta', async () => {
-    await post(usados, '/api/stock/usados', usado({ costo: 8000000, mercado: 11000000 }));
+    await post(gerente, '/api/stock/usados', usado({ costo: 8000000, mercado: 11000000 }));
     expect(await Alerta.count({ where: { tipo: 'Toma muy por debajo del mercado' } })).toBe(1);
   });
 
   test('parte de pago: se vincula al cliente y alerta si la patente no coincide con la declarada', async () => {
     const c = await Cliente.create({ nombre: 'Pablo Ibáñez', telefono: '291 488-7712', telefonoNormalizado: '5492914887712', tieneUsado: true, usadoPatente: 'AD 117 MN', usadoModelo: 'Fiesta 2018', vendedorId: vendedor.u.id });
-    expect((await post(usados, '/api/stock/usados', usado({ origen: 'Parte de pago' }))).status).toBe(400);
-    const r = await post(usados, '/api/stock/usados', usado({ origen: 'Parte de pago', clienteId: c.id }));
+    expect((await altaUsado({ origen: 'Parte de pago' })).status).toBe(400);
+    const r = await altaUsado({ origen: 'Parte de pago', clienteId: c.id });
     expect(r.body.unidad.clienteId).toBe(c.id);
     const al = await Alerta.findOne({ where: { tipo: 'Usado distinto al declarado' } });
     expect(al.detalle).toMatch(/AD 117 MN/);
@@ -189,7 +199,7 @@ describe('usados: alta e ingreso', () => {
 
   test('no se repite una patente que ya está en stock', async () => {
     await usadoEnStock();
-    expect((await post(usados, '/api/stock/usados', usado({ modelo: 'Otro' }))).status).toBe(409);
+    expect((await altaUsado({ modelo: 'Otro' })).status).toBe(409);
   });
 });
 

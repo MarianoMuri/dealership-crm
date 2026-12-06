@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAccion, useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
-import { pesos } from '../lib/formato';
+import { esJefe, pesos } from '../lib/formato';
 import { leerExcel } from '../lib/excel';
 import { Campo, Cargando, ErrorMsg, Kpi, Modal, Pill, Tabla, useAviso } from '../components/ui';
+import AltaUsado from '../components/AltaUsado';
 
 const ESTADOS = {
   '0km': ['Pendiente de recepción', 'Disponible', 'Bloqueada', 'Reservada', 'Vendida', 'Entregada'],
@@ -33,100 +34,6 @@ function Alta0km({ onCerrar, onListo }) {
         </div>
         <Campo label="Precio de lista"><input type="number" min="1" value={f.precio} onChange={set('precio')} required /></Campo>
         <p className="muted">Queda "Pendiente de recepción" hasta que se registra la llegada a la playa.</p>
-        <ErrorMsg error={alta.error} />
-        <div className="acciones"><button className="btn" disabled={alta.enviando}>Dar de alta</button></div>
-      </form>
-    </Modal>
-  );
-}
-
-/** Lee la cédula, el título o el 08 con IA y completa el formulario (la foto no se guarda). */
-function LeerDocumento({ onDatos }) {
-  const leer = useAccion(async (archivo) => {
-    const fd = new FormData();
-    fd.append('foto', archivo);
-    onDatos(await api('/api/ia/documento', { method: 'POST', body: fd }));
-  });
-  return (
-    <div className="ok-box" style={{ color: 'var(--ink)' }}>
-      <b>Completar con una foto</b> de la cédula, el título o el 08 (la foto no se guarda):{' '}
-      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files[0] && leer.ejecutar(e.target.files[0])} disabled={leer.enviando} aria-label="Foto del documento" style={{ width: 'auto' }} />
-      {leer.enviando && <span className="muted"> Leyendo…</span>}
-      <ErrorMsg error={leer.error} />
-    </div>
-  );
-}
-
-/** Rango de toma sugerido con las operaciones propias (IA). */
-function SugerirToma({ datos, onUsar }) {
-  const [r, setR] = useState(null);
-  const pedir = useAccion(async () => setR(await api('/api/ia/precio-toma', { method: 'POST', body: { modelo: datos.modelo, anio: Number(datos.anio), km: Number(datos.km), mercado: Number(datos.mercado) || undefined } })));
-  return (
-    <div style={{ marginTop: 8 }}>
-      <button type="button" className="btn sm ghost" onClick={pedir.ejecutar} disabled={pedir.enviando || !datos.modelo}>{pedir.enviando ? 'Calculando…' : 'Sugerir toma con IA'}</button>
-      <ErrorMsg error={pedir.error} />
-      {r && (
-        <div className="ok-box" style={{ color: 'var(--ink)' }}>
-          {r.tomaMinima ? <>Toma sugerida: <b>{pesos(r.tomaMinima)} a {pesos(r.tomaMaxima)}</b>{r.ventaSugerida ? <> · venta {pesos(r.ventaSugerida)}</> : null} · confianza {r.confianza}</> : <>Sin rango (confianza {r.confianza}).</>}
-          <ul>{r.razones.map((x) => <li key={x}>{x}</li>)}</ul>
-          <small className="muted">Basado en {r.comparables} operación(es) propia(s). Es una sugerencia: decide quien tasa.</small>
-          {r.tomaMinima && <div><button type="button" className="btn sm" onClick={() => onUsar(Math.round((r.tomaMinima + r.tomaMaxima) / 2))}>Usar el punto medio</button></div>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function AltaUsado({ opciones, onCerrar, onListo }) {
-  const [f, setF] = useState({ patente: '', modelo: '', anio: '', km: '', color: '', costo: '', mercado: '', origen: 'Compra directa', titular08: 'Sin 08 todavía', titularNombre: '', clienteId: '' });
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const [buscar, setBuscar] = useState('');
-  const clientes = useDatos(f.origen === 'Parte de pago' && buscar.length >= 3 ? '/api/clientes' : null, { q: buscar, limite: 10 });
-  const alta = useAccion(async () => onListo((await api('/api/stock/usados', { method: 'POST', body: { ...f, clienteId: f.clienteId ? Number(f.clienteId) : undefined } })).unidad));
-  const ia = useDatos('/api/ia/estado');
-  const completar = (d) => setF((x) => ({
-    ...x,
-    patente: d.patente || x.patente,
-    modelo: [d.marca, d.modelo].filter(Boolean).join(' ') || x.modelo,
-    anio: d.anio ? String(d.anio) : x.anio,
-    titularNombre: d.titular || x.titularNombre,
-    titular08: d.titular && x.titular08 === 'Sin 08 todavía' ? 'Otro (tercero)' : x.titular08,
-  }));
-  return (
-    <Modal titulo="Alta de usado" onCerrar={onCerrar}>
-      <form onSubmit={(e) => { e.preventDefault(); alta.ejecutar(); }}>
-        {ia.datos?.disponible && <LeerDocumento onDatos={completar} />}
-        <div className="grid g2">
-          <Campo label="Patente"><input value={f.patente} onChange={set('patente')} required /></Campo>
-          <Campo label="Modelo"><input value={f.modelo} onChange={set('modelo')} required /></Campo>
-          <Campo label="Año"><input type="number" value={f.anio} onChange={set('anio')} required /></Campo>
-          <Campo label="Km"><input type="number" min="0" value={f.km} onChange={set('km')} required /></Campo>
-          <Campo label="Valor de toma"><input type="number" min="1" value={f.costo} onChange={set('costo')} required /></Campo>
-          <Campo label="Precio de mercado"><input type="number" min="1" value={f.mercado} onChange={set('mercado')} required /></Campo>
-          <Campo label="Color"><input value={f.color} onChange={set('color')} /></Campo>
-          <Campo label="Origen">
-            <select value={f.origen} onChange={set('origen')}>{opciones.origenUsado.map((o) => <option key={o}>{o}</option>)}</select>
-          </Campo>
-        </div>
-        {ia.datos?.disponible && <SugerirToma datos={f} onUsar={(v) => setF((x) => ({ ...x, costo: String(v) }))} />}
-        {f.origen === 'Parte de pago' && (
-          <Campo label="Cliente que lo entrega" ayuda="Se vincula con el usado que declaró el cliente.">
-            <input value={buscar} onChange={(e) => { setBuscar(e.target.value); setF({ ...f, clienteId: '' }); }} placeholder="Buscá por nombre, celular o patente" />
-            {clientes.datos?.clientes?.length > 0 && (
-              <select value={f.clienteId} onChange={set('clienteId')} required style={{ marginTop: 6 }}>
-                <option value="">Elegí el cliente</option>
-                {clientes.datos.clientes.map((c) => <option key={c.id} value={c.id}>{c.nombre}{c.usadoPatente ? ` · declaró ${c.usadoPatente}` : ''}</option>)}
-              </select>
-            )}
-          </Campo>
-        )}
-        <div className="grid g2">
-          <Campo label="08 a nombre de">
-            <select value={f.titular08} onChange={set('titular08')}>{opciones.titular08.map((o) => <option key={o}>{o}</option>)}</select>
-          </Campo>
-          {f.titular08 !== 'Concesionaria' && <Campo label="Nombre del titular"><input value={f.titularNombre} onChange={set('titularNombre')} required /></Campo>}
-        </div>
-        <p className="muted">Entra como "Pendiente de ingreso" y pasa al stock cuando se suben las fotos.</p>
         <ErrorMsg error={alta.error} />
         <div className="acciones"><button className="btn" disabled={alta.enviando}>Dar de alta</button></div>
       </form>
@@ -183,7 +90,9 @@ export default function Stock() {
   const [modal, setModal] = useState(null);
   const opciones = useDatos('/api/stock/opciones');
   const { datos, error, cargando, recargar } = useDatos('/api/stock', { tipo: tipo === '0km' ? '0km' : 'usados', estado, q: busqueda });
-  const cargaEste = (tipo === '0km' && usuario.rol === 'admin') || (tipo === 'usado' && usuario.rol === 'usados');
+  // 0km: Administración. Usados: el sector Usados da de alta desde un peritaje cotizado; el Excel (con valores de toma) es de Gerencia.
+  const daAlta = (tipo === '0km' && usuario.rol === 'admin') || (tipo === 'usado' && (usuario.rol === 'usados' || esJefe(usuario)));
+  const importa = (tipo === '0km' && usuario.rol === 'admin') || (tipo === 'usado' && esJefe(usuario));
   const verCosto = datos?.unidades?.some((u) => u.costo !== undefined);
   const cambiarTipo = (t) => { setTipo(t); setEstado(''); };
   const cerrar = (texto) => { setModal(null); avisar(texto); recargar(); };
@@ -238,10 +147,10 @@ export default function Stock() {
         </Campo>
         <Campo label="Buscar"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tipo === '0km' ? 'Modelo o VIN' : 'Modelo o patente'} /></Campo>
         <button className="btn ghost">Buscar</button>
-        {cargaEste && (
+        {(daAlta || importa) && (
           <div className="der">
-            <button type="button" className="btn ghost" onClick={() => setModal('importar')}>Importar Excel</button>
-            <button type="button" className="btn" onClick={() => setModal('alta')} disabled={!opciones.datos}>+ Alta {tipo === '0km' ? '0km' : 'usado'}</button>
+            {importa && <button type="button" className="btn ghost" onClick={() => setModal('importar')}>Importar Excel</button>}
+            {daAlta && <button type="button" className="btn" onClick={() => setModal('alta')} disabled={!opciones.datos}>+ Alta {tipo === '0km' ? '0km' : 'usado'}</button>}
           </div>
         )}
       </form>

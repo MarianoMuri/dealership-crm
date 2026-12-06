@@ -12,6 +12,7 @@ const {
 const { hashear } = require('../src/auth/claves');
 const clientes = require('../src/clientes/servicio');
 const stock = require('../src/stock/servicio');
+const peritajes = require('../src/peritajes/servicio');
 const caja = require('../src/caja/servicio');
 const { prepararBase } = require('../src/migraciones');
 
@@ -53,14 +54,16 @@ const USUARIOS = [
     ceroKm.push(x);
   }
 
-  // Usados: Usados da de alta (con titular) y el que tiene fotos pasa al stock.
+  // Usados: Usados perita, Gerencia cotiza la toma y Usados da de alta desde el peritaje (con titular).
   const usadosDemo = [
     ['AC123BD', 'Hatch 1.4', 2018, 82000, 8200000, 10400000, 'Concesionaria', null],
     ['AD456FG', 'Sedán 1.8', 2020, 61000, 11900000, 14700000, 'Otro (tercero)', 'Carlos Rivas'],
     ['AE789HJ', 'SUV 1.6', 2021, 45000, 15800000, 19200000, 'Sin 08 todavía', 'Norma Benítez'],
   ];
   for (const [patente, modelo, anio, km, costo, mercado, titular08, titularNombre] of usadosDemo) {
-    await stock.altaUsado({ patente, modelo, anio, km, costo, mercado, titular08, titularNombre, origen: 'Compra directa' }, u.usados);
+    const p = await peritajes.crear({ patente, modelo, anio, km, vtv: 'Vigente', grabadoAutopartes: true, cubiertas: 'Buenas', llaves: 2, serviceAlDia: true }, u.usados);
+    await peritajes.cotizar(p.id, { valorGuia: mercado, fuenteGuia: 'ACARA', toma: costo }, u.gerente);
+    await stock.altaUsado({ peritajeId: p.id, titular08, titularNombre, origen: 'Compra directa' }, u.usados);
   }
 
   // Clientes: Recepción carga; se asignan por turno entre los vendedores.
@@ -69,6 +72,13 @@ const USUARIOS = [
   const c2 = await alta({ nombre: 'Jorge Pereyra', telefono: '291 455 7788', interes: 'Pick-up 2.8', tieneUsado: false, origen: 'WhatsApp' });
   const c3 = await alta({ nombre: 'Sofía Herrera', telefono: '291 466 9900', interes: 'Sedán 1.6 LT', tieneUsado: false, origen: 'Web' });
   await alta({ nombre: 'Ramiro Díaz', telefono: '291 477 1122', interes: 'Hatch 1.0', tieneUsado: true, usadoPatente: 'AB 222 CC', usadoModelo: 'Sedán 1.4 2014', origen: 'Teléfono' });
+
+  // Peritaje del usado de Ana, esperando que Gerencia cotice la toma.
+  await peritajes.crear({
+    patente: 'AA111BB', modelo: 'Hatch 1.2', anio: 2016, km: 112000, color: 'Rojo', vtv: 'Vencida', grabadoAutopartes: false, cubiertas: 'Para cambiar', llaves: 1, serviceAlDia: false,
+    arreglos: [{ detalle: 'Cuatro cubiertas', costo: 640000 }, { detalle: 'Puerta trasera izquierda abollada', costo: 250000 }],
+    observaciones: 'Motor sano. Tapizado gastado en el asiento del conductor.', clienteId: c1.id,
+  }, u.usados);
 
   const vend = async (c) => ({ id: c.vendedorId, rol: 'vendedor', nombre: (await Usuario.findByPk(c.vendedorId)).nombre });
   const manana = new Date(Date.now() + 26 * 3600 * 1000).toISOString();

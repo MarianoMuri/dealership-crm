@@ -67,7 +67,8 @@ router.post('/documento', roles('usados', 'admin', 'recepcion', 'gerente', 'duen
 }));
 
 // 8. Precio de toma sugerido
-router.post('/precio-toma', roles('usados', 'gerente', 'duenio'), h(async (req, res) => {
+// La toma la decide Gerencia: el perito no ve precios.
+router.post('/precio-toma', soloJefe, h(async (req, res) => {
   res.json(await trabajo.precioToma(req.body || {}, req.user));
 }));
 
