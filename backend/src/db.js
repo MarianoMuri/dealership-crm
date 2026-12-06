@@ -23,6 +23,8 @@ const Cliente = sequelize.define('Cliente', {
   usadoModelo: { type: DataTypes.STRING },
   estado: { type: DataTypes.ENUM(...ESTADOS_CLIENTE), allowNull: false, defaultValue: 'Lead nuevo' },
   motivoNoCompra: { type: DataTypes.STRING },
+  encuestaRespuesta: { type: DataTypes.TEXT }, // primera respuesta a la encuesta postventa
+  encuestaRespondidaEn: { type: DataTypes.DATE },
   asignadoEn: { type: DataTypes.DATE },
   primerContactoEn: { type: DataTypes.DATE },
   proximoContacto: { type: DataTypes.DATE },

@@ -1,10 +1,11 @@
 const { Op } = require('sequelize');
 const {
-  sequelize, Cliente, Evento, Unidad, Usado, Pago, Factura, Financiacion, Documento, MensajeWA, Alerta, Auditoria, Descuento,
+  sequelize, Cliente, Evento, Unidad, Usado, Pago, Factura, Financiacion, Documento, MensajeWA, Alerta, Auditoria, Descuento, Usuario,
 } = require('../db');
 const { ErrorCaja, unidadDelCliente, estadoCuenta, describir } = require('../caja/servicio');
 const { normalizarPatente } = require('../util/patente');
 const { pesos } = require('../whatsapp/plantillas');
+const { encolarEncuesta } = require('../whatsapp/servicio');
 
 const esJefe = (a) => ['duenio', 'gerente'].includes(a.rol);
 const PUEDEN_DOCS = ['admin', 'gerente', 'duenio'];
@@ -132,6 +133,8 @@ async function entregar(clienteId, actor) {
     await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Unidad entregada: ${doc.unidad.descripcion}${patente ? ` · patente ${patente}` : ''}.` }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Entrega', accion: 'Unidad entregada', detalle: `${c.nombre} · ${doc.unidad.descripcion}${patente ? ` · ${patente}` : ''}` }, { transaction });
     await verificarUsadoDeclarado(c, actor, transaction);
+    const vendedor = c.vendedorId ? await Usuario.findByPk(c.vendedorId, { transaction }) : null;
+    await encolarEncuesta({ cliente: c, unidad: doc.unidad.descripcion, vendedor: vendedor?.nombre, transaction });
     return { entregado: true, unidad: doc.unidad.descripcion };
   });
 }

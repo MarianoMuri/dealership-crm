@@ -1,8 +1,10 @@
 const { Op } = require('sequelize');
 const config = require('../config');
-const { MensajeWA, Alerta, Auditoria, Cliente, Pago } = require('../db');
+const { MensajeWA, Alerta, Auditoria, Cliente, Pago, Evento, Usuario } = require('../db');
 const { normalizarCelularAR } = require('./telefono');
-const { confirmacionPago, cuerpoPlantilla, pesos } = require('./plantillas');
+const {
+  confirmacionPago, bienvenida, encuestaPostventa, RESPUESTA_POSITIVA, cuerpoPlantilla, pesos,
+} = require('./plantillas');
 const { enviarPlantilla } = require('./cliente');
 
 const minutos = (n) => n * 60 * 1000;
@@ -32,14 +34,57 @@ async function encolarConfirmacionPago({ pago, cliente, transaction }) {
   }, { transaction });
 }
 
-/** Deja en cola cualquier plantilla para un cliente (dentro de la transacción del llamador). */
-async function encolarPlantilla({ plantilla, cliente, pagoId = null, transaction }) {
+/**
+ * Deja en cola cualquier plantilla para un cliente (dentro de la transacción del llamador).
+ * Con "enviarDesde" el mensaje espera hasta esa fecha (la encuesta postventa sale días después).
+ */
+async function encolarPlantilla({ plantilla, cliente, pagoId = null, enviarDesde = null, transaction }) {
   const telefono = normalizarCelularAR(cliente.telefono);
   if (!telefono) {
     await Alerta.create({ tipo: 'WhatsApp sin enviar', detalle: `El teléfono "${cliente.telefono}" de ${cliente.nombre} no es un celular válido (plantilla ${plantilla.nombre}).` }, { transaction });
     return MensajeWA.create({ plantilla: plantilla.nombre, telefono: String(cliente.telefono), parametros: plantilla.parametros, estado: 'fallido', error: 'Teléfono inválido', clienteId: cliente.id, pagoId }, { transaction });
   }
-  return MensajeWA.create({ plantilla: plantilla.nombre, telefono, parametros: plantilla.parametros, estado: 'pendiente', clienteId: cliente.id, pagoId }, { transaction });
+  return MensajeWA.create({
+    plantilla: plantilla.nombre, telefono, parametros: plantilla.parametros, estado: 'pendiente', clienteId: cliente.id, pagoId, proximoIntento: enviarDesde,
+  }, { transaction });
+}
+
+/** Bienvenida al cliente nuevo: quién lo atiende y que los pagos se hacen solo en Caja. Una por cliente. */
+async function encolarBienvenida({ cliente, vendedor, transaction }) {
+  if (!config.whatsapp.bienvenida) return null;
+  const ya = await MensajeWA.findOne({ where: { clienteId: cliente.id, plantilla: 'bienvenida' }, transaction });
+  if (ya) return ya;
+  return encolarPlantilla({ plantilla: bienvenida({ cliente, vendedor: vendedor?.nombre }), cliente, transaction });
+}
+
+/** Encuesta postventa: se programa al entregar y sale a los N días. Una por cliente. */
+async function encolarEncuesta({ cliente, unidad, vendedor, transaction }) {
+  if (!config.whatsapp.encuestaDias) return null;
+  const ya = await MensajeWA.findOne({ where: { clienteId: cliente.id, plantilla: 'encuesta_postventa' }, transaction });
+  if (ya) return ya;
+  const enviarDesde = new Date(Date.now() + config.whatsapp.encuestaDias * 24 * 3600 * 1000);
+  return encolarPlantilla({ plantilla: encuestaPostventa({ cliente, unidad, vendedor }), cliente, enviarDesde, transaction });
+}
+
+const ACCIONES = {
+  confirmacion_pago: 'Confirmación de pago enviada',
+  estado_cuenta: 'Estado de cuenta enviado',
+  bienvenida: 'Bienvenida enviada',
+  encuesta_postventa: 'Encuesta postventa enviada',
+};
+
+/** Texto de la alerta cuando un WhatsApp no sale o Meta no lo entrega. */
+function alertaNoEnviado(msg, motivo, entrega = false) {
+  if (msg.Pago) {
+    return {
+      tipo: entrega ? 'WhatsApp de pago no entregado' : 'WhatsApp de pago sin enviar',
+      detalle: `${entrega ? 'Meta no pudo entregar' : 'No se pudo enviar'} el aviso a ${msg.Cliente?.nombre} (${msg.telefono}) del recibo ${msg.Pago.recibo}: ${motivo}. Llamar al cliente para confirmar el pago.`,
+    };
+  }
+  return {
+    tipo: 'WhatsApp sin enviar',
+    detalle: `${entrega ? 'Meta no pudo entregar' : 'No se pudo enviar'} "${msg.plantilla}" a ${msg.Cliente?.nombre} (${msg.telefono}): ${motivo}.`,
+  };
 }
 
 /** Intenta enviar un mensaje pendiente. Nunca lanza: los errores quedan en el mensaje y en Alertas. */
@@ -59,7 +104,7 @@ async function procesarMensaje(id, opciones = {}) {
     await msg.update({ estado: 'enviado', waId, intentos, enviadoEn: new Date(), error: null, proximoIntento: null });
     await Auditoria.create({
       usuario: 'Sistema', area: 'WhatsApp',
-      accion: msg.plantilla === 'confirmacion_pago' ? 'Confirmación de pago enviada' : msg.plantilla === 'estado_cuenta' ? 'Estado de cuenta enviado' : `WhatsApp enviado (${msg.plantilla})`,
+      accion: ACCIONES[msg.plantilla] || `WhatsApp enviado (${msg.plantilla})`,
       detalle: `${msg.Cliente?.nombre}${msg.Pago ? ` · recibo ${msg.Pago.recibo}` : ''} · ${msg.telefono}`,
     });
   } catch (err) {
@@ -70,12 +115,7 @@ async function procesarMensaje(id, opciones = {}) {
       error: err.message,
       proximoIntento: agotado ? null : new Date(Date.now() + minutos(2 ** intentos)), // 2, 4, 8, 16 min
     });
-    if (agotado) {
-      await Alerta.create({
-        tipo: 'WhatsApp de pago sin enviar',
-        detalle: `No se pudo avisar a ${msg.Cliente?.nombre} (${msg.telefono}) del recibo ${msg.Pago?.recibo}. ${err.message}. Llamar al cliente para confirmar el pago.`,
-      });
-    }
+    if (agotado) await Alerta.create(alertaNoEnviado(msg, err.message));
   }
   return msg.reload();
 }
@@ -114,10 +154,7 @@ async function aplicarEstado({ id, status, timestamp, errors }) {
   if (status === 'failed') {
     const motivo = (errors || []).map((e) => `${e.title || e.message} (código ${e.code})`).join('; ') || 'sin detalle';
     await msg.update({ estado: 'fallido', error: motivo });
-    await Alerta.create({
-      tipo: 'WhatsApp de pago no entregado',
-      detalle: `Meta no pudo entregar el aviso a ${msg.Cliente?.nombre} (${msg.telefono}) del recibo ${msg.Pago?.recibo}: ${motivo}. Llamar al cliente para confirmar el pago.`,
-    });
+    await Alerta.create(alertaNoEnviado(msg, motivo, true));
     return msg;
   }
 
@@ -132,19 +169,52 @@ async function aplicarEstado({ id, status, timestamp, errors }) {
   return msg;
 }
 
+/** Texto de un mensaje entrante: texto libre o el botón que tocó (respuesta rápida de una plantilla). */
+function textoEntrante({ type, text, button, interactive }) {
+  if (type === 'text') return text?.body || '';
+  if (type === 'button') return button?.text || button?.payload || '';
+  if (type === 'interactive') return interactive?.button_reply?.title || interactive?.list_reply?.title || '';
+  return `[${type}]`;
+}
+
+/**
+ * Si el cliente recibió la encuesta y todavía no respondió, su primer mensaje es la respuesta.
+ * Lo que no sea "Muy bien" (un "Regular", un "Mal" o un comentario) le llega al Dueño como alerta.
+ */
+async function registrarRespuestaEncuesta(cliente, texto) {
+  if (!cliente || cliente.encuestaRespuesta) return;
+  const encuesta = await MensajeWA.findOne({
+    where: { clienteId: cliente.id, plantilla: 'encuesta_postventa', estado: { [Op.in]: ['enviado', 'entregado', 'leido'] } },
+  });
+  if (!encuesta) return;
+  const respuesta = String(texto).trim().slice(0, 1000) || '[sin texto]';
+  await cliente.update({ encuestaRespuesta: respuesta, encuestaRespondidaEn: new Date() });
+  await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: 'Cliente (WhatsApp)', detalle: `Respondió la encuesta postventa: "${respuesta}".` });
+  if (respuesta.toLowerCase() !== RESPUESTA_POSITIVA.toLowerCase()) {
+    const vendedor = cliente.vendedorId ? await Usuario.findByPk(cliente.vendedorId) : null;
+    await Alerta.create({
+      tipo: 'Encuesta postventa con reclamo',
+      detalle: `${cliente.nombre} (vendedor ${vendedor?.nombre || '—'}) respondió: "${respuesta}". Llamarlo y preguntar si pagó algo fuera de Caja.`,
+    });
+  }
+}
+
 /** Guarda un mensaje que escribió el cliente (queda en su ficha). */
-async function registrarEntrante({ from, id, text, type, timestamp }) {
+async function registrarEntrante(m) {
+  const { from, id, timestamp } = m;
   const existe = await MensajeWA.findOne({ where: { waId: id } });
   if (existe) return existe; // Meta puede reenviar el mismo webhook
   const cliente = await Cliente.findOne({ where: { telefonoNormalizado: from }, order: [['updatedAt', 'DESC']] });
-  return MensajeWA.create({
-    direccion: 'entrante', telefono: from, waId: id, estado: 'recibido',
-    texto: type === 'text' ? text?.body : `[${type}]`,
+  const texto = textoEntrante(m);
+  const msg = await MensajeWA.create({
+    direccion: 'entrante', telefono: from, waId: id, estado: 'recibido', texto,
     clienteId: cliente?.id || null,
     createdAt: timestamp ? new Date(Number(timestamp) * 1000) : new Date(),
   });
+  await registrarRespuestaEncuesta(cliente, texto);
+  return msg;
 }
 
 module.exports = {
-  encolarConfirmacionPago, encolarPlantilla, procesarMensaje, procesarPendientes, iniciarProcesador, aplicarEstado, registrarEntrante,
+  encolarConfirmacionPago, encolarPlantilla, encolarBienvenida, encolarEncuesta, procesarMensaje, procesarPendientes, iniciarProcesador, aplicarEstado, registrarEntrante,
 };

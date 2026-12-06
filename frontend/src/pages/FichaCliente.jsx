@@ -219,6 +219,7 @@ export default function FichaCliente() {
               <dt>Usado</dt><dd>{cliente.tieneUsado ? <><Pill clase="p-warn">{cliente.usadoPatente}</Pill> {cliente.usadoModelo}</> : 'No entrega usado'}</dd>
               <dt>Próximo contacto</dt><dd>{cliente.proximoContacto ? `${fechaHora(cliente.proximoContacto)} · ${cliente.proximaAccion || ''}` : '—'}</dd>
               {cliente.motivoNoCompra && <><dt>No compró</dt><dd>{cliente.motivoNoCompra}</dd></>}
+              {cliente.encuestaRespuesta && <><dt>Encuesta postventa</dt><dd><Pill clase={cliente.encuestaRespuesta === 'Muy bien' ? 'p-ok' : 'p-bad'}>{cliente.encuestaRespuesta}</Pill></dd></>}
             </dl>
             <div className="acciones">
               {atiende && abierto && cliente.estado !== 'Venta informada' && <button type="button" className="btn" onClick={() => setModal('seguimiento')}>Registrar seguimiento</button>}

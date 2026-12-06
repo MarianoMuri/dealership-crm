@@ -1,0 +1,20 @@
+{
+  "name": "encuesta_postventa",
+  "language": "es_AR",
+  "category": "UTILITY",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Hola {{1}}, ¿cómo estás con tu {{2}}? En {{3}} queremos saber cómo fue tu compra.\n\n¿Cómo te atendió {{4}}? Si pagaste algún importe que no figuró en tus recibos o en el estado de cuenta, contanos respondiendo este mensaje.",
+      "example": { "body_text": [["Carla", "Strada Volcano Negro", "Concesionaria Demo", "Lucía"]] }
+    },
+    {
+      "type": "BUTTONS",
+      "buttons": [
+        { "type": "QUICK_REPLY", "text": "Muy bien" },
+        { "type": "QUICK_REPLY", "text": "Regular" },
+        { "type": "QUICK_REPLY", "text": "Mal" }
+      ]
+    }
+  ]
+}

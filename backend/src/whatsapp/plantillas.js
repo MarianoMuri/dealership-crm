@@ -43,6 +43,40 @@ function estadoCuenta({ cliente, unidad, pagado, saldo }) {
   };
 }
 
+/**
+ * Plantilla "bienvenida" (Utility): llega cuando Recepción carga al cliente. Le dice quién lo atiende
+ * y, sobre todo, que los pagos se hacen solo en Caja: así un pago "por afuera" se vuelve sospechoso para él.
+ */
+function bienvenida({ cliente, vendedor }) {
+  return {
+    nombre: 'bienvenida',
+    parametros: [
+      limpiar(cliente.nombre).split(' ')[0],          // {{1}}
+      limpiar(config.whatsapp.empresa),               // {{2}}
+      limpiar(vendedor).split(' ')[0] || 'un asesor', // {{3}}
+      limpiar(config.whatsapp.telefonoAdministracion) || 'Administración', // {{4}}
+    ],
+  };
+}
+
+/**
+ * Plantilla "encuesta_postventa" (Utility, con 3 botones de respuesta rápida): días después de la entrega.
+ * Cualquier respuesta que no sea "Muy bien" genera una alerta para el Dueño.
+ */
+function encuestaPostventa({ cliente, unidad, vendedor }) {
+  return {
+    nombre: 'encuesta_postventa',
+    parametros: [
+      limpiar(cliente.nombre).split(' ')[0],          // {{1}}
+      limpiar(unidad),                                // {{2}}
+      limpiar(config.whatsapp.empresa),               // {{3}}
+      limpiar(vendedor).split(' ')[0] || 'tu asesor', // {{4}}
+    ],
+  };
+}
+
+const RESPUESTA_POSITIVA = 'Muy bien';
+
 function cuerpoPlantilla({ nombre, parametros }) {
   return {
     name: nombre,
@@ -54,4 +88,6 @@ function cuerpoPlantilla({ nombre, parametros }) {
   };
 }
 
-module.exports = { confirmacionPago, estadoCuenta, cuerpoPlantilla, pesos };
+module.exports = {
+  confirmacionPago, estadoCuenta, bienvenida, encuestaPostventa, RESPUESTA_POSITIVA, cuerpoPlantilla, pesos,
+};
