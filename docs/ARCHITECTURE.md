@@ -352,3 +352,21 @@ El modelo (API de Mensajes de Claude, con tool use) solo puede actuar mediante h
 - **La novedad del seguimiento sale de datos reales** (lo que hay en stock o lo que acaba de entrar), nunca la inventa la IA.
 - **Cuando entra una unidad** que coincide con lo que buscaba alguien (incluidos los dormidos), se le adelanta el seguimiento con esa novedad, una sola vez por unidad.
 - **Baja:** "no quiero comprar" cierra el contacto con el motivo; "no me escriban más" lo marca para no contactar y no recibe seguimientos.
+
+## IA para el equipo
+
+### 45. Respuestas con forma fija
+Las funciones de IA para el equipo obligan al modelo a contestar con una herramienta `responder` que tiene un esquema JSON (`tool_choice`). El resultado siempre es un objeto válido, sin parsear texto libre. Todas comparten la misma regla: usar solo los datos que se le pasan y decir "no sé" antes que inventar.
+
+### 46. Cada función tiene un camino sin IA
+Sin clave, o con las funciones apagadas por Gerencia, el sistema funciona igual que antes: el resumen diario sale con los datos en limpio, la encuesta alerta todo lo que no es "Muy bien", y las pantallas esconden los botones de IA. Si la IA falla, se usa el mismo camino.
+
+### 47. Qué hace cada una
+- **Resumen diario (a las 8, por mail al Dueño y Gerencia):** pagos, ventas, clientes nuevos, actividad del asistente y alertas del día anterior, con lo que hay que mirar primero. Se guarda uno por día y no se manda dos veces.
+- **Encuesta postventa:** separa "conforme" de "reclamo", y un reclamo común de un **posible pago fuera de Caja**, que genera una alerta propia.
+- **Mensajes de clientes que atiende una persona:** cada mensaje queda en la agenda del vendedor con un resumen. Si el cliente habla de pagarle a alguien por fuera de Caja, alerta al Dueño.
+- **Señales por vendedor:** compara a cada vendedor con el resto en los últimos 90 días (usados que no entran, tomas contra mercado, descuentos, pagos de terceros, tiempo de primer contacto). Habla de señales, no de culpables.
+- **Ayuda para el vendedor:** resumen de la ficha, próximo paso y un mensaje de WhatsApp listo, con el stock que coincide. No se manda el teléfono del cliente.
+- **Documentos con foto:** lee cédula, título, 08 o DNI y completa el alta del usado. La foto no se guarda: solo viaja a la IA.
+- **Toma sugerida:** rango de toma y venta con el precio de mercado y las operaciones propias (toma, publicación, venta y días). Sin datos suficientes, no da números.
+- **Preguntas en lenguaje común:** el modelo solo tiene consultas de lectura y agregadas (ventas, pagos, clientes, stock, descuentos, alertas, comisiones, vendedores). No puede modificar nada, y cada pregunta queda en el historial.

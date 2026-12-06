@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- IA para el equipo: resumen diario por mail, análisis de la encuesta postventa, lectura de mensajes de clientes, señales por vendedor, ayuda para el vendedor, lectura de documentos con foto, toma sugerida y preguntas en lenguaje común. Todo con un camino sin IA.
 - Asistente de ventas por WhatsApp con IA (Claude): atiende 24 h, califica con puntaje, asesora con stock real, fotos y financiación, ofrece alternativas del mismo segmento, deriva a un vendedor y hace seguimiento hasta la venta o el pase a "Dormido".
 - Líneas de financiación que carga Gerencia, con simulador.
 - Pantalla Asistente IA y conversación de WhatsApp en la ficha del cliente, con respuesta desde el CRM.

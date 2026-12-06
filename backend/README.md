@@ -25,7 +25,7 @@ Meta ─► webhook ─► enviado / entregado / leído / fallido ─► ficha d
 ```bash
 npm install
 cp .env.example .env        # completar JWT_SECRET; WA_SIMULAR=true para probar sin número
-npm test                    # 163 tests (157 en SQLite; concurrencia, trigger del historial y migraciones corren en PostgreSQL)
+npm test                    # 181 tests (175 en SQLite; concurrencia, trigger del historial y migraciones corren en PostgreSQL)
 npm run migrar              # aplica las migraciones pendientes (el servidor también lo hace al arrancar)
 npm run datos-demo          # opcional, base vacía: un usuario por rol, stock y clientes de prueba
 npm run dev
@@ -92,6 +92,12 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 | GET | `/api/asistente/clientes/:id/conversacion` | Su vendedor, Gerencia | Mensajes de WhatsApp y calificación |
 | POST | `/api/asistente/clientes/:id/whatsapp` | Su vendedor, Gerencia | Responder por WhatsApp (dentro de las 24 h) |
 | GET/POST/PUT | `/api/asistente/financiacion` | Ver: todos · Cambiar: Gerencia | Líneas de financiación y simulador |
+| GET/POST | `/api/ia/resumen-diario` | Gerente, Dueño | Último resumen diario o generarlo ahora |
+| GET | `/api/ia/patrones` | Gerente, Dueño | Señales por vendedor (IA) |
+| POST | `/api/ia/clientes/:id/ayuda` | Su vendedor, Gerencia | Resumen, próximo paso y mensaje sugerido |
+| POST | `/api/ia/documento` | Usados, Admin, Recepción, Gerencia | Lee cédula, título, 08 o DNI (foto, no se guarda) |
+| POST | `/api/ia/precio-toma` | Usados, Gerencia | Rango de toma sugerido |
+| POST | `/api/ia/preguntar` | Gerente, Dueño | Preguntas en lenguaje común |
 | GET | `/api/reportes/{ventas,pagos,clientes,stock}.xlsx?mes=AAAA-MM` | Gerente, Dueño | Reportes en Excel (cada descarga queda en el historial) |
 | PUT | `/api/comisiones/porcentaje` | Dueño | Cambiar el % (rige para lo que se facture desde ese momento) |
 | GET | `/api/usuarios` | Dueño, Gerente | Listado y roles que puede asignar |

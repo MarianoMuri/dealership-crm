@@ -55,7 +55,7 @@
 - Seguimientos a los 2, 5, 10, 17 y 25 días; "Dormido" a los 30; reactivación si escribe o si entra lo que busca
 - Pantallas: Asistente IA (ajustes y conversaciones), Financiación (líneas y simulador), conversación en la ficha del cliente
 
-## Sprint 9 · Más IA
+## Sprint 9 · IA para el equipo ✅
 - Resumen diario para el dueño
 - Análisis de la respuesta de la encuesta postventa
 - Patrones raros por vendedor
