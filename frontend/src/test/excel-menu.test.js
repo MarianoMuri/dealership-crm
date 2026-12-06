@@ -22,7 +22,8 @@ describe('importación de Excel', () => {
 
 describe('menú por rol', () => {
   test('cada rol ve solo sus secciones', () => {
-    expect(seccionesDe('vendedor').map((s) => s.ruta)).toEqual(['/tablero', '/clientes', '/stock', '/comisiones']);
+    expect(seccionesDe('vendedor').map((s) => s.ruta)).toEqual(['/tablero', '/clientes', '/stock', '/peritajes', '/comisiones']);
+    expect(seccionesDe('usados').map((s) => s.ruta)).toEqual(['/clientes', '/stock', '/peritajes']);
     expect(seccionesDe('caja').map((s) => s.ruta)).toEqual(['/clientes', '/stock', '/caja']);
     expect(puedeVer('vendedor', '/auditoria')).toBe(false);
     expect(puedeVer('duenio', '/usuarios')).toBe(true);

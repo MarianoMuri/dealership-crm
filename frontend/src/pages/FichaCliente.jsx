@@ -7,6 +7,7 @@ import { desdeInputFecha, esJefe, fechaHora, paraInputFecha, pesos } from '../li
 import { Campo, Cargando, ErrorMsg, Modal, Pill, useAviso } from '../components/ui';
 import Conversacion from '../components/Conversacion';
 import AyudaVendedor from '../components/AyudaVendedor';
+import { PeritajesCliente } from './Peritajes';
 
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
 const CON_UNIDAD = ['Reservado', 'Vendido', 'Entregado'];
@@ -236,6 +237,9 @@ export default function FichaCliente() {
             {cliente.estado === 'Venta informada' && <div className="lock">Pendiente de seña en Caja. Hasta que no se paga en Caja, la unidad no queda reservada.</div>}
           </div>
           {ia.datos?.disponible && atiende && <AyudaVendedor key={`ia${version}`} clienteId={cliente.id} puedeEnviar={jefe || esSuyo} avisar={avisar} onEnviado={() => setVersion((v) => v + 1)} />}
+          {(cliente.tieneUsado || usuario.rol === 'usados') && (jefe || usuario.rol === 'usados' || (usuario.rol === 'vendedor' && esSuyo)) && (
+            <PeritajesCliente key={`per${version}`} cliente={cliente} puedePeritar={jefe || usuario.rol === 'usados'} />
+          )}
           {conUnidad && !['recepcion', 'usados'].includes(usuario.rol) && (
             <EstadoCuenta key={`ec${version}`} clienteId={cliente.id} avisar={avisar} puedeEnviar={jefe || ['admin', 'caja'].includes(usuario.rol)} />
           )}

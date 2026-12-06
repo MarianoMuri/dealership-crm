@@ -4,6 +4,7 @@ export const SECCIONES = [
   { ruta: '/tablero', titulo: 'Tablero', roles: ['vendedor', 'gerente', 'duenio'] },
   { ruta: '/clientes', titulo: 'Clientes', roles: ['vendedor', 'recepcion', 'gerente', 'duenio', 'caja', 'admin', 'usados'] },
   { ruta: '/stock', titulo: 'Stock', roles: ['vendedor', 'recepcion', 'gerente', 'duenio', 'caja', 'admin', 'usados'] },
+  { ruta: '/peritajes', titulo: 'Peritajes', roles: ['usados', 'gerente', 'duenio', 'vendedor'] },
   { ruta: '/asistente', titulo: 'Asistente IA', roles: ['gerente', 'duenio'] },
   { ruta: '/caja', titulo: 'Caja', roles: ['caja', 'admin', 'gerente', 'duenio'] },
   { ruta: '/financiacion', titulo: 'Financiación', roles: ['gerente', 'duenio'] },
