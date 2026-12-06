@@ -34,6 +34,17 @@ const config = {
     bloqueoMinutos: Number(process.env.LOGIN_BLOQUEO_MINUTOS || 15),
   },
 
+  // Asistente de ventas por WhatsApp (IA). Sin ANTHROPIC_API_KEY queda apagado.
+  ia: {
+    apiKey: process.env.ANTHROPIC_API_KEY || '',
+    modelo: process.env.IA_MODELO || 'claude-sonnet-5-5', // Gerencia lo puede cambiar desde el sistema
+    // Días desde el último mensaje del cliente en que sale cada seguimiento, y a los cuántos pasa a "Dormido"
+    seguimientos: (process.env.IA_SEGUIMIENTOS || '2,5,10,17,25').split(',').map(Number).filter((n) => n > 0),
+    dormidoDias: Number(process.env.IA_DORMIDO_DIAS || 30),
+    maxRespuestasHora: Number(process.env.IA_MAX_RESPUESTAS_HORA || 20), // por cliente: corta abusos y costos
+    esperaMs: Number(process.env.IA_ESPERA_MS ?? 4000), // junta mensajes seguidos del cliente en una sola respuesta
+  },
+
   mail: {
     proveedor: process.env.MAIL_PROVEEDOR || '', // 'resend' o vacío (consola)
     resendApiKey: process.env.RESEND_API_KEY || '',

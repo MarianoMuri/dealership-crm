@@ -6,7 +6,8 @@ const sequelize = config.databaseUrl
   : new Sequelize({ dialect: 'sqlite', storage: ':memory:', logging: false });
 
 const ORIGENES = ['Salón', 'WhatsApp', 'Web', 'Teléfono', 'Referido'];
-const ESTADOS_CLIENTE = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada', 'Reservado', 'Vendido', 'Entregado', 'No compró'];
+// 'Dormido': el asistente lo trabajó y dejó de responder. No se borra: se reactiva si vuelve a escribir.
+const ESTADOS_CLIENTE = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada', 'Reservado', 'Vendido', 'Entregado', 'No compró', 'Dormido'];
 const MOTIVOS_NO_COMPRA = ['Precio', 'Compró en otra agencia', 'No le aprobaron la financiación', 'Vendió su usado por su cuenta', 'Ya no responde', 'Postergó la compra', 'Otro'];
 
 const Cliente = sequelize.define('Cliente', {
@@ -25,6 +26,17 @@ const Cliente = sequelize.define('Cliente', {
   motivoNoCompra: { type: DataTypes.STRING },
   encuestaRespuesta: { type: DataTypes.TEXT }, // primera respuesta a la encuesta postventa
   encuestaRespondidaEn: { type: DataTypes.DATE },
+  // Asistente de ventas por WhatsApp. null = el cliente lo cargó Recepción (el asistente no interviene).
+  asistente: { type: DataTypes.ENUM('ia', 'vendedor', 'apagado') },
+  puntaje: { type: DataTypes.INTEGER }, // 0 a 100: qué tan listo está para comprar
+  puntajeMotivo: { type: DataTypes.TEXT },
+  calificacion: { type: DataTypes.JSON }, // { busca, formaPago, usado: { modelo, anio, km }, plazo, notas }
+  resumenIA: { type: DataTypes.TEXT }, // lo que recibe el vendedor al derivarlo
+  ultimoMensajeEn: { type: DataTypes.DATE }, // último mensaje del cliente: abre la ventana de 24 h de WhatsApp
+  seguimientosIA: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  proximoSeguimientoIA: { type: DataTypes.DATE },
+  derivadoEn: { type: DataTypes.DATE },
+  noContactar: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, // pidió que no le escriban más
   asignadoEn: { type: DataTypes.DATE },
   primerContactoEn: { type: DataTypes.DATE },
   proximoContacto: { type: DataTypes.DATE },
@@ -68,6 +80,8 @@ const MensajeWA = sequelize.define('MensajeWA', {
   intentos: { type: DataTypes.INTEGER, defaultValue: 0 },
   proximoIntento: { type: DataTypes.DATE },
   error: { type: DataTypes.TEXT },
+  autor: { type: DataTypes.STRING }, // 'Asistente' o el nombre de quien escribió (mensajes libres)
+  mediaId: { type: DataTypes.STRING }, // imagen que mandó el cliente
   enviadoEn: { type: DataTypes.DATE },
   entregadoEn: { type: DataTypes.DATE },
   leidoEn: { type: DataTypes.DATE },
@@ -156,6 +170,21 @@ const Configuracion = sequelize.define('Configuracion', {
 // ---------- Caja ----------
 const ETAPAS_FINANCIACION = ['Carpeta en armado', 'Enviada a la entidad', 'Aprobada', 'Prenda firmada', 'Liquidada'];
 const TIPOS_FINANCIACION = ['Crédito prendario', 'Plan de ahorro', 'Leasing'];
+
+// Líneas de financiación que ofrece la concesionaria. Las carga y actualiza Gerencia (las tasas cambian seguido).
+// El asistente simula cuotas con estas líneas, siempre "sujeto a aprobación".
+const LineaFinanciacion = sequelize.define('LineaFinanciacion', {
+  nombre: { type: DataTypes.STRING, allowNull: false }, // ej. "Prendario Banco X 24 meses"
+  tipo: { type: DataTypes.ENUM(...TIPOS_FINANCIACION), allowNull: false },
+  entidad: { type: DataTypes.STRING, allowNull: false },
+  tna: { type: DataTypes.DECIMAL(6, 2), allowNull: false }, // tasa nominal anual en %
+  cuotasMax: { type: DataTypes.INTEGER, allowNull: false },
+  porcentajeMax: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 70 }, // % máximo del valor que financia
+  aplicaA: { type: DataTypes.ENUM('0km', 'usado', 'ambos'), allowNull: false, defaultValue: 'ambos' },
+  activa: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  notas: { type: DataTypes.STRING },
+  actualizadaPor: { type: DataTypes.STRING },
+}, { tableName: 'lineas_financiacion' });
 
 // El vendedor pide; Gerencia o el Dueño aprueban. Solo los aprobados se descuentan del precio.
 const Descuento = sequelize.define('Descuento', {
@@ -332,6 +361,6 @@ module.exports = {
   ESTADOS_0KM, ESTADOS_USADO, TITULAR_08, ORIGEN_USADO,
   Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
   Unidad, Usado, CambioPrecio, Gasto, Foto,
-  Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION,
+  Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, LineaFinanciacion,
   Documento, Configuracion,
 };
