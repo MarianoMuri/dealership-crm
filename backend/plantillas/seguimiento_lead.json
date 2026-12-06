@@ -1,0 +1,13 @@
+{
+  "name": "seguimiento_lead",
+  "language": "es_AR",
+  "category": "MARKETING",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Hola {{1}}, te escribimos de {{2}}. {{3}}\n\n¿Querés que te pase opciones, fotos o una simulación de financiación? Respondé este mensaje y seguimos.",
+      "example": { "body_text": [["Carla", "Concesionaria Demo", "Entró un usado Sedán 1.8 2020 que puede interesarte, a $14.700.000."]] }
+    },
+    { "type": "FOOTER", "text": "Si no querés recibir más mensajes, respondé BAJA." }
+  ]
+}

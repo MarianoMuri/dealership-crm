@@ -158,6 +158,7 @@ async function recibir0km(id, r, actor) {
     if (danios || !r.llaves || !r.kit) {
       await Alerta.create({ tipo: 'Recepción de 0km con observaciones', detalle: `${describir('0km', u)}: ${[danios && `daños (${danios})`, !r.llaves && 'faltan llaves', !r.kit && 'falta el kit'].filter(Boolean).join(', ')}. Recibió ${actor.nombre}.` }, { transaction });
     }
+    if (!danios) avisarAlAsistente('0km', u.id, transaction);
   });
   return u;
 }
@@ -206,8 +207,15 @@ async function altaUsado(r, actor) {
   });
 }
 
+/** Al quedar disponible una unidad, el asistente avisa a los clientes que buscaban algo así (después de confirmar). */
+function avisarAlAsistente(tipo, id, transaction) {
+  const avisar = () => require('../asistente/seguimiento').avisarIngresoStock(tipo, id).catch((e) => console.error('[asistente] aviso de stock:', e));
+  if (transaction) transaction.afterCommit(avisar); else avisar();
+}
+
 async function pasarAStock(u, actor, transaction) {
   await u.update({ estado: 'En stock', ingresoEn: new Date() }, { transaction });
+  avisarAlAsistente('usado', u.id, transaction);
   await Auditoria.create({ usuario: actor.nombre, area: 'Stock', accion: 'Ingreso de usado', detalle: `${describir('usado', u)} · a nombre de ${titularTexto(u)} · ${u.fotos} foto(s)` }, { transaction });
 }
 
