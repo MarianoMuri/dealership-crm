@@ -1,12 +1,14 @@
 const config = require('../config');
 
-class ErrorIA extends Error {}
+class ErrorIA extends Error {
+  constructor(mensaje) { super(mensaje); this.name = 'ErrorIA'; }
+}
 
 /**
  * Llama a la API de Mensajes de Claude (sin SDK: menos dependencias y fácil de simular en tests).
  * Reintenta ante 429, 5xx y 529 (sobrecarga). El system prompt va con caché: se paga una sola vez por ventana.
  */
-async function llamarClaude({ system, messages, tools, maxTokens = 800, modelo }, { fetchImpl = globalThis.fetch, intentos = 3, pausaMs = 1000 } = {}) {
+async function llamarClaude({ system, messages, tools, toolChoice, maxTokens = 800, modelo }, { fetchImpl = globalThis.fetch, intentos = 3, pausaMs = 1000 } = {}) {
   if (!config.ia.apiKey) throw new ErrorIA('Falta ANTHROPIC_API_KEY.');
   const cuerpo = {
     model: modelo || config.ia.modelo,
@@ -14,6 +16,7 @@ async function llamarClaude({ system, messages, tools, maxTokens = 800, modelo }
     system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
     messages,
     ...(tools?.length ? { tools } : {}),
+    ...(toolChoice ? { tool_choice: toolChoice } : {}),
   };
   let ultimo;
   for (let i = 1; i <= intentos; i += 1) {
