@@ -39,6 +39,35 @@ services:
         value: simulado      # 'arca' cuando esté el certificado digital
       - key: PUNTO_VENTA
         sync: false
+      - key: MAIL_PROVEEDOR
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_REMITENTE
+        sync: false          # ej. CRM Concesionaria <no-reply@tudominio.com> (dominio verificado en Resend)
+      - key: MAIL_RESPONDER_A
+        sync: false
+
+  # Backup diario: copia la base por la red interna, la cifra y la sube a Google Drive.
+  - type: cron
+    name: dealership-crm-backup
+    runtime: docker
+    dockerfilePath: ./backup/Dockerfile
+    dockerContext: ./backup
+    schedule: "0 6 * * *"    # 06:00 UTC = 03:00 en Argentina
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dealership-crm-db
+          property: connectionString
+      - key: BACKUP_PASSPHRASE
+        sync: false          # guardarla también en un gestor de contraseñas: sin ella no se abre ninguna copia
+      - key: GDRIVE_CLIENT_ID
+        sync: false
+      - key: GDRIVE_CLIENT_SECRET
+        sync: false
+      - key: GDRIVE_REFRESH_TOKEN
+        sync: false
 
 databases:
   - name: dealership-crm-db

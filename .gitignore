@@ -4,3 +4,4 @@ coverage/
 .DS_Store
 uploads/
 backend/uploads/
+__pycache__/
