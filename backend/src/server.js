@@ -4,6 +4,7 @@ const { iniciarProcesador } = require('./whatsapp/servicio');
 const { prepararBase } = require('./migraciones');
 const { iniciarSeguimientos } = require('./asistente/seguimiento');
 const { responderPendientes } = require('./asistente/agente');
+const { iniciarResumenDiario } = require('./ia/antifraude');
 
 if (!config.auth.jwtSecret || config.auth.jwtSecret.length < 32) {
   console.error('Falta JWT_SECRET (mínimo 32 caracteres). Generalo con: node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'hex\'))"');
@@ -14,6 +15,7 @@ if (!config.auth.jwtSecret || config.auth.jwtSecret.length < 32) {
   // PostgreSQL: aplica las migraciones pendientes. SQLite (desarrollo rápido): sync.
   await prepararBase();
   iniciarProcesador(); // cada minuto reintenta los WhatsApp pendientes
+  iniciarResumenDiario(); // a partir de las 8: resumen de ayer por mail al Dueño y Gerencia
   iniciarSeguimientos(); // cada 15 minutos: seguimientos del asistente y pase a "Dormido"
   setInterval(() => responderPendientes().catch((e) => console.error('[asistente]', e)), 5 * 60 * 1000).unref();
   crearApp().listen(config.port, () => {

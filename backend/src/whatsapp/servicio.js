@@ -7,6 +7,7 @@ const {
 } = require('./plantillas');
 const { enviarPlantilla } = require('./cliente');
 const asistente = require('../asistente/agente');
+const { analizarEncuesta, leerEntrante } = require('../ia/antifraude');
 
 const minutos = (n) => n * 60 * 1000;
 
@@ -175,21 +176,35 @@ function textoEntrante({ type, text, button, interactive, image }) {
  * Lo que no sea "Muy bien" (un "Regular", un "Mal" o un comentario) le llega al Dueño como alerta.
  */
 async function registrarRespuestaEncuesta(cliente, texto) {
-  if (!cliente || cliente.encuestaRespuesta) return;
+  if (!cliente || cliente.encuestaRespuesta) return false;
   const encuesta = await MensajeWA.findOne({
     where: { clienteId: cliente.id, plantilla: 'encuesta_postventa', estado: { [Op.in]: ['enviado', 'entregado', 'leido'] } },
   });
-  if (!encuesta) return;
+  if (!encuesta) return false;
   const respuesta = String(texto).trim().slice(0, 1000) || '[sin texto]';
   await cliente.update({ encuestaRespuesta: respuesta, encuestaRespondidaEn: new Date() });
   await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: 'Cliente (WhatsApp)', detalle: `Respondió la encuesta postventa: "${respuesta}".` });
-  if (respuesta.toLowerCase() !== RESPUESTA_POSITIVA.toLowerCase()) {
-    const vendedor = cliente.vendedorId ? await Usuario.findByPk(cliente.vendedorId) : null;
+  if (respuesta.toLowerCase() === RESPUESTA_POSITIVA.toLowerCase()) return true;
+
+  // Con IA se separa un reclamo grave (pago fuera de Caja) de una queja común, y un comentario conforme no alerta.
+  const analisis = await analizarEncuesta(respuesta);
+  if (analisis?.conforme && !analisis.pagoFueraDeCaja) {
+    await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: 'IA', detalle: `Encuesta: conforme (${analisis.resumen}).` });
+    return true;
+  }
+  const vendedor = cliente.vendedorId ? await Usuario.findByPk(cliente.vendedorId) : null;
+  const quien = `${cliente.nombre} (vendedor ${vendedor?.nombre || '—'})`;
+  if (analisis?.pagoFueraDeCaja) {
+    await Alerta.create({ tipo: 'Posible pago fuera de Caja', detalle: `${quien} respondió la encuesta: "${respuesta}". Gravedad ${analisis.gravedad}: ${analisis.resumen}. Llamarlo hoy.` });
+  } else {
     await Alerta.create({
       tipo: 'Encuesta postventa con reclamo',
-      detalle: `${cliente.nombre} (vendedor ${vendedor?.nombre || '—'}) respondió: "${respuesta}". Llamarlo y preguntar si pagó algo fuera de Caja.`,
+      detalle: analisis
+        ? `${quien} respondió: "${respuesta}". ${analisis.categoria}, gravedad ${analisis.gravedad}: ${analisis.resumen}.`
+        : `${quien} respondió: "${respuesta}". Llamarlo y preguntar si pagó algo fuera de Caja.`,
     });
   }
+  return true;
 }
 
 /**
@@ -208,8 +223,9 @@ async function registrarEntrante(m, opciones = {}) {
     clienteId: cliente?.id || null,
     createdAt: timestamp ? new Date(Number(timestamp) * 1000) : new Date(),
   });
-  await registrarRespuestaEncuesta(cliente, texto);
+  const eraEncuesta = await registrarRespuestaEncuesta(cliente, texto);
   if (cliente?.asistente === 'ia') asistente.programar(cliente.id, opciones);
+  else if (cliente && !eraEncuesta) await leerEntrante(cliente, texto, opciones); // lo atiende una persona: se lo ordena la IA
   return msg;
 }
 

@@ -102,9 +102,12 @@ describe('asistente de ventas por WhatsApp', () => {
     const c = await Cliente.findOne({ where: { telefonoNormalizado: TEL } });
     expect(c).toMatchObject({ asistente: 'vendedor', vendedorId: lucas.u.id, estado: 'Próximo a vender', resumenIA: expect.stringContaining('paga contado') });
     expect(await Evento.findOne({ where: { clienteId: c.id, detalle: { [require('sequelize').Op.like]: 'Derivado a Lucas Gómez%' } } })).toBeTruthy();
-    // El cliente vuelve a escribir: ya no contesta la IA
+    // El cliente vuelve a escribir: ya no contesta el asistente (la IA solo clasifica el mensaje para el vendedor)
+    const enviadosAntes = textosEnviados().length;
     await webhook([msg('¿Me confirman?')]);
-    expect(pedidosClaude).toHaveLength(3);
+    expect(pedidosClaude).toHaveLength(4);
+    expect(pedidosClaude[3].tool_choice).toEqual({ type: 'tool', name: 'responder' });
+    expect(textosEnviados()).toHaveLength(enviadosAntes);
   });
 
   test('sin stock: avisa al equipo (queda un vendedor responsable) y el asistente sigue', async () => {

@@ -186,6 +186,16 @@ const LineaFinanciacion = sequelize.define('LineaFinanciacion', {
   actualizadaPor: { type: DataTypes.STRING },
 }, { tableName: 'lineas_financiacion' });
 
+// Resumen diario para el Dueño (con o sin IA). Uno por día; se manda por mail a la mañana.
+const ResumenDiario = sequelize.define('ResumenDiario', {
+  fecha: { type: DataTypes.DATEONLY, primaryKey: true },
+  texto: { type: DataTypes.TEXT, allowNull: false },
+  datos: { type: DataTypes.JSON },
+  conIA: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  enviado: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  generadoPor: { type: DataTypes.STRING },
+}, { tableName: 'resumenes_diarios' });
+
 // El vendedor pide; Gerencia o el Dueño aprueban. Solo los aprobados se descuentan del precio.
 const Descuento = sequelize.define('Descuento', {
   monto: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
@@ -361,6 +371,6 @@ module.exports = {
   ESTADOS_0KM, ESTADOS_USADO, TITULAR_08, ORIGEN_USADO,
   Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
   Unidad, Usado, CambioPrecio, Gasto, Foto,
-  Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, LineaFinanciacion,
+  Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, LineaFinanciacion, ResumenDiario,
   Documento, Configuracion,
 };
