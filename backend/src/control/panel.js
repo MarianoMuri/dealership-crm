@@ -141,4 +141,6 @@ async function comisiones(actor, mes) {
   return { mes, porcentajeActual: await porcentajeComision(), total, porVendedor: Object.values(porVendedor), detalle: filas };
 }
 
-module.exports = { panel, resolverAlerta, auditoria, porcentajeComision, cambiarPorcentaje, comisiones, pesos };
+module.exports = {
+  panel, resolverAlerta, auditoria, porcentajeComision, cambiarPorcentaje, comisiones, pesos, rangoMes,
+};

@@ -110,3 +110,24 @@ export async function logout() {
 
 /** URL absoluta de un recurso de la API (por ejemplo, los links firmados de las fotos). */
 export const urlApi = (ruta) => `${BASE}${ruta}`;
+
+/** Descarga un archivo de la API (por ejemplo, un reporte en Excel) con la sesión actual. */
+export async function descargar(ruta, query, nombre, reintento = true) {
+  const url = new URL(`${BASE}${ruta}`, window.location.origin);
+  if (query) for (const [k, v] of Object.entries(query)) if (v) url.searchParams.set(k, v);
+  const res = await fetch(BASE ? url.toString() : url.pathname + url.search, { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} })
+    .catch(() => { throw new ErrorApi('No hay conexión con el servidor.', 0); });
+  if (res.status === 401 && reintento && await renovar()) return descargar(ruta, query, nombre, false);
+  if (!res.ok) {
+    const datos = await leer(res).catch(() => null);
+    throw new ErrorApi(datos?.error || `Error ${res.status}`, res.status, datos);
+  }
+  const blob = await res.blob();
+  const enlace = document.createElement('a');
+  enlace.href = URL.createObjectURL(blob);
+  enlace.download = nombre;
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+}

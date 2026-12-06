@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { api, borrarSesion, guardarSesion, haySesionGuardada, login, logout } from '../lib/api';
+import { api, borrarSesion, descargar, guardarSesion, haySesionGuardada, login, logout } from '../lib/api';
 
 const respuesta = (status, cuerpo) => ({
   status, ok: status >= 200 && status < 300,
@@ -70,5 +70,24 @@ describe('cliente de la API', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
     await logout();
     expect(haySesionGuardada()).toBe(false);
+  });
+
+  test('descargar baja el archivo con la sesión y el nombre pedido', async () => {
+    guardarSesion({ accessToken: 'A', refreshToken: 'R' });
+    const fetch = vi.fn().mockResolvedValue({ status: 200, ok: true, headers: { get: () => 'application/vnd.ms-excel' }, blob: async () => new Blob(['x']) });
+    vi.stubGlobal('fetch', fetch);
+    URL.createObjectURL = vi.fn(() => 'blob:1');
+    URL.revokeObjectURL = vi.fn();
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function guardar() { this.dataset.bajado = this.download; });
+    await descargar('/api/reportes/ventas.xlsx', { mes: '2026-12' }, 'ventas-2026-12.xlsx');
+    expect(fetch.mock.calls[0][0]).toBe('/api/reportes/ventas.xlsx?mes=2026-12');
+    expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer A');
+    expect(clic.mock.contexts[0].download).toBe('ventas-2026-12.xlsx');
+  });
+
+  test('descargar muestra el error de la API', async () => {
+    guardarSesion({ accessToken: 'A', refreshToken: 'R' });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respuesta(403, { error: 'Solo Gerencia y el Dueño exportan reportes.' })));
+    await expect(descargar('/api/reportes/stock.xlsx', null, 'stock.xlsx')).rejects.toMatchObject({ status: 403, message: 'Solo Gerencia y el Dueño exportan reportes.' });
   });
 });

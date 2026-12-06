@@ -3,6 +3,7 @@ import { api } from '../lib/api';
 import { useAccion, useDatos } from '../lib/hooks';
 import { fechaHora, pesos } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Kpi, Modal, Pill, Tabla, useAviso } from '../components/ui';
+import Reportes from '../components/Reportes';
 
 /** Panel del Dueño y Gerencia: alertas abiertas e indicadores por vendedor. */
 export default function Panel() {
@@ -47,6 +48,8 @@ export default function Panel() {
             { titulo: 'Descuentos', num: true, render: (i) => pesos(i.descuentosAprobados) },
           ]} />
       </div>
+
+      <Reportes />
 
       <div className="card">
         <div className="barra" style={{ marginBottom: 6 }}>
