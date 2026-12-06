@@ -308,6 +308,40 @@ const Gasto = sequelize.define('Gasto', {
 }, { tableName: 'gastos', updatedAt: false });
 
 // Fotos de los usados: el archivo va al almacenamiento; en la base, la referencia. No se borran.
+// Peritaje de un usado: lo hace el perito (sector Usados) y no lleva precios.
+// La toma la cotiza Gerencia con el valor de la guía (ACARA) menos el % que define; el vendedor ve solo la toma final.
+const ESTADOS_PERITAJE = ['Pendiente de cotización', 'Cotizado', 'Tomado', 'No tomado'];
+const VTV = ['Vigente', 'Vencida', 'No tiene'];
+const CUBIERTAS = ['Buenas', 'Regulares', 'Para cambiar'];
+const Peritaje = sequelize.define('Peritaje', {
+  patente: { type: DataTypes.STRING(12), allowNull: false },
+  modelo: { type: DataTypes.STRING, allowNull: false },
+  version: { type: DataTypes.STRING },
+  anio: { type: DataTypes.INTEGER, allowNull: false },
+  km: { type: DataTypes.INTEGER, allowNull: false },
+  color: { type: DataTypes.STRING },
+  vtv: { type: DataTypes.ENUM(...VTV), allowNull: false },
+  vtvVence: { type: DataTypes.DATEONLY },
+  grabadoAutopartes: { type: DataTypes.BOOLEAN, allowNull: false },
+  cubiertas: { type: DataTypes.ENUM(...CUBIERTAS), allowNull: false },
+  llaves: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+  serviceAlDia: { type: DataTypes.BOOLEAN },
+  arreglos: { type: DataTypes.JSON, allowNull: false, defaultValue: [] }, // [{ detalle, costo }]
+  observaciones: { type: DataTypes.TEXT },
+  fotos: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  estado: { type: DataTypes.ENUM(...ESTADOS_PERITAJE), allowNull: false, defaultValue: 'Pendiente de cotización' },
+  peritadoPor: { type: DataTypes.STRING, allowNull: false },
+  valorGuia: { type: DataTypes.DECIMAL(15, 2) }, // valor de la guía (ACARA u otra) que carga Gerencia
+  fuenteGuia: { type: DataTypes.STRING(40) },
+  descuentoPct: { type: DataTypes.DECIMAL(5, 2) }, // % vigente al cotizar
+  tomaSugerida: { type: DataTypes.DECIMAL(15, 2) },
+  toma: { type: DataTypes.DECIMAL(15, 2) }, // la que define Gerencia
+  cotizadoPor: { type: DataTypes.STRING },
+  cotizadoEn: { type: DataTypes.DATE },
+  motivoNoTomado: { type: DataTypes.STRING },
+}, { tableName: 'peritajes', indexes: [{ fields: ['patente'] }] });
+
+// Fotos de usados en stock y de peritajes (una de las dos referencias).
 const Foto = sequelize.define('Foto', {
   archivo: { type: DataTypes.STRING, allowNull: false }, // ruta relativa dentro del almacenamiento
   tipoMime: { type: DataTypes.STRING(20), allowNull: false },
@@ -316,9 +350,15 @@ const Foto = sequelize.define('Foto', {
   subidaPor: { type: DataTypes.STRING, allowNull: false },
 }, { tableName: 'fotos', updatedAt: false });
 
-Usado.hasMany(Foto, { foreignKey: { name: 'usadoId', allowNull: false } });
+Usado.hasMany(Foto, { foreignKey: 'usadoId' });
 Foto.belongsTo(Usado, { foreignKey: 'usadoId' });
 Usado.hasMany(Gasto, { foreignKey: { name: 'usadoId', allowNull: false } });
+Peritaje.hasMany(Foto, { foreignKey: 'peritajeId' });
+Foto.belongsTo(Peritaje, { foreignKey: 'peritajeId' });
+Cliente.hasMany(Peritaje, { foreignKey: 'clienteId' });
+Peritaje.belongsTo(Cliente, { foreignKey: 'clienteId' });
+Usado.hasOne(Peritaje, { foreignKey: 'usadoId' });
+Peritaje.belongsTo(Usado, { foreignKey: 'usadoId' });
 Gasto.belongsTo(Usado, { foreignKey: 'usadoId' });
 Cliente.hasMany(Usado, { foreignKey: 'clienteId' }); // usado entregado en parte de pago
 Usado.belongsTo(Cliente, { foreignKey: 'clienteId' });
@@ -370,7 +410,7 @@ module.exports = {
   sequelize, ROLES, ORIGENES, ESTADOS_CLIENTE, MOTIVOS_NO_COMPRA,
   ESTADOS_0KM, ESTADOS_USADO, TITULAR_08, ORIGEN_USADO,
   Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
-  Unidad, Usado, CambioPrecio, Gasto, Foto,
+  Unidad, Usado, CambioPrecio, Gasto, Foto, Peritaje, ESTADOS_PERITAJE, VTV, CUBIERTAS,
   Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, LineaFinanciacion, ResumenDiario,
   Documento, Configuracion,
 };

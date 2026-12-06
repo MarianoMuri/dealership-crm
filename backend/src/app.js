@@ -13,6 +13,7 @@ const clientes = require('./routes/clientes');
 const tablero = require('./routes/tablero');
 const stock = require('./routes/stock');
 const fotos = require('./routes/fotos');
+const peritajes = require('./routes/peritajes');
 const caja = require('./routes/caja');
 const reportes = require('./routes/reportes');
 const asistente = require('./routes/asistente');
@@ -36,6 +37,7 @@ function crearApp() {
   app.use('/api/clientes', autenticar, clientes);
   app.use('/api/tablero', autenticar, tablero);
   app.use('/api/stock', autenticar, stock);
+  app.use('/api/peritajes', autenticar, peritajes);
   app.use('/api/fotos', fotos); // links firmados: sin login, vencen solos
   app.use('/api/pagos', autenticar, pagos);
   app.use('/api/caja', autenticar, caja);

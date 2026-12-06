@@ -217,6 +217,9 @@ describe('alternativas y reglas', () => {
     expect(sys).toMatch(/Hilux → Amarok, S10/);
     expect(sys).toMatch(/un avión.*no lo trabajamos/s);
     expect(sys).not.toMatch(/pedile una foto/);
+    // La toma del usado no se cotiza por WhatsApp: hay que peritarlo en la concesionaria
+    expect(sys).toMatch(/no des ningún número, ni rango/);
+    expect(sys).toMatch(/peritar la unidad.*invitalo a venir a la concesionaria/s);
   });
 });
 

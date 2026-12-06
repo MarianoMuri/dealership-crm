@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const {
-  sequelize, Cliente, Evento, Unidad, Usado, CambioPrecio, Gasto, Foto, Alerta, Auditoria, TITULAR_08, ORIGEN_USADO,
+  sequelize, Cliente, Evento, Unidad, Usado, CambioPrecio, Gasto, Foto, Alerta, Auditoria, Peritaje, TITULAR_08, ORIGEN_USADO,
 } = require('../db');
 const fotos = require('./fotos');
 const { normalizarPatente } = require('../util/patente');
@@ -116,7 +116,8 @@ async function alta0km(r, actor) {
  * Con confirmar=false solo valida (vista previa). Con confirmar=true importa las filas sin errores, todo en una transacción.
  */
 async function importar(tipo, filas, confirmar, actor) {
-  exigir(tipo === '0km' ? actor.rol === 'admin' : actor.rol === 'usados', tipo === '0km' ? 'El alta de 0km la hace Administración.' : 'El alta de usados la hace Usados.');
+  // La carga de usados por Excel trae valores de toma: la hace Gerencia.
+  exigir(tipo === '0km' ? actor.rol === 'admin' : esJefe(actor), tipo === '0km' ? 'El alta de 0km la hace Administración.' : 'La carga de usados por Excel (con valores de toma) la hace Gerencia.');
   if (!Array.isArray(filas) || !filas.length) throw new ErrorStock('El archivo no tiene filas.');
   if (filas.length > MAX_IMPORT) throw new ErrorStock(`Máximo ${MAX_IMPORT} filas por archivo.`);
 
@@ -168,12 +169,13 @@ async function recibir0km(id, r, actor) {
 const titularTexto = (u) => (u.titular08 === 'Concesionaria' ? 'la concesionaria' : `${u.titularNombre} (${u.titular08 === 'Otro (tercero)' ? '08 a nombre de un tercero' : 'sin 08 todavía'})`);
 
 /** Todo usado nace "Pendiente de ingreso" y entra al stock cuando tiene al menos una foto subida. */
-async function crearUsado(datos, actor, { clienteId = null } = {}, transaction) {
+async function crearUsado(datos, actor, { clienteId = null, cotizadaPor = null } = {}, transaction) {
   const u = await Usado.create({
     ...datos, fotos: 0, clienteId, precio: datos.mercado, cargadoPor: actor.nombre, estado: 'Pendiente de ingreso', ingresoEn: null,
   }, { transaction });
   await CambioPrecio.create({ tipo: 'usado', unidadId: u.id, de: null, a: u.precio, motivo: 'Precio de alta (mercado)', estado: 'aplicado', pedidoPor: actor.nombre }, { transaction });
-  if (Number(datos.costo) < Number(datos.mercado) * 0.88) {
+  // Si la toma la cotizó Gerencia en un peritaje, el descuento sobre la guía es decisión suya: no se alerta.
+  if (!cotizadaPor && Number(datos.costo) < Number(datos.mercado) * 0.88) {
     await Alerta.create({ tipo: 'Toma muy por debajo del mercado', detalle: `${describir('usado', u)} tomado a ${pesos(datos.costo)} con mercado en ${pesos(datos.mercado)} (${Math.round((1 - datos.costo / datos.mercado) * 100)}% abajo). Cargó ${actor.nombre}.` }, { transaction });
   }
   if (datos.titular08 === 'Otro (tercero)') {
@@ -183,12 +185,34 @@ async function crearUsado(datos, actor, { clienteId = null } = {}, transaction) 
   return u;
 }
 
+/**
+ * Alta de un usado. El valor de toma lo define Gerencia:
+ * - Usados da de alta desde un peritaje ya cotizado (toma y valor de guía salen de ahí).
+ * - Sin peritaje, solo Gerencia o el Dueño cargan los valores a mano.
+ */
 async function altaUsado(r, actor) {
-  exigir(actor.rol === 'usados', 'El alta de usados la hace el sector Usados.');
+  exigir(esJefe(actor) || actor.rol === 'usados', 'El alta de usados la hace el sector Usados.');
+  let peritaje = null;
+  if (r.peritajeId) {
+    peritaje = await Peritaje.findByPk(r.peritajeId);
+    if (!peritaje) throw new ErrorStock('Peritaje inexistente.', 404);
+    if (peritaje.estado !== 'Cotizado') throw new ErrorStock(peritaje.estado === 'Pendiente de cotización' ? 'Falta que Gerencia cotice la toma de ese peritaje.' : `El peritaje está "${peritaje.estado}".`, 409);
+    r = {
+      ...r, patente: peritaje.patente, modelo: [peritaje.modelo, peritaje.version].filter(Boolean).join(' '), anio: peritaje.anio, km: peritaje.km,
+      color: peritaje.color, costo: Number(peritaje.toma), mercado: Number(peritaje.valorGuia), clienteId: r.clienteId || peritaje.clienteId,
+    };
+  } else {
+    exigir(esJefe(actor), 'El valor de toma lo define Gerencia: primero el peritaje y la cotización.');
+  }
   const { errores, datos } = validarUsado(r, new Set());
   if (errores.length) throw new ErrorStock(errores[0], 400, { errores });
   return sequelize.transaction(async (transaction) => {
     if ((await duplicadosUsados([datos.patente], transaction)).size) throw new ErrorStock('Esa patente ya está en stock.', 409);
+    if (peritaje) {
+      // Se toma una sola vez: si otro lo dio de alta en paralelo, no se duplica.
+      const [n] = await Peritaje.update({ estado: 'Tomado' }, { where: { id: peritaje.id, estado: 'Cotizado' }, transaction });
+      if (!n) throw new ErrorStock('Ese peritaje ya se usó.', 409);
+    }
     let clienteId = null;
     if (datos.origen === 'Parte de pago') {
       // Si viene de un cliente, se vincula: así se cierra el circuito "usado declarado → usado ingresado".
@@ -201,8 +225,9 @@ async function altaUsado(r, actor) {
         await Alerta.create({ tipo: 'Usado distinto al declarado', detalle: `${c.nombre} declaró ${c.usadoModelo} (${c.usadoPatente}) pero ingresó ${datos.modelo} (${datos.patente}).` }, { transaction });
       }
     }
-    const u = await crearUsado(datos, actor, { clienteId }, transaction);
-    await Auditoria.create({ usuario: actor.nombre, area: 'Stock', accion: 'Alta de usado', detalle: `${describir('usado', u)} · ${datos.origen} · a nombre de ${titularTexto(u)} · toma ${pesos(datos.costo)}` }, { transaction });
+    const u = await crearUsado(datos, actor, { clienteId, cotizadaPor: peritaje?.cotizadoPor }, transaction);
+    if (peritaje) await Peritaje.update({ usadoId: u.id }, { where: { id: peritaje.id }, transaction });
+    await Auditoria.create({ usuario: actor.nombre, area: 'Stock', accion: 'Alta de usado', detalle: `${describir('usado', u)} · ${datos.origen} · a nombre de ${titularTexto(u)} · toma ${pesos(datos.costo)}${peritaje ? ` (peritaje #${peritaje.id}, cotizó ${peritaje.cotizadoPor})` : ''}` }, { transaction });
     return u;
   });
 }

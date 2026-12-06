@@ -170,11 +170,13 @@ describe('8. precio de toma', () => {
   test('usa las tomas propias comparables y la relación con el mercado', async () => {
     await Usado.create({ patente: 'AC 123 BD', modelo: 'Gol Trend', anio: 2017, km: 90000, costo: 8000000, mercado: 10000000, precio: 10000000, titular08: 'Concesionaria', origen: 'Compra directa', estado: 'Vendido', precioVenta: 9800000, ingresoEn: new Date(Date.now() - 20 * 864e5), vendidoEn: new Date() });
     guion = [responder({ tomaMinima: 8200000, tomaMaxima: 8800000, ventaSugerida: 10500000, confianza: 'media', razones: ['La última toma fue el 80% del mercado'] })];
-    const r = await como(usados).post('/api/ia/precio-toma', { modelo: 'gol trend', anio: 2018, km: 85000, mercado: 10800000 });
+    const r = await como(gerente).post('/api/ia/precio-toma', { modelo: 'gol trend', anio: 2018, km: 85000, mercado: 10800000 });
     expect(r.body).toMatchObject({ tomaMinima: 8200000, confianza: 'media', comparables: 1, tomaPromedioComoPorcentajeDelMercado: 80 });
     const datos = JSON.parse(pedidos[0].messages[0].content[0].text.split('\n').slice(1).join('\n'));
     expect(datos.comparablesPropios[0]).toMatchObject({ toma: 8000000, precioVenta: 9800000, diasHastaVender: 20 });
+    // La toma la decide Gerencia: ni el vendedor ni el perito la piden
     expect((await como(lucas).post('/api/ia/precio-toma', { modelo: 'Gol' })).status).toBe(403);
+    expect((await como(usados).post('/api/ia/precio-toma', { modelo: 'Gol' })).status).toBe(403);
   });
 });
 
