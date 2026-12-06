@@ -4,6 +4,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [1.1.0] - 2026-12-05
+
+IA en ventas y en el equipo, y peritaje de usados con la toma cotizada por Gerencia.
+
 ### Agregado
 - Peritaje de usados: el perito carga km, VTV, grabado de autopartes, cubiertas, llaves, service, arreglos con costo estimado, observaciones y fotos, sin precios.
 - Cotización de la toma por Gerencia: carga el valor de la guía (ACARA u otra) y el sistema sugiere la toma con un descuento que define Gerencia (15 % por defecto). El vendedor ve la toma final en la ficha del cliente.
