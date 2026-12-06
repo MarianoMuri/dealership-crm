@@ -4,6 +4,7 @@
  * Solo funciona si todavía no hay ningún Dueño activo (después, los usuarios se crean desde el sistema).
  */
 const { sequelize, Usuario, Auditoria } = require('../src/db');
+const { prepararBase } = require('../src/migraciones');
 const { crearInvitacion } = require('../src/auth/servicio');
 const config = require('../src/config');
 
@@ -13,7 +14,7 @@ const config = require('../src/config');
     console.error('Uso: npm run crear-duenio -- "Nombre Apellido" mail@empresa.com');
     process.exit(1);
   }
-  await sequelize.sync();
+  await prepararBase();
   if (await Usuario.count({ where: { rol: 'duenio', activo: true } })) {
     console.error('Ya hay un Dueño activo. Los demás usuarios se crean desde el sistema.');
     process.exit(1);

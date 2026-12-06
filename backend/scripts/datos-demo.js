@@ -11,6 +11,7 @@ const { hashear } = require('../src/auth/claves');
 const clientes = require('../src/clientes/servicio');
 const stock = require('../src/stock/servicio');
 const caja = require('../src/caja/servicio');
+const { prepararBase } = require('../src/migraciones');
 
 const CLAVE = process.env.DEMO_CLAVE || 'Demo-Concesionaria-2026';
 const USUARIOS = [
@@ -26,7 +27,7 @@ const USUARIOS = [
 
 (async () => {
   if (config.produccion) { console.error('datos-demo no corre en producción.'); process.exit(1); }
-  await sequelize.sync();
+  await prepararBase();
   if (await Usuario.count()) { console.error('La base ya tiene usuarios: datos-demo solo corre sobre una base vacía.'); process.exit(1); }
 
   const hash = await hashear(CLAVE);

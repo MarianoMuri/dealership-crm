@@ -16,6 +16,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY backend/src ./src
 COPY backend/scripts ./scripts
 COPY backend/plantillas ./plantillas
+COPY backend/migraciones ./migraciones
 COPY --from=web /app/frontend/dist /app/frontend/dist
 # Las fotos van a un disco persistente montado en /data (ver render.yaml).
 ENV UPLOADS_DIR=/data/uploads
