@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Quitado
+- WhatsApp de bienvenida al cliente nuevo: el cliente recibe WhatsApp recién cuando paga en Caja.
+
 ### Cambiado
 - Backup: además de las copias diarias de 30 días, la primera copia de cada mes se guarda para siempre (configurable con `BACKUP_MENSUALES_ANIOS`).
 

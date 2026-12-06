@@ -3,7 +3,7 @@ const config = require('../config');
 const { MensajeWA, Alerta, Auditoria, Cliente, Pago, Evento, Usuario } = require('../db');
 const { normalizarCelularAR } = require('./telefono');
 const {
-  confirmacionPago, bienvenida, encuestaPostventa, RESPUESTA_POSITIVA, cuerpoPlantilla, pesos,
+  confirmacionPago, encuestaPostventa, RESPUESTA_POSITIVA, cuerpoPlantilla, pesos,
 } = require('./plantillas');
 const { enviarPlantilla } = require('./cliente');
 
@@ -49,14 +49,6 @@ async function encolarPlantilla({ plantilla, cliente, pagoId = null, enviarDesde
   }, { transaction });
 }
 
-/** Bienvenida al cliente nuevo: quién lo atiende y que los pagos se hacen solo en Caja. Una por cliente. */
-async function encolarBienvenida({ cliente, vendedor, transaction }) {
-  if (!config.whatsapp.bienvenida) return null;
-  const ya = await MensajeWA.findOne({ where: { clienteId: cliente.id, plantilla: 'bienvenida' }, transaction });
-  if (ya) return ya;
-  return encolarPlantilla({ plantilla: bienvenida({ cliente, vendedor: vendedor?.nombre }), cliente, transaction });
-}
-
 /** Encuesta postventa: se programa al entregar y sale a los N días. Una por cliente. */
 async function encolarEncuesta({ cliente, unidad, vendedor, transaction }) {
   if (!config.whatsapp.encuestaDias) return null;
@@ -69,7 +61,6 @@ async function encolarEncuesta({ cliente, unidad, vendedor, transaction }) {
 const ACCIONES = {
   confirmacion_pago: 'Confirmación de pago enviada',
   estado_cuenta: 'Estado de cuenta enviado',
-  bienvenida: 'Bienvenida enviada',
   encuesta_postventa: 'Encuesta postventa enviada',
 };
 
@@ -216,5 +207,5 @@ async function registrarEntrante(m) {
 }
 
 module.exports = {
-  encolarConfirmacionPago, encolarPlantilla, encolarBienvenida, encolarEncuesta, procesarMensaje, procesarPendientes, iniciarProcesador, aplicarEstado, registrarEntrante,
+  encolarConfirmacionPago, encolarPlantilla, encolarEncuesta, procesarMensaje, procesarPendientes, iniciarProcesador, aplicarEstado, registrarEntrante,
 };

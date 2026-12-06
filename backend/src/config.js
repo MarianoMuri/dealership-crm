@@ -55,8 +55,6 @@ const config = {
     // Si está en true no llama a Meta: registra el mensaje como enviado (para probar sin número)
     simular: process.env.WA_SIMULAR === 'true',
     maxIntentos: Number(process.env.WA_MAX_INTENTOS || 5),
-    // Bienvenida al cliente nuevo (WA_BIENVENIDA=false para apagarla)
-    bienvenida: process.env.WA_BIENVENIDA !== 'false',
     // Días después de la entrega en que sale la encuesta postventa (0 = no se manda)
     encuestaDias: Number(process.env.WA_ENCUESTA_DIAS ?? 3),
   },

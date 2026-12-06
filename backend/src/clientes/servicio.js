@@ -1,7 +1,6 @@
 const { Op } = require('sequelize');
 const { sequelize, Usuario, Cliente, Evento, Alerta, Auditoria, ORIGENES, MOTIVOS_NO_COMPRA } = require('../db');
 const { normalizarCelularAR } = require('../whatsapp/telefono');
-const { encolarBienvenida } = require('../whatsapp/servicio');
 const { diaLocal } = require('../util/fechas');
 
 class ErrorCliente extends Error {
@@ -85,7 +84,6 @@ async function crear(datos, actor) {
 
     await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Alta (${origen}). Asignado a ${vendedor.nombre}.${c.tieneUsado ? ` Declara usado: ${c.usadoModelo} (${c.usadoPatente}).` : ' Sin usado.'}` }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Alta de cliente', detalle: `${nombre} · ${origen} · asignado a ${vendedor.nombre}${c.tieneUsado ? ` · usado ${c.usadoPatente}` : ''}` }, { transaction });
-    await encolarBienvenida({ cliente: c, vendedor, transaction });
     c.vendedor = vendedor;
     return c;
   });

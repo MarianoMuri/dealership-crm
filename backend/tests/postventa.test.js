@@ -31,26 +31,14 @@ beforeEach(async () => {
   gerente = await crearUsuario('gerente', 'Marcelo Ríos');
   lucas = await crearUsuario('vendedor', 'Lucas Gómez');
 });
-afterEach(() => { config.whatsapp.bienvenida = true; config.whatsapp.encuestaDias = 3; });
+afterEach(() => { config.whatsapp.encuestaDias = 3; });
 afterAll(() => sequelize.close());
 
-describe('WhatsApp de bienvenida', () => {
-  test('al cargar un cliente le llega quién lo atiende y que se paga solo en Caja', async () => {
+describe('sin mensaje de bienvenida', () => {
+  test('al cargar un cliente no se le manda ningún WhatsApp', async () => {
     const r = await post(recepcion, '/api/clientes', { nombre: 'Carla Medina', telefono: '291 412-0045', origen: 'Salón', tieneUsado: false });
     expect(r.status).toBe(201);
-    const msg = await MensajeWA.findOne({ where: { plantilla: 'bienvenida' } });
-    expect(msg).toMatchObject({ estado: 'pendiente', telefono: '5492914120045', clienteId: r.body.cliente.id });
-    expect(msg.parametros.slice(0, 3)).toEqual(['Carla', 'Concesionaria Demo', 'Lucas']);
-    await procesarPendientes();
-    expect((await msg.reload()).estado).toBe('enviado');
-    const cuerpo = JSON.parse(global.fetch.mock.calls[0][1].body);
-    expect(cuerpo.template.name).toBe('bienvenida');
-  });
-
-  test('se puede apagar con WA_BIENVENIDA=false', async () => {
-    config.whatsapp.bienvenida = false;
-    await post(recepcion, '/api/clientes', { nombre: 'Carla Medina', telefono: '291 412-0045', origen: 'Salón', tieneUsado: false });
-    expect(await MensajeWA.count({ where: { plantilla: 'bienvenida' } })).toBe(0);
+    expect(await MensajeWA.count()).toBe(0);
   });
 });
 

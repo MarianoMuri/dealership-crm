@@ -15,7 +15,6 @@
 - Ingreso de clientes con asignación por turnos entre vendedores activos
 - Teléfono y usado declarado de solo lectura para el vendedor
 - Seguimientos (atrasados, hoy, próximos) y motivo obligatorio de no compra
-- Pendiente: WhatsApp de bienvenida al cliente desde el número de la empresa ("te va a atender…, los pagos solo en Caja")
 
 ## Sprint 3 · Stock ✅
 - Alta de 0km y usados: manual e importación desde Excel con validación por fila
@@ -47,7 +46,7 @@
 - Migraciones de PostgreSQL con línea base y test que compara la base migrada con los modelos
 - Mail real con Resend (invitaciones y recuperación de contraseña)
 - Backup diario cifrado a Google Drive, como trabajo programado del hosting
-- WhatsApp de bienvenida ("los pagos se hacen solo en Caja") y encuesta postventa con alerta si hay reclamo
+- Encuesta postventa por WhatsApp con alerta si hay reclamo (la bienvenida se agregó y después se quitó)
 - Reportes en Excel: ventas y comisiones, pagos, clientes y stock
 
 ## Próximo

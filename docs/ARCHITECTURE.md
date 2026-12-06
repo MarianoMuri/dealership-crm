@@ -319,8 +319,8 @@ API HTTP (sin SMTP). Clave de idempotencia por mail, así un reintento no lo dup
 ### 38. Backup diario
 Servicio aparte con cron (`backup/`): `pg_dump` por la red interna del hosting (la base no se expone), verificación de que la copia se puede leer y no está vacía, cifrado AES-256 (`openssl`, PBKDF2 con 600.000 iteraciones) y subida a Google Drive con OAuth y permiso `drive.file` (la app solo ve su propia carpeta). Retención: cada copia es la base completa con todo el historial; se guardan las diarias de 30 días y **la primera de cada mes para siempre** (configurable en años). Borra recién después de subir bien la de hoy. El script de subida usa solo la biblioteca estándar de Python y tiene test contra un Drive simulado.
 
-### 39. Bienvenida y encuesta postventa por WhatsApp
-- **Bienvenida:** al cargar el cliente le dice quién lo atiende y que **los pagos se hacen solo en Caja**, con recibo y confirmación por WhatsApp. Así un pago "por afuera" se vuelve sospechoso para el propio cliente.
+### 39. Encuesta postventa por WhatsApp
+- **Sin bienvenida:** se probó un WhatsApp al cargar el cliente y se quitó por decisión del negocio. El primer mensaje que recibe el cliente es la confirmación de su pago en Caja.
 - **Encuesta:** se programa al entregar y sale a los días configurados (usa el mismo `proximoIntento` de la cola de salida). Pregunta cómo lo atendió el vendedor e invita a contar si pagó algo que no figuró en los recibos.
 - **Respuesta:** el primer mensaje del cliente después de la encuesta queda en su ficha. Todo lo que no sea "Muy bien" (botón "Regular" o "Mal", o un comentario) genera la alerta **"Encuesta postventa con reclamo"** con el nombre del vendedor.
 - Meta decide la categoría de cada plantilla al aprobarla; si la recategoriza como Marketing, cambia el costo por mensaje.

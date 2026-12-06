@@ -9,7 +9,7 @@ Una sola imagen Docker: la API sirve el frontend. Necesita PostgreSQL y un disco
    - `APP_URL`: la URL pública (por ejemplo `https://crm.tudominio.com`). Se usa en los links de invitación.
    - `EMPRESA_NOMBRE` y `TEL_ADMINISTRACION`: aparecen en los WhatsApp al cliente.
    - `PUNTO_VENTA`: el punto de venta de facturación.
-   - WhatsApp (`WA_*`): dejar `WA_SIMULAR=true` hasta tener el número verificado y las plantillas aprobadas (`backend/plantillas/*.json`: confirmación de pago, estado de cuenta, bienvenida y encuesta postventa).
+   - WhatsApp (`WA_*`): dejar `WA_SIMULAR=true` hasta tener el número verificado y las plantillas aprobadas (`backend/plantillas/*.json`: confirmación de pago, estado de cuenta y encuesta postventa).
    - Mail: `RESEND_API_KEY` y `MAIL_REMITENTE` con un dominio verificado en Resend (puede ser el mismo dominio y la misma cuenta que ya usan otros sistemas). `MAIL_RESPONDER_A` es la casilla real donde llegan las respuestas.
 3. `JWT_SECRET` lo genera Render. No se comparte ni se sube al repositorio.
 4. Crear el primer usuario desde el **Shell** del servicio:
