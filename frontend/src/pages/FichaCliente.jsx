@@ -5,6 +5,7 @@ import { useAccion, useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
 import { desdeInputFecha, esJefe, fechaHora, paraInputFecha, pesos } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Modal, Pill, useAviso } from '../components/ui';
+import Conversacion from '../components/Conversacion';
 
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
 const CON_UNIDAD = ['Reservado', 'Vendido', 'Entregado'];
@@ -216,7 +217,7 @@ export default function FichaCliente() {
               <dt>Celular</dt><dd>{cliente.telefono}</dd>
               <dt>Mail</dt><dd>{cliente.email || '—'}</dd>
               <dt>Le interesa</dt><dd>{cliente.interes || '—'}</dd>
-              <dt>Usado</dt><dd>{cliente.tieneUsado ? <><Pill clase="p-warn">{cliente.usadoPatente}</Pill> {cliente.usadoModelo}</> : 'No entrega usado'}</dd>
+              <dt>Usado</dt><dd>{cliente.tieneUsado ? <><Pill clase="p-warn">{cliente.usadoPatente || 'Patente pendiente'}</Pill> {cliente.usadoModelo}</> : 'No entrega usado'}</dd>
               <dt>Próximo contacto</dt><dd>{cliente.proximoContacto ? `${fechaHora(cliente.proximoContacto)} · ${cliente.proximaAccion || ''}` : '—'}</dd>
               {cliente.motivoNoCompra && <><dt>No compró</dt><dd>{cliente.motivoNoCompra}</dd></>}
               {cliente.encuestaRespuesta && <><dt>Encuesta postventa</dt><dd><Pill clase={cliente.encuestaRespuesta === 'Muy bien' ? 'p-ok' : 'p-bad'}>{cliente.encuestaRespuesta}</Pill></dd></>}
@@ -237,6 +238,8 @@ export default function FichaCliente() {
           )}
           {conUnidad && <Documentacion key={`doc${version}`} clienteId={cliente.id} puedeMarcar={jefe || usuario.rol === 'admin'} />}
         </div>
+        <div>
+        <Conversacion key={`wa${version}`} cliente={cliente} usuario={usuario} avisar={avisar} onCambio={() => { recargar(); }} />
         <div className="card">
           <h3>Historial del cliente</h3>
           {!eventos.length ? <p className="muted">Sin movimientos.</p> : eventos.map((e) => (
@@ -245,6 +248,7 @@ export default function FichaCliente() {
               {e.detalle}
             </div>
           ))}
+        </div>
         </div>
       </div>
 

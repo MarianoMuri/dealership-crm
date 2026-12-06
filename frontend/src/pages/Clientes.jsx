@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAccion, useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
-import { esJefe, fecha } from '../lib/formato';
+import { clasePuntaje, esJefe, fecha } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Modal, Pill, Tabla, useAviso } from '../components/ui';
 
 function NuevoCliente({ onCerrar, onCreado, opciones, vendedores, puedeElegirVendedor }) {
@@ -96,8 +96,8 @@ export default function Clientes() {
               onFila={(c) => navegar(`/clientes/${c.id}`)}
               columnas={[
                 { titulo: 'Cliente', render: (c) => <><b>{c.nombre}</b><div className="muted">{c.telefono}</div></> },
-                { titulo: 'Estado', render: (c) => <Pill>{c.estado}</Pill> },
-                { titulo: 'Usado', render: (c) => (c.tieneUsado ? <Pill clase="p-warn">{c.usadoPatente}</Pill> : <span className="muted">No</span>) },
+                { titulo: 'Estado', render: (c) => <><Pill>{c.estado}</Pill>{c.asistente === 'ia' && <> <Pill clase="p-info">IA</Pill></>}{c.puntaje != null && <> <span className={`puntaje ${clasePuntaje(c.puntaje)}`} title="Puntaje del asistente">{c.puntaje}</span></>}</> },
+                { titulo: 'Usado', render: (c) => (c.tieneUsado ? <Pill clase="p-warn">{c.usadoPatente || 'Sin patente aún'}</Pill> : <span className="muted">No</span>) },
                 { titulo: 'Interés', campo: 'interes' },
                 { titulo: 'Vendedor', render: (c) => c.vendedor?.nombre || '—' },
                 { titulo: 'Origen', campo: 'origen' },

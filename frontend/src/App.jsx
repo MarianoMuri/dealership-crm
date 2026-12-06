@@ -15,6 +15,8 @@ import Panel from './pages/Panel';
 import Auditoria from './pages/Auditoria';
 import Comisiones from './pages/Comisiones';
 import Usuarios from './pages/Usuarios';
+import Asistente from './pages/Asistente';
+import Financiacion from './pages/Financiacion';
 
 /** Solo deja entrar a una sección si el rol la tiene en su menú. */
 function Seccion({ ruta, children }) {
@@ -46,6 +48,8 @@ export default function App() {
           <Route path="/comisiones" element={<Seccion ruta="/comisiones"><Comisiones /></Seccion>} />
           <Route path="/auditoria" element={<Seccion ruta="/auditoria"><Auditoria /></Seccion>} />
           <Route path="/usuarios" element={<Seccion ruta="/usuarios"><Usuarios /></Seccion>} />
+          <Route path="/asistente" element={<Seccion ruta="/asistente"><Asistente /></Seccion>} />
+          <Route path="/financiacion" element={<Seccion ruta="/financiacion"><Financiacion /></Seccion>} />
           <Route path="*" element={<Navigate to={inicioDe(usuario.rol)} replace />} />
         </Route>
       )}

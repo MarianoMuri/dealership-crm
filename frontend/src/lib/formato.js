@@ -27,7 +27,7 @@ export const mesActual = () => paraInputFecha().slice(0, 7);
 const CLASE_ESTADO = {
   'Lead nuevo': 'p-info', 'En seguimiento': 'p-mute', 'Próximo a vender': 'p-warn', 'Venta informada': 'p-warn',
   Reservado: 'p-ok', Reservada: 'p-ok', Vendido: 'p-ok', Vendida: 'p-ok', Entregado: 'p-ok', Entregada: 'p-ok',
-  'No compró': 'p-bad', Disponible: 'p-info', 'En stock': 'p-info', Bloqueada: 'p-bad', Bloqueado: 'p-bad',
+  'No compró': 'p-bad', Dormido: 'p-mute', Disponible: 'p-info', 'En stock': 'p-info', Bloqueada: 'p-bad', Bloqueado: 'p-bad',
   'Pendiente de recepción': 'p-mute', 'Pendiente de ingreso': 'p-mute',
   pendiente: 'p-warn', aprobado: 'p-ok', aplicado: 'p-ok', rechazado: 'p-bad',
   enviado: 'p-ok', entregado: 'p-ok', leido: 'p-ok', fallido: 'p-bad', enviando: 'p-mute',
@@ -37,3 +37,6 @@ export const claseEstado = (e) => CLASE_ESTADO[e] || 'p-mute';
 export const describirUnidad = (u) => (u.tipo === '0km'
   ? `${u.modelo}${u.version ? ` ${u.version}` : ''} · ${u.color || ''} · VIN …${String(u.vin || '').slice(-6)}`
   : `${u.modelo} ${u.anio || ''} · ${u.patente}`);
+
+export const clasePuntaje = (p) => (p == null ? 'bajo' : p >= 70 ? 'alto' : p >= 40 ? 'medio' : 'bajo');
+export const ATIENDE = { ia: 'Asistente IA', vendedor: 'Vendedor', apagado: 'Asistente apagado' };
