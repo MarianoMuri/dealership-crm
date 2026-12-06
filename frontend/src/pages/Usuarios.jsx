@@ -16,7 +16,7 @@ export default function Usuarios() {
   const crear = useAccion(async () => {
     const r = await api('/api/usuarios', { method: 'POST', body: f });
     setNuevo(false); setF({ nombre: '', email: '', rol: '' }); setLink(r.linkInvitacion || null);
-    avisar(`Invitación enviada a ${r.usuario.email}.`); recargar();
+    avisar(r.mailEnviado === false ? `Usuario creado, pero el mail a ${r.usuario.email} no salió. Probá "Reenviar invitación".` : `Invitación enviada a ${r.usuario.email}.`); recargar();
   });
   const cambiar = useAccion(async (u, cambios, texto) => {
     await api(`/api/usuarios/${u.id}`, { method: 'PATCH', body: cambios });
@@ -24,7 +24,7 @@ export default function Usuarios() {
   });
   const reenviar = useAccion(async (u) => {
     const r = await api(`/api/usuarios/${u.id}/reenviar-invitacion`, { method: 'POST' });
-    setLink(r.linkInvitacion || null); avisar(`Link reenviado a ${u.email}.`);
+    setLink(r.linkInvitacion || null); avisar(r.mailEnviado === false ? `El mail a ${u.email} no salió. Revisá la configuración de mail.` : `Link reenviado a ${u.email}.`);
   });
 
   if (cargando && !datos) return <Cargando />;

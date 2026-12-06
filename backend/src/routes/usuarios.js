@@ -43,8 +43,8 @@ router.post('/', async (req, res) => {
     await Auditoria.create({ usuario: req.user.nombre, area: 'Usuario', accion: 'Usuario creado', detalle: `${nombre} · ${email} · ${NOMBRE_ROL[rol]}` }, { transaction });
     return { usuario, token };
   });
-  await enviarInvitacion(usuario, token);
-  res.status(201).json({ usuario: usuarioPublico(usuario), ...conLink(token) });
+  const mail = await enviarInvitacion(usuario, token);
+  res.status(201).json({ usuario: usuarioPublico(usuario), mailEnviado: mail.enviado, ...conLink(token) });
 });
 
 router.patch('/:id', async (req, res) => {
@@ -94,9 +94,9 @@ router.post('/:id/reenviar-invitacion', async (req, res) => {
   if (!u || !u.activo) return res.status(404).json({ error: 'Usuario inexistente o desactivado.' });
   if (!puedeTocar(req.user, u)) return res.status(403).json({ error: 'No podés modificar a este usuario.' });
   const token = await crearInvitacion(u);
-  await enviarInvitacion(u, token);
-  await Auditoria.create({ usuario: req.user.nombre, area: 'Usuario', accion: 'Invitación reenviada', detalle: `${u.nombre} · ${u.email}` });
-  res.json({ ok: true, ...conLink(token) });
+  const mail = await enviarInvitacion(u, token);
+  await Auditoria.create({ usuario: req.user.nombre, area: 'Usuario', accion: 'Invitación reenviada', detalle: `${u.nombre} · ${u.email}${mail.enviado ? '' : ' · el mail falló'}` });
+  res.json({ ok: true, mailEnviado: mail.enviado, ...conLink(token) });
 });
 
 module.exports = router;
