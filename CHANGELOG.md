@@ -4,6 +4,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [1.0.0] - 2026-12-05
+
+Primera versión completa: API, aplicación web en React, deploy con Docker y puesta en marcha.
+
 ### Agregado
 - Migraciones de PostgreSQL (Umzug) con línea base; el servidor migra al arrancar y `npm run migrar` las corre a mano.
 - Mail real con Resend, con reintentos e idempotencia; la pantalla de Usuarios avisa si la invitación no salió.
@@ -69,3 +73,5 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Historial de auditoría de solo inserción.
 - Demo interactiva del CRM completo con 7 roles.
 - 28 tests de integración (contra PostgreSQL en CI) con GitHub Actions.
+
+[1.0.0]: https://github.com/MarianoMuri/dealership-crm/releases/tag/v1.0.0
