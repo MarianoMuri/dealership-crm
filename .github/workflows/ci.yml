@@ -56,6 +56,17 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  backup:
+    name: Backup (scripts)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backup
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh -n backup.sh
+      - run: python3 -m unittest -v test_subir_a_drive
+
   docker:
     name: Imagen de producción
     runs-on: ubuntu-latest

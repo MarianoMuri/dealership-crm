@@ -5,6 +5,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- Migraciones de PostgreSQL (Umzug) con línea base; el servidor migra al arrancar y `npm run migrar` las corre a mano.
+- Mail real con Resend, con reintentos e idempotencia; la pantalla de Usuarios avisa si la invitación no salió.
+- Backup diario cifrado a Google Drive (`backup/`), incluido en el blueprint de Render.
+- WhatsApp de bienvenida al cliente nuevo y encuesta postventa días después de la entrega; las respuestas que no son "Muy bien" generan una alerta.
+- Reportes en Excel (ventas y comisiones, pagos, clientes y stock) para Gerencia y el Dueño, registrados en el historial.
 - Aplicación web en React + Vite conectada a la API, con menú y permisos por rol: tablero, clientes, ficha de la venta, stock, caja, panel, historial, comisiones y usuarios.
 - Sesión con access token en memoria y renovación automática (una sola renovación aunque haya pedidos simultáneos).
 - Importación de Excel en el navegador con vista previa; plantillas descargables (la de usados incluye "Nombre del titular").

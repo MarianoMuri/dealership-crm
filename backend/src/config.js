@@ -34,6 +34,13 @@ const config = {
     bloqueoMinutos: Number(process.env.LOGIN_BLOQUEO_MINUTOS || 15),
   },
 
+  mail: {
+    proveedor: process.env.MAIL_PROVEEDOR || '', // 'resend' o vacío (consola)
+    resendApiKey: process.env.RESEND_API_KEY || '',
+    remitente: process.env.MAIL_REMITENTE || 'CRM <no-reply@example.com>', // dominio verificado en Resend
+    responderA: process.env.MAIL_RESPONDER_A || '', // casilla real para respuestas
+  },
+
   whatsapp: {
     // Datos que da Meta al conectar el número (Meta Business > WhatsApp Manager > API)
     phoneNumberId: process.env.WA_PHONE_NUMBER_ID || '',
@@ -48,6 +55,10 @@ const config = {
     // Si está en true no llama a Meta: registra el mensaje como enviado (para probar sin número)
     simular: process.env.WA_SIMULAR === 'true',
     maxIntentos: Number(process.env.WA_MAX_INTENTOS || 5),
+    // Bienvenida al cliente nuevo (WA_BIENVENIDA=false para apagarla)
+    bienvenida: process.env.WA_BIENVENIDA !== 'false',
+    // Días después de la entrega en que sale la encuesta postventa (0 = no se manda)
+    encuestaDias: Number(process.env.WA_ENCUESTA_DIAS ?? 3),
   },
 };
 

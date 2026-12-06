@@ -43,10 +43,15 @@
 - Una sola imagen Docker (la API sirve el frontend) y blueprint de Render con PostgreSQL y disco para fotos
 - Datos de prueba (`npm run datos-demo`)
 
-## Próximo · Puesta en marcha
+## Sprint 7 · Puesta en marcha ✅
+- Migraciones de PostgreSQL con línea base y test que compara la base migrada con los modelos
+- Mail real con Resend (invitaciones y recuperación de contraseña)
+- Backup diario cifrado a Google Drive, como trabajo programado del hosting
+- WhatsApp de bienvenida ("los pagos se hacen solo en Caja") y encuesta postventa con alerta si hay reclamo
+- Reportes en Excel: ventas y comisiones, pagos, clientes y stock
+
+## Próximo
 - Elegir hosting y dominio; cargar las variables de producción
-- Número de WhatsApp y aprobación de las plantillas `confirmacion_pago` y `estado_cuenta`
-- Proveedor de mail para invitaciones y recuperación de contraseña
-- Migraciones de base de datos (hoy `sequelize.sync`) y backups automáticos
+- Número de WhatsApp y aprobación de las cuatro plantillas
 - Certificado de ARCA y punto de venta electrónico
-- Pendientes de sprints anteriores: WhatsApp de bienvenida, encuesta postventa, reportes a Excel
+- Pendiente del contador: factura de usados (régimen de IVA de bienes usados)

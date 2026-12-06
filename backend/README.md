@@ -25,7 +25,8 @@ Meta ─► webhook ─► enviado / entregado / leído / fallido ─► ficha d
 ```bash
 npm install
 cp .env.example .env        # completar JWT_SECRET; WA_SIMULAR=true para probar sin número
-npm test                    # 126 tests (123 en SQLite; las de concurrencia y el trigger del historial corren en PostgreSQL)
+npm test                    # 145 tests (139 en SQLite; concurrencia, trigger del historial y migraciones corren en PostgreSQL)
+npm run migrar              # aplica las migraciones pendientes (el servidor también lo hace al arrancar)
 npm run datos-demo          # opcional, base vacía: un usuario por rol, stock y clientes de prueba
 npm run dev
 ```
@@ -86,6 +87,7 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 | POST | `/api/alertas/:id/resolver` | Gerente, Dueño | Cerrar una alerta contando qué se verificó |
 | GET | `/api/auditoria` | Gerente, Dueño | Historial con filtros (área, usuario, texto, fechas) |
 | GET | `/api/comisiones?mes=AAAA-MM` | Vendedor (lo suyo), Gerente, Dueño | Comisiones sobre el neto facturado |
+| GET | `/api/reportes/{ventas,pagos,clientes,stock}.xlsx?mes=AAAA-MM` | Gerente, Dueño | Reportes en Excel (cada descarga queda en el historial) |
 | PUT | `/api/comisiones/porcentaje` | Dueño | Cambiar el % (rige para lo que se facture desde ese momento) |
 | GET | `/api/usuarios` | Dueño, Gerente | Listado y roles que puede asignar |
 | POST | `/api/usuarios` | Dueño, Gerente | Alta con invitación por mail |
@@ -108,7 +110,7 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 
 1. Crear o verificar la cuenta de **Meta Business** a nombre de la empresa
 2. En **WhatsApp Manager**, conectar el número de la empresa. Si ya está en la app WhatsApp Business, se puede usar la coexistencia y seguir usando la app.
-3. Enviar a aprobación las plantillas `plantillas/confirmacion_pago.json` y `plantillas/estado_cuenta.json` (categoría **Utility**, idioma `es_AR`).
+3. Enviar a aprobación las plantillas de `plantillas/`: `confirmacion_pago`, `estado_cuenta`, `bienvenida` y `encuesta_postventa` (categoría **Utility**, idioma `es_AR`). La encuesta lleva tres botones de respuesta rápida: "Muy bien", "Regular" y "Mal".
 4. Crear un **token de usuario del sistema** con permisos `whatsapp_business_messaging` y `whatsapp_business_management`.
 5. Completar `.env`: `WA_PHONE_NUMBER_ID`, `WA_TOKEN`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN`, `TEL_ADMINISTRACION`, y poner `WA_SIMULAR=false`.
 6. En la app de Meta, configurar el webhook con la URL `https://<dominio>/webhooks/whatsapp`, el mismo `WA_VERIFY_TOKEN`, y suscribirse al campo `messages`.

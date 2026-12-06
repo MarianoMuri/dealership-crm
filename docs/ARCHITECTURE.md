@@ -302,3 +302,28 @@ El archivo se lee en el navegador y a la API llegan filas en JSON (validadas fil
 
 ### 35. Un solo servicio
 La API sirve el build del frontend (`frontend/dist`): mismo dominio, sin CORS, y las fotos con links firmados funcionan sin configuración extra. `index.html` va sin caché y los archivos con hash se cachean un año, así cada deploy se ve al instante. Las rutas `/api`, `/webhooks` y `/salud` nunca devuelven el frontend. Imagen Docker en dos etapas y blueprint de Render con PostgreSQL y disco persistente para las fotos.
+
+## Puesta en marcha
+
+### 36. Migraciones con línea base
+- **PostgreSQL usa migraciones** (Umzug, registradas en `SequelizeMeta`); SQLite y los tests siguen con `sync()`.
+- **0001 es la línea base:** el SQL del esquema al cierre del Sprint 6 (`pg_dump --schema-only`), incluido el trigger del historial. No se edita.
+- **Las siguientes son `.js` idempotentes** (`agregarColumna` revisa si ya existe), porque una base creada antes con `sync()` puede tener la columna.
+- **Bases viejas:** si la base ya tiene tablas pero no tiene registro de migraciones, la línea base se marca como aplicada y corren solo las nuevas.
+- **Un test lo controla:** migra una base vacía y la compara (columnas, índices y triggers) con la que arman los modelos. Si alguien cambia un modelo y se olvida la migración, el CI falla.
+- El servidor migra al arrancar; también está `npm run migrar`.
+
+### 37. Mail con Resend
+API HTTP (sin SMTP). Clave de idempotencia por mail, así un reintento no lo duplica; reintenta ante 429 o 5xx y no ante errores de configuración (dominio sin verificar). Nunca lanza: si el mail falla, el usuario se crea igual y la pantalla avisa para reenviar la invitación. Sin proveedor configurado, el mail sale por consola.
+
+### 38. Backup diario
+Servicio aparte con cron (`backup/`): `pg_dump` por la red interna del hosting (la base no se expone), verificación de que la copia se puede leer y no está vacía, cifrado AES-256 (`openssl`, PBKDF2 con 600.000 iteraciones) y subida a Google Drive con OAuth y permiso `drive.file` (la app solo ve su propia carpeta). Conserva 30 días y borra las viejas recién después de subir bien la de hoy. El script de subida usa solo la biblioteca estándar de Python y tiene test contra un Drive simulado.
+
+### 39. Bienvenida y encuesta postventa por WhatsApp
+- **Bienvenida:** al cargar el cliente le dice quién lo atiende y que **los pagos se hacen solo en Caja**, con recibo y confirmación por WhatsApp. Así un pago "por afuera" se vuelve sospechoso para el propio cliente.
+- **Encuesta:** se programa al entregar y sale a los días configurados (usa el mismo `proximoIntento` de la cola de salida). Pregunta cómo lo atendió el vendedor e invita a contar si pagó algo que no figuró en los recibos.
+- **Respuesta:** el primer mensaje del cliente después de la encuesta queda en su ficha. Todo lo que no sea "Muy bien" (botón "Regular" o "Mal", o un comentario) genera la alerta **"Encuesta postventa con reclamo"** con el nombre del vendedor.
+- Meta decide la categoría de cada plantilla al aprobarla; si la recategoriza como Marketing, cambia el costo por mensaje.
+
+### 40. Reportes en Excel
+Generados en el servidor con `exceljs`: ventas y comisiones, pagos, clientes y stock (con costos). Solo Gerencia y el Dueño, y **cada descarga queda en el historial** porque es información sensible que sale del sistema. Las fechas se escriben en hora de Argentina sin depender de la zona del servidor, y los totales van como fórmulas. `exceljs` arrastra avisos moderados de `npm audit` en dependencias de compresión que no se usan con datos externos; se revisa en cada actualización.
