@@ -40,15 +40,62 @@ function Alta0km({ onCerrar, onListo }) {
   );
 }
 
+/** Lee la cédula, el título o el 08 con IA y completa el formulario (la foto no se guarda). */
+function LeerDocumento({ onDatos }) {
+  const leer = useAccion(async (archivo) => {
+    const fd = new FormData();
+    fd.append('foto', archivo);
+    onDatos(await api('/api/ia/documento', { method: 'POST', body: fd }));
+  });
+  return (
+    <div className="ok-box" style={{ color: 'var(--ink)' }}>
+      <b>Completar con una foto</b> de la cédula, el título o el 08 (la foto no se guarda):{' '}
+      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files[0] && leer.ejecutar(e.target.files[0])} disabled={leer.enviando} aria-label="Foto del documento" style={{ width: 'auto' }} />
+      {leer.enviando && <span className="muted"> Leyendo…</span>}
+      <ErrorMsg error={leer.error} />
+    </div>
+  );
+}
+
+/** Rango de toma sugerido con las operaciones propias (IA). */
+function SugerirToma({ datos, onUsar }) {
+  const [r, setR] = useState(null);
+  const pedir = useAccion(async () => setR(await api('/api/ia/precio-toma', { method: 'POST', body: { modelo: datos.modelo, anio: Number(datos.anio), km: Number(datos.km), mercado: Number(datos.mercado) || undefined } })));
+  return (
+    <div style={{ marginTop: 8 }}>
+      <button type="button" className="btn sm ghost" onClick={pedir.ejecutar} disabled={pedir.enviando || !datos.modelo}>{pedir.enviando ? 'Calculando…' : 'Sugerir toma con IA'}</button>
+      <ErrorMsg error={pedir.error} />
+      {r && (
+        <div className="ok-box" style={{ color: 'var(--ink)' }}>
+          {r.tomaMinima ? <>Toma sugerida: <b>{pesos(r.tomaMinima)} a {pesos(r.tomaMaxima)}</b>{r.ventaSugerida ? <> · venta {pesos(r.ventaSugerida)}</> : null} · confianza {r.confianza}</> : <>Sin rango (confianza {r.confianza}).</>}
+          <ul>{r.razones.map((x) => <li key={x}>{x}</li>)}</ul>
+          <small className="muted">Basado en {r.comparables} operación(es) propia(s). Es una sugerencia: decide quien tasa.</small>
+          {r.tomaMinima && <div><button type="button" className="btn sm" onClick={() => onUsar(Math.round((r.tomaMinima + r.tomaMaxima) / 2))}>Usar el punto medio</button></div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AltaUsado({ opciones, onCerrar, onListo }) {
   const [f, setF] = useState({ patente: '', modelo: '', anio: '', km: '', color: '', costo: '', mercado: '', origen: 'Compra directa', titular08: 'Sin 08 todavía', titularNombre: '', clienteId: '' });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const [buscar, setBuscar] = useState('');
   const clientes = useDatos(f.origen === 'Parte de pago' && buscar.length >= 3 ? '/api/clientes' : null, { q: buscar, limite: 10 });
   const alta = useAccion(async () => onListo((await api('/api/stock/usados', { method: 'POST', body: { ...f, clienteId: f.clienteId ? Number(f.clienteId) : undefined } })).unidad));
+  const ia = useDatos('/api/ia/estado');
+  const completar = (d) => setF((x) => ({
+    ...x,
+    patente: d.patente || x.patente,
+    modelo: [d.marca, d.modelo].filter(Boolean).join(' ') || x.modelo,
+    anio: d.anio ? String(d.anio) : x.anio,
+    titularNombre: d.titular || x.titularNombre,
+    titular08: d.titular && x.titular08 === 'Sin 08 todavía' ? 'Otro (tercero)' : x.titular08,
+  }));
   return (
     <Modal titulo="Alta de usado" onCerrar={onCerrar}>
       <form onSubmit={(e) => { e.preventDefault(); alta.ejecutar(); }}>
+        {ia.datos?.disponible && <LeerDocumento onDatos={completar} />}
         <div className="grid g2">
           <Campo label="Patente"><input value={f.patente} onChange={set('patente')} required /></Campo>
           <Campo label="Modelo"><input value={f.modelo} onChange={set('modelo')} required /></Campo>
@@ -61,6 +108,7 @@ function AltaUsado({ opciones, onCerrar, onListo }) {
             <select value={f.origen} onChange={set('origen')}>{opciones.origenUsado.map((o) => <option key={o}>{o}</option>)}</select>
           </Campo>
         </div>
+        {ia.datos?.disponible && <SugerirToma datos={f} onUsar={(v) => setF((x) => ({ ...x, costo: String(v) }))} />}
         {f.origen === 'Parte de pago' && (
           <Campo label="Cliente que lo entrega" ayuda="Se vincula con el usado que declaró el cliente.">
             <input value={buscar} onChange={(e) => { setBuscar(e.target.value); setF({ ...f, clienteId: '' }); }} placeholder="Buscá por nombre, celular o patente" />

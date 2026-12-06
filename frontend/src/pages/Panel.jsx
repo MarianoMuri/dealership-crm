@@ -4,11 +4,13 @@ import { useAccion, useDatos } from '../lib/hooks';
 import { fechaHora, pesos } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Kpi, Modal, Pill, Tabla, useAviso } from '../components/ui';
 import Reportes from '../components/Reportes';
+import { PatronesVendedores, Preguntar, ResumenDiario } from '../components/PanelIA';
 
 /** Panel del Dueño y Gerencia: alertas abiertas e indicadores por vendedor. */
 export default function Panel() {
   const avisar = useAviso();
   const { datos, error, cargando, recargar } = useDatos('/api/panel');
+  const ia = useDatos('/api/ia/estado');
   const [tipo, setTipo] = useState('');
   const [resolver, setResolver] = useState(null);
   const [resolucion, setResolucion] = useState('');
@@ -33,6 +35,9 @@ export default function Panel() {
         <Kpi valor={revisar} label="Vendedores para revisar" clase={revisar ? 'bad' : ''} />
       </div>
 
+      <ResumenDiario />
+      {ia.datos?.disponible && <Preguntar />}
+
       <div className="card">
         <h3>Por vendedor</h3>
         <p className="sub">Se marca "revisar" con 3 o más señales: usados declarados que no entraron, pagos de terceros y "no compró" con usado.</p>
@@ -49,6 +54,7 @@ export default function Panel() {
           ]} />
       </div>
 
+      {ia.datos?.disponible && <PatronesVendedores />}
       <Reportes />
 
       <div className="card">

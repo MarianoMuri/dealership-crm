@@ -17,6 +17,8 @@ export default function Asistente() {
     avisar('Ajustes guardados.'); ajustes.recargar();
   });
   const a = ajustes.datos;
+  const ia = useDatos('/api/ia/estado');
+  const funciones = useAccion(async (on) => { await api('/api/ia/estado', { method: 'PUT', body: { funciones: on } }); avisar(on ? 'Funciones de IA prendidas.' : 'Funciones de IA apagadas.'); ia.recargar(); });
 
   return (
     <>
@@ -37,6 +39,12 @@ export default function Asistente() {
                 {Object.entries(a.modelos).map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
               </select>
             </Campo>
+            {ia.datos && (
+              <label className="interruptor" title="Resumen con IA, ayuda al vendedor, lectura de documentos, toma sugerida y preguntas">
+                <input type="checkbox" checked={ia.datos.funciones} disabled={!a.configurada || funciones.enviando} onChange={(e) => funciones.ejecutar(e.target.checked)} />
+                IA para el equipo
+              </label>
+            )}
             <p className="muted" style={{ margin: 0 }}>
               Seguimientos a los {a.seguimientos.join(', ')} días sin respuesta; a los {a.dormidoDias} pasa a "Dormido". Las tasas se cargan en <Link to="/financiacion">Financiación</Link>.
             </p>
