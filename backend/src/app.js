@@ -19,6 +19,9 @@ const reportes = require('./routes/reportes');
 const asistente = require('./routes/asistente');
 const ia = require('./routes/ia');
 const control = require('./routes/control');
+const leads = require('./routes/leads');
+const gestiones = require('./routes/gestiones');
+const adjuntos = require('./routes/adjuntos');
 const webhook = require('./whatsapp/webhook');
 
 function crearApp() {
@@ -34,10 +37,12 @@ function crearApp() {
   app.get('/salud', (_req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes);
   app.use('/api/usuarios', autenticar, usuarios);
+  app.use('/api/clientes/:id', autenticar, gestiones); // presupuestos, pruebas de manejo y archivos
   app.use('/api/clientes', autenticar, clientes);
   app.use('/api/tablero', autenticar, tablero);
   app.use('/api/stock', autenticar, stock);
   app.use('/api/peritajes', autenticar, peritajes);
+  app.use('/api/adjuntos', adjuntos); // links firmados, igual que las fotos
   app.use('/api/fotos', fotos); // links firmados: sin login, vencen solos
   app.use('/api/pagos', autenticar, pagos);
   app.use('/api/caja', autenticar, caja);
@@ -45,6 +50,7 @@ function crearApp() {
   app.use('/api/asistente', autenticar, asistente);
   app.use('/api/ia', autenticar, ia);
   app.use('/api', autenticar, control); // /ventas, /panel, /alertas, /auditoria, /comisiones
+  app.use('/webhooks/leads', leads); // formularios web y de Instagram/Facebook
   app.use('/webhooks/whatsapp', webhook); // lo llama Meta: se valida con la firma, no con login
 
   // Frontend: los archivos con hash se cachean un año; index.html nunca, así cada deploy se ve al instante.

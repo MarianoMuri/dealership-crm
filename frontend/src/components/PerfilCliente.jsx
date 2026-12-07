@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useDatos } from '../lib/hooks';
 import { fecha, fechaHora } from '../lib/formato';
 import { Cargando, ErrorMsg, Modal, Pill } from './ui';
+import { ConsultaWeb, ListaGestiones } from './GestionesCliente';
 
 const COMPRADO = ['Reservado', 'Vendido', 'Entregado'];
 const color = (p) => (COMPRADO.includes(p.estado) ? 'ok' : p.cerrado ? 'cerrado' : 'abierto');
@@ -32,7 +33,7 @@ function Evento({ e }) {
   );
 }
 
-function Proceso({ p, abiertoInicial }) {
+function Proceso({ p, abiertoInicial, cliente }) {
   const [abierto, setAbierto] = useState(abiertoInicial);
   const titulo = COMPRADO.includes(p.estado)
     ? <><span className="pc-label">{p.estado}</span><b>{fecha(p.cierre || p.desde)}</b> {p.interes}</>
@@ -57,6 +58,8 @@ function Proceso({ p, abiertoInicial }) {
             <dt>Estado</dt><dd><Pill>{p.estado}</Pill>{p.motivoNoCompra ? ` ${p.motivoNoCompra}` : ''}</dd>
             {p.demoraMin != null && <><dt>Primera atención</dt><dd>Se demoró <b>{demora(p.demoraMin)}</b></dd></>}
           </dl>
+          <ConsultaWeb consulta={p.consulta} />
+          {(p.presupuestos?.length || p.pruebas?.length || p.adjuntos?.length) ? <ListaGestiones presupuestos={p.presupuestos} pruebas={p.pruebas} adjuntos={p.adjuntos} cliente={cliente} /> : null}
           <h4 className="pc-hist">Historial de eventos</h4>
           {p.eventos.length ? p.eventos.map((e) => <Evento key={e.id} e={e} />) : <p className="muted">Sin eventos.</p>}
         </div>
@@ -83,13 +86,16 @@ export default function PerfilCliente({ clienteId, onCerrar, conFicha = true }) 
               </div>
             </div>
             <h4>Procesos comerciales</h4>
-            {datos.procesos.map((p) => <Proceso key={p.id} p={p} abiertoInicial={p.actual} />)}
+            {datos.procesos.map((p) => <Proceso key={p.id} p={p} abiertoInicial={p.actual} cliente={datos.cliente} />)}
             {conFicha && <div className="acciones"><Link className="btn ghost" to={`/clientes/${datos.cliente.id}`}>Abrir la ficha para atenderlo</Link></div>}
           </div>
           <aside className="perfil-lado">
             <div className="perfil-lado-hd">Perfil del cliente</div>
             <div className="perfil-num"><b>{datos.resumen.procesos}</b> Procesos comerciales</div>
             <div className="perfil-num"><b>{datos.resumen.comprados}</b> Vehículos comprados</div>
+            <div className="perfil-num"><b>{datos.resumen.presupuestos ?? 0}</b> Presupuestos</div>
+            <div className="perfil-num"><b>{datos.resumen.pruebas ?? 0}</b> Pruebas de manejo</div>
+            <div className="perfil-num"><b>{datos.resumen.adjuntos ?? 0}</b> Archivos</div>
           </aside>
         </div>
       )}

@@ -65,7 +65,7 @@ describe('ver cliente (solo lectura)', () => {
     await post(lucas, `/api/clientes/${nuevo.id}/seguimientos`, { tipo: 'GENERAL', detalle: 'Lo está analizando.', proximoContacto: en(50) });
     const r = await get(lucas, `/api/clientes/${nuevo.id}/perfil`);
     expect(r.status).toBe(200);
-    expect(r.body.resumen).toEqual({ procesos: 2, comprados: 0 });
+    expect(r.body.resumen).toMatchObject({ procesos: 2, comprados: 0 });
     const [actual, anterior] = r.body.procesos;
     expect(actual).toMatchObject({ actual: true, estado: 'En seguimiento', vendedor: 'Lucas Gómez', origen: 'Referido', cerrado: false });
     expect(actual.demoraMin).toBeGreaterThanOrEqual(0);

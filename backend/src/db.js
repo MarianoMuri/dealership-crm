@@ -5,7 +5,7 @@ const sequelize = config.databaseUrl
   ? new Sequelize(config.databaseUrl, { dialect: 'postgres', logging: false })
   : new Sequelize({ dialect: 'sqlite', storage: ':memory:', logging: false });
 
-const ORIGENES = ['Salón', 'WhatsApp', 'Web', 'Teléfono', 'Referido'];
+const ORIGENES = ['Salón', 'WhatsApp', 'Web', 'Teléfono', 'Referido', 'Instagram', 'Facebook'];
 // 'Dormido': el asistente lo trabajó y dejó de responder. No se borra: se reactiva si vuelve a escribir.
 const ESTADOS_CLIENTE = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada', 'Reservado', 'Vendido', 'Entregado', 'No compró', 'Dormido'];
 const MOTIVOS_NO_COMPRA = ['Precio', 'Compró en otra agencia', 'No le aprobaron la financiación', 'Vendió su usado por su cuenta', 'Ya no responde', 'Postergó la compra', 'Otro'];
@@ -43,6 +43,8 @@ const Cliente = sequelize.define('Cliente', {
   proximoContacto: { type: DataTypes.DATE },
   proximaAccion: { type: DataTypes.STRING },
   cargadoPor: { type: DataTypes.STRING },
+  // Datos de la consulta que llegó por un formulario (web, Instagram o Facebook): campaña, anuncio, producto, mensaje…
+  consulta: { type: DataTypes.JSON },
 }, { tableName: 'clientes', indexes: [{ fields: ['telefonoNormalizado'] }, { fields: ['vendedorId', 'estado'] }] });
 
 // Cada contacto del vendedor con el cliente y cada cambio de estado. No se edita ni se borra.
@@ -387,6 +389,47 @@ MensajeWA.belongsTo(Cliente, { foreignKey: 'clienteId' });
 Pago.hasMany(MensajeWA, { foreignKey: 'pagoId' });
 MensajeWA.belongsTo(Pago, { foreignKey: 'pagoId' });
 
+// ---------- Gestión comercial del cliente ----------
+// Presupuesto que el vendedor le pasa al cliente. No se edita: si cambia algo, se hace otro.
+const Presupuesto = sequelize.define('Presupuesto', {
+  numero: { type: DataTypes.STRING(20), allowNull: false, unique: true },
+  unidad: { type: DataTypes.STRING, allowNull: false },
+  unidadTipo: { type: DataTypes.ENUM('0km', 'Usado'), allowNull: false },
+  precio: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
+  bonificacion: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },
+  tomaUsado: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },
+  anticipo: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },
+  formaPago: { type: DataTypes.STRING },
+  validoHasta: { type: DataTypes.DATEONLY, allowNull: false },
+  observaciones: { type: DataTypes.TEXT },
+  autor: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'presupuestos', updatedAt: false });
+
+const ESTADOS_PRUEBA = ['Agendada', 'Realizada', 'Cancelada'];
+const PruebaManejo = sequelize.define('PruebaManejo', {
+  unidad: { type: DataTypes.STRING, allowNull: false },
+  fecha: { type: DataTypes.DATE, allowNull: false },
+  estado: { type: DataTypes.ENUM(...ESTADOS_PRUEBA), allowNull: false, defaultValue: 'Agendada' },
+  registroVerificado: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, // vio el registro de conducir vigente
+  observaciones: { type: DataTypes.TEXT },
+  resultado: { type: DataTypes.TEXT },
+  autor: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'pruebas_manejo' });
+
+// Archivos del cliente (DNI, recibo de sueldo, presupuesto firmado…). Solo PDF e imágenes.
+const Adjunto = sequelize.define('Adjunto', {
+  nombre: { type: DataTypes.STRING, allowNull: false },
+  archivo: { type: DataTypes.STRING, allowNull: false },
+  tipoMime: { type: DataTypes.STRING(40), allowNull: false },
+  bytes: { type: DataTypes.INTEGER, allowNull: false },
+  subidoPor: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'adjuntos', updatedAt: false });
+
+for (const M of [Presupuesto, PruebaManejo, Adjunto]) {
+  Cliente.hasMany(M, { foreignKey: { name: 'clienteId', allowNull: false } });
+  M.belongsTo(Cliente, { foreignKey: 'clienteId' });
+}
+
 // ---------- Historial inalterable ----------
 // 1) Desde la aplicación: Auditoría y Eventos no se editan ni se borran.
 for (const M of [Auditoria, Evento]) {
@@ -413,6 +456,7 @@ module.exports = {
   ESTADOS_0KM, ESTADOS_USADO, TITULAR_08, ORIGEN_USADO,
   Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
   Unidad, Usado, CambioPrecio, Gasto, Foto, Peritaje, ESTADOS_PERITAJE, VTV, CUBIERTAS,
+  Presupuesto, PruebaManejo, ESTADOS_PRUEBA, Adjunto,
   Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, LineaFinanciacion, ResumenDiario,
   Documento, Configuracion,
 };

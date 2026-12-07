@@ -37,7 +37,7 @@ function tituloVista(vista, ancla) {
 
 function Chip({ e, conVendedor, onClick }) {
   return (
-    <button type="button" className={`cal-ev ${e.atrasado ? 'atrasado' : 'pendiente'}`} onClick={() => onClick(e)}
+    <button type="button" className={`cal-ev ${e.atrasado ? 'atrasado' : 'pendiente'}${e.prueba ? ' cal-prueba' : ''}`} onClick={() => onClick(e)}
       title={`${horaAR(e.fecha)} ${e.nombre} · ${e.accion}${e.vendedor ? ` · ${e.vendedor.nombre}` : ''}`}>
       <b>{horaAR(e.fecha)}</b> {e.nombre.toUpperCase()} – {e.accion}{conVendedor && e.vendedor ? ` · ${e.vendedor.nombre}` : ''}
     </button>
@@ -97,7 +97,7 @@ export default function Calendario() {
         </div>
       </div>
       <p className="cal-ref">
-        <span className="cal-ev atrasado">Atrasado</span> <span className="cal-ev pendiente">Pendiente</span>
+        <span className="cal-ev atrasado">Atrasado</span> <span className="cal-ev pendiente">Pendiente</span> <span className="cal-ev pendiente cal-prueba">Prueba de manejo</span>
         {datos?.atrasados ? <span className="muted"> · {datos.atrasados} acción(es) atrasada(s) en total</span> : null}
       </p>
       <ErrorMsg error={error} />
@@ -105,7 +105,7 @@ export default function Calendario() {
         <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
           {vista === 'dia' ? (
             <div style={{ padding: 16 }}>
-              {(porDia.get(ancla) || []).length ? porDia.get(ancla).map((e) => <Chip key={e.clienteId} e={e} conVendedor={conVendedor} onClick={(x) => setAbierto(x.clienteId)} />)
+              {(porDia.get(ancla) || []).length ? porDia.get(ancla).map((e) => <Chip key={`${e.clienteId}-${e.prueba ? "p" : "s"}-${e.fecha}`} e={e} conVendedor={conVendedor} onClick={(x) => setAbierto(x.clienteId)} />)
                 : <p className="muted">Nada agendado para este día.</p>}
             </div>
           ) : (
@@ -118,7 +118,7 @@ export default function Calendario() {
                 return (
                   <div key={d} className={`cal-dia${d === hoy ? ' hoy' : ''}${fuera ? ' fuera' : ''}`}>
                     <button type="button" className="cal-num" onClick={() => verDia(d)} aria-label={tituloDia(d)}>{partes(d)[2]}</button>
-                    {evs.slice(0, max).map((e) => <Chip key={e.clienteId} e={e} conVendedor={conVendedor} onClick={(x) => setAbierto(x.clienteId)} />)}
+                    {evs.slice(0, max).map((e) => <Chip key={`${e.clienteId}-${e.prueba ? "p" : "s"}-${e.fecha}`} e={e} conVendedor={conVendedor} onClick={(x) => setAbierto(x.clienteId)} />)}
                     {evs.length > max && <button type="button" className="cal-mas" onClick={() => verDia(d)}>+{evs.length - max} más</button>}
                   </div>
                 );
