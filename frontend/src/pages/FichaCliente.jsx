@@ -8,6 +8,7 @@ import { Campo, Cargando, ErrorMsg, Modal, Pill, useAviso } from '../components/
 import Conversacion from '../components/Conversacion';
 import AyudaVendedor from '../components/AyudaVendedor';
 import HistorialCliente from '../components/HistorialCliente';
+import PerfilCliente from '../components/PerfilCliente';
 import { PeritajesCliente } from './Peritajes';
 
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
@@ -265,7 +266,10 @@ export default function FichaCliente() {
     <>
       <Link className="volver" to="/clientes">← Clientes</Link>
       <h2>{cliente.nombre} <Pill>{cliente.estado}</Pill></h2>
-      <p className="lead">Vendedor: {cliente.vendedor?.nombre || '—'} · {cliente.origen}</p>
+      <p className="lead">
+        Vendedor: {cliente.vendedor?.nombre || '—'} · {cliente.origen}
+        {' '}<button type="button" className="btn sm ghost" onClick={() => setModal('perfil')}>Ver historial completo</button>
+      </p>
 
       <div className="grid g2">
         <div>
@@ -315,6 +319,7 @@ export default function FichaCliente() {
             if (vinoDeAtender) setModal('despues');
           }} />
       )}
+      {modal === 'perfil' && <PerfilCliente clienteId={cliente.id} onCerrar={() => setModal(null)} conFicha={false} />}
       {modal === 'despues' && (
         <Modal titulo="Atención guardada" onCerrar={() => setModal(null)}>
           <p className="muted">¿A dónde querés ir?</p>
@@ -322,7 +327,7 @@ export default function FichaCliente() {
             <button type="button" className="btn" onClick={() => navegar(usuario.rol === 'vendedor' ? '/tablero' : '/clientes')}>
               {usuario.rol === 'vendedor' ? 'Ir al Tablero del Vendedor' : 'Ir a Clientes'}
             </button>
-            <button type="button" className="btn ok" onClick={() => setModal(null)}>Ver perfil del cliente</button>
+            <button type="button" className="btn ok" onClick={() => setModal('perfil')}>Ver perfil del cliente</button>
           </div>
         </Modal>
       )}

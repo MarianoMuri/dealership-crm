@@ -4,7 +4,7 @@ import { useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
 import { esJefe, fechaHora } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Modal, Pill } from '../components/ui';
-import HistorialCliente from '../components/HistorialCliente';
+import PerfilCliente from '../components/PerfilCliente';
 
 // Los días se manejan como "AAAA-MM-DD" en hora argentina (UTC−3, sin horario de verano).
 const ZONA = 'America/Argentina/Buenos_Aires';
@@ -41,34 +41,6 @@ function Chip({ e, conVendedor, onClick }) {
       title={`${horaAR(e.fecha)} ${e.nombre} · ${e.accion}${e.vendedor ? ` · ${e.vendedor.nombre}` : ''}`}>
       <b>{horaAR(e.fecha)}</b> {e.nombre.toUpperCase()} – {e.accion}{conVendedor && e.vendedor ? ` · ${e.vendedor.nombre}` : ''}
     </button>
-  );
-}
-
-/** Ficha rápida del cliente: datos, próxima acción y todo el historial, incluidos procesos anteriores. */
-function FichaRapida({ clienteId, onCerrar }) {
-  const { datos, error, cargando } = useDatos(`/api/clientes/${clienteId}`);
-  const c = datos?.cliente;
-  return (
-    <Modal titulo={c ? c.nombre : 'Cliente'} onCerrar={onCerrar} ancho={760}>
-      {cargando && !datos && <Cargando />}
-      <ErrorMsg error={error} />
-      {c && (
-        <>
-          <p>
-            <Pill>{c.estado}</Pill> · {c.telefono}{c.email ? ` · ${c.email}` : ''} · vendedor {c.vendedor?.nombre || '—'}
-            {c.interes ? <> · busca {c.interes}</> : null}
-          </p>
-          {c.proximoContacto && (
-            <div className={new Date(c.proximoContacto) < new Date() ? 'lock' : 'ok-box'} style={{ color: 'var(--ink)' }}>
-              Próxima acción: <b>{fechaHora(c.proximoContacto)}</b> · {c.proximaAccion || 'Realizar seguimiento'}
-              {new Date(c.proximoContacto) < new Date() ? ' · atrasada' : ''}
-            </div>
-          )}
-          <HistorialCliente eventos={datos.eventos} procesosAnteriores={datos.procesosAnteriores} />
-          <div className="acciones"><Link className="btn" to={`/clientes/${c.id}`}>Abrir la ficha completa</Link></div>
-        </>
-      )}
-    </Modal>
   );
 }
 
@@ -155,7 +127,7 @@ export default function Calendario() {
           )}
         </div>
       )}
-      {abierto && <FichaRapida clienteId={abierto} onCerrar={() => setAbierto(null)} />}
+      {abierto && <PerfilCliente clienteId={abierto} onCerrar={() => setAbierto(null)} />}
     </>
   );
 }

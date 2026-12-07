@@ -13,6 +13,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ### Cambiado
 - Demo: el tablero del vendedor ya no repite el stock (está en su pestaña) y suma el Calendario.
 - "Vendido" (antes "Informar venta"): tipo de venta 0km o usado, la unidad del stock vigente (viene la que le interesaba y se puede cambiar, u "Otro"), fecha de venta (la del momento, editable, nunca futura) y observaciones. Queda en el historial; sigue pendiente hasta la seña en Caja. También en la demo.
+- "Ver cliente" (solo lectura), como el perfil de Tecnom: datos del cliente, resumen (procesos comerciales y vehículos comprados) y cada proceso —el actual y los anteriores del mismo celular— con próxima acción o fecha de cierre, fecha de alta, vendedor, origen, búsqueda, usado, demora de la primera atención e historial de eventos. Está en el tablero, el calendario y la ficha. También en la demo.
+- Cada seguimiento registra la planificación o replanificación de la próxima acción ("del … al …") en el historial.
 - Reservas y pagos por cliente: la lista muestra solo el nombre de cada cliente y se despliega con cada pago (fecha, recibo, concepto, monto, medio, quién pagó y observaciones). El vendedor ve solo sus clientes; Dueño, Gerencia, Caja y Administración ven todos. Caja puede cargar observaciones en cada pago (migración 0007). También en la demo, donde el vendedor ya no ve la facturación de otros clientes.
 - "No compró": además del motivo, un campo de observaciones (opcional) que queda en el historial. También en la demo.
 - Leads nuevos: solo "Demorados en la atención" (más de una hora asignado sin atender) y "Derivados recientemente"; se quitó el grupo "Recepción".

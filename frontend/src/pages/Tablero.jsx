@@ -5,6 +5,7 @@ import { useDatos } from '../lib/hooks';
 import { fechaHora } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Kpi, Modal, Pill } from '../components/ui';
 import { ProcesoAnterior } from '../components/HistorialCliente';
+import PerfilCliente from '../components/PerfilCliente';
 
 /**
  * Antes de atender, el vendedor ve si el cliente ya tuvo gestiones (mismo celular), aunque las haya
@@ -41,6 +42,7 @@ function Coincidencia({ c, onCerrar }) {
 function Lead({ c }) {
   const [abierto, setAbierto] = useState(false);
   const [coincidencia, setCoincidencia] = useState(false);
+  const [perfil, setPerfil] = useState(false);
   return (
     <li>
       <button type="button" className="lead-hd" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
@@ -62,10 +64,14 @@ function Lead({ c }) {
               {c.tieneUsado && <><dt>Usado</dt><dd>{c.usadoModelo} ({c.usadoPatente})</dd></>}
             </dl>
           </div>
-          <button type="button" className="btn" onClick={() => setCoincidencia(true)}>Ver coincidencia</button>
+          <div style={{ display: 'grid', gap: 8 }}>
+            <button type="button" className="btn" onClick={() => setCoincidencia(true)}>Ver coincidencia</button>
+            <button type="button" className="btn ghost" onClick={() => setPerfil(true)}>Ver cliente</button>
+          </div>
         </div>
       )}
       {coincidencia && <Coincidencia c={c} onCerrar={() => setCoincidencia(false)} />}
+      {perfil && <PerfilCliente clienteId={c.id} onCerrar={() => setPerfil(false)} />}
     </li>
   );
 }
@@ -78,6 +84,7 @@ const haceCuanto = (d) => {
 };
 
 function Grupo({ titulo, grupo, vacio, conFecha, leads, alerta }) {
+  const [perfil, setPerfil] = useState(null);
   return (
     <div className="card">
       <h3 style={alerta && grupo.cantidad ? { color: 'var(--bad)' } : undefined}>{alerta && grupo.cantidad ? '⚠ ' : ''}{titulo} <span className="muted">({grupo.cantidad})</span></h3>
@@ -86,6 +93,7 @@ function Grupo({ titulo, grupo, vacio, conFecha, leads, alerta }) {
           {grupo.clientes.map((c) => (leads ? <Lead key={c.id} c={c} /> : (
             <li key={c.id}>
               <Link to={`/clientes/${c.id}`}><b>{c.nombre}</b></Link> <Pill>{c.estado}</Pill>
+              {' '}<button type="button" className="btn sm ghost" onClick={() => setPerfil(c.id)}>Ver cliente</button>
               {c.tieneUsado && <> <Pill clase="p-warn">Usado {c.usadoPatente}</Pill></>}
               <div className="meta">
                 {conFecha ? `${fechaHora(c.proximoContacto)} · ${c.proximaAccion || ''}` : `${c.origen} · asignado ${fechaHora(c.asignadoEn)}`}
@@ -95,6 +103,7 @@ function Grupo({ titulo, grupo, vacio, conFecha, leads, alerta }) {
           )))}
         </ul>
       )}
+      {perfil && <PerfilCliente clienteId={perfil} onCerrar={() => setPerfil(null)} />}
     </div>
   );
 }
