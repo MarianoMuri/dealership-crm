@@ -401,3 +401,6 @@ Cada acción sobre un cliente deja un evento con su autor, desde quien lo recibe
 
 ### 56. El cliente que vuelve a consultar no se duplica
 Al cargar el celular, Recepción ve si ya es cliente de un vendedor (se busca por celular, entre los clientes abiertos o reservados). No se crea otro: lo pasa como "volvió a consultar" al mismo vendedor o a otro que elija, y el cliente recibe el mismo tratamiento que un lead nuevo: vuelve a "Lead nuevo", sin próxima acción, y la demora de la atención se cuenta de nuevo (si está reservado o con la venta informada, el estado no se toca porque hay plata o una unidad de por medio). Si cambia de vendedor, queda en el historial con quién lo hizo y Gerencia recibe una alerta. Lo mismo pasa cuando vuelve a llegar por el formulario de la web o de Instagram/Facebook: vuelve a "Leads nuevos" de su vendedor.
+
+### 57. Dato derivado: el vendedor anterior mira, no trabaja
+Cuando un cliente pasa de un vendedor a otro (volvió a consultar y Recepción se lo dio a otro, o lo reasignó Gerencia), queda registrado de quién a quién. El vendedor que lo tenía lo ve como "Dato derivado": en su lista de clientes y en una tarjeta del tablero (últimos 30 días), y puede abrir "Ver cliente" con todo el historial, pero no puede cargar nada (seguimientos, presupuestos, envíos, archivos) ni abrir la ficha. Lo trabaja solo el vendedor actual.

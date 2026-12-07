@@ -396,6 +396,7 @@ function verCliCal(id){
       <div style="background:#4f86c6;color:#fff;font-weight:600;margin:14px -16px 6px;padding:8px 16px">Historial de eventos</div>
       ${evs(p).slice().reverse().map(ev).join('')||'<div class="hint">Sin eventos.</div>'}</div></details>`;};
   $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:980px"><div class="hd">Perfil del cliente<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
+   ${esV&&c.vendedor!=='Lucas Gómez'?`<div style="margin:12px 18px 0;background:#ede3f6;border:1px solid #c9b2de;color:#3d1f58;border-radius:8px;padding:10px 14px"><b>Dato derivado</b> · ahora lo atiende ${esc(c.vendedor)}. Podés ver todo el historial, pero no cargar nada.</div>`:''}
    <div style="padding:16px 18px;display:grid;grid-template-columns:1fr 230px;gap:18px">
     <div><div style="display:flex;gap:14px;align-items:center;margin-bottom:12px"><div style="font-size:40px">👤</div><div><div style="font-size:20px;font-weight:700">${esc(c.nombre)}</div><div style="color:var(--brand)">📞 ${esc(c.tel)}${c.email?' · ✉ '+esc(c.email):''}</div></div></div>
      <h3 style="margin:0 0 8px">Procesos comerciales</h3>${procesos.map((p,i)=>card(p,i===0)).join('')}</div>
@@ -404,6 +405,7 @@ function verCliCal(id){
      <div style="padding:10px 14px"><b style="font-size:24px;color:#a77cc6;margin-right:8px">${procesos.filter(p=>['Reservado','Vendido','Entregado'].includes(p.estado)).length}</b>Vehículos comprados</div>
      ${[['Presupuestos',S.presupuestos],['Pruebas de manejo',S.pruebas.filter(x=>x.estado==='Realizada')],['Archivos',S.adjuntos]].map(([l,arr])=>`<div style="padding:10px 14px;border-top:1px solid #e6dcef"><b style="font-size:24px;color:#a77cc6;margin-right:8px">${arr.filter(x=>procesos.some(p=>p.id===x.cli)).length}</b>${l}</div>`).join('')}</aside>
    </div></div></div>`;
+  if(esV&&c.vendedor!=='Lucas Gómez')document.querySelectorAll('#modal [onclick^="enviarPresDemo"]').forEach(x=>x.remove()); // dato derivado: solo lectura
 }
 // ---------- Vistas ----------
 const TABS=[
@@ -674,6 +676,7 @@ tablero(){
    ${tile('$',n(['Vendido','Entregado']),'Vendidos','#a8d672','#fff','')}
    ${tile('👎',n(['Perdido']),'No vendidos','#e8513b','#fff','clientes')}
    ${tile('📞',llamados,'Llamados post entrega','#f4f4f4','#1c2230',esV?'':'postventa')}
+   ${(()=>{const dd=S.clientes.filter(c=>c.vendedor!==v&&(c.derivadoDe||[]).some(d=>d.de===v));return dd.length?`<div class="card"><h3 style="margin-top:0">Datos derivados (${dd.length})</h3><div class="hint">Clientes que tenías y ahora atiende otro vendedor. Podés ver su historial, pero no cargar nada.</div>${dd.map(c=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><span style="background:#ede3f6;color:#5b2d82;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600">Dato derivado</span> <b>${esc(c.nombre)}</b> → ${esc(c.vendedor)} <button class="btn sm ghost" onclick="verCliCal('${c.id}')">Ver cliente</button></div>`).join('')}</div>`:'';})()}
    <div class="card" style="background:#3a4a45;color:#fff;border:0">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,.2);padding-bottom:8px"><span style="font-size:24px">🏆 Ranking</span><span style="font-size:28px;font-weight:700">${pos}°</span></div>
     ${rank.map((r,i)=>`<div style="text-align:center;margin-top:8px;${r.x===v?'font-weight:700;font-size:15px':'opacity:.8'}">${i+1} ${r.x} (${r.n} ventas)</div>`).join('')}
@@ -734,7 +737,8 @@ altas(){
 },
 clientes(){
   const esVend=role()==='vendedor';
-  const lista=esVend?S.clientes.filter(c=>c.vendedor==='Lucas Gómez'):S.clientes;
+  // El vendedor también ve los "datos derivados" (los que tenía y pasaron a otro), solo para mirar.
+  const lista=esVend?S.clientes.filter(c=>c.vendedor==='Lucas Gómez'||(c.derivadoDe||[]).some(d=>d.de==='Lucas Gómez')):S.clientes;
   return `<h2>Ingreso de clientes</h2><p class="lead">El cliente se carga en el primer contacto, con la pregunta del usado. El sistema reparte al vendedor.</p>
   <div class="grid g2">
    <div class="card"><h3>Nuevo cliente</h3><div class="sub">Lo carga Recepción o entra solo desde la web / WhatsApp de la empresa.</div>
@@ -749,7 +753,7 @@ clientes(){
     </form></div>
    <div class="card"><h3>${esVend?'Mis clientes':'Clientes'}</h3><div class="sub">${esVend?'El vendedor solo ve los suyos y no puede editar teléfono ni usado. Tocá un cliente para ver su historial.':'Todos los contactos quedan en la empresa. Tocá un cliente para ver su historial.'}</div>
     <table><tr><th>Cliente</th><th>Vendedor</th><th>Usado</th><th>Estado</th></tr>
-    ${lista.map(c=>`<tr style="cursor:pointer" title="Ver el historial del cliente" onclick="verCliCal('${c.id}')"><td><b style="color:var(--brand)">${esc(c.nombre)}</b><br><small style="color:var(--muted)">${esc(c.tel)} · ${c.origen}</small></td><td>${c.vendedor}</td><td>${c.usado?`${esc(c.modeloUsado)}<br><small>${esc(c.patente)}</small>`:'<span class="pill p-mute">No</span>'}</td><td>${pillEstado(c.estado)}</td></tr>`).join('')}
+    ${lista.map(c=>`<tr style="cursor:pointer" title="Ver el historial del cliente" onclick="verCliCal('${c.id}')"><td><b style="color:var(--brand)">${esc(c.nombre)}</b>${esVend&&c.vendedor!=='Lucas Gómez'?' <span style="background:#ede3f6;color:#5b2d82;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600">Dato derivado</span>':''}<br><small style="color:var(--muted)">${esc(c.tel)} · ${c.origen}</small></td><td>${c.vendedor}</td><td>${c.usado?`${esc(c.modeloUsado)}<br><small>${esc(c.patente)}</small>`:'<span class="pill p-mute">No</span>'}</td><td>${pillEstado(c.estado)}</td></tr>`).join('')}
     </table></div>
   </div>`;
 },
@@ -894,7 +898,7 @@ function confirmarReconsulta(id,origen){const c=cli(id),v=$('#rcV').value,antes=
   // Mismo tratamiento que un lead nuevo (si está reservado o con venta informada, no se toca el estado).
   const estadoAntes=c.estado;c.reconsulta='2026-11-13T22:00';c.asignado='2026-11-13T22:00';
   if(['Lead nuevo','Consulta','Próximo'].includes(c.estado)){c.estado='Lead nuevo';c.prox=null;c.proxHora=null;c.proxDetalle=null;}
-  if(v!==antes){c.vendedor=v;c.asignado='2026-11-13T22:00';audit('Cliente','Pasado a otro vendedor',`${c.nombre} volvió a consultar · ${antes} → ${v}`,'',true);}
+  if(v!==antes){(c.derivadoDe=c.derivadoDe||[]).push({de:antes,a:v,motivo:'Volvió a consultar'});c.vendedor=v;c.asignado='2026-11-13T22:00';audit('Cliente','Pasado a otro vendedor',`${c.nombre} volvió a consultar · ${antes} → ${v}`,'',true);}
   anotar(id,`Volvió a consultar (${origen}). Lo recibió ${quienSoy()} y ${v!==antes?`se lo dio a ${v} (antes lo tenía ${antes})`:`se lo dio de nuevo a ${v}`}.${com?' '+com+'.':''} ${c.estado==='Lead nuevo'&&estadoAntes!=='Lead nuevo'?'Vuelve a Lead nuevo (estaba '+(estadoAntes==='Consulta'?'En seguimiento':estadoAntes)+').':'Vuelve a Leads nuevos.'}`);
   cerrarModal();toast(`${c.nombre} volvió a consultar: pasó a Leads nuevos de ${v}.`);render();}
 function altaCliente(e){e.preventDefault();if(!puede('altaCliente'))return;

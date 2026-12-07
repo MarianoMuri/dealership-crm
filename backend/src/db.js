@@ -432,7 +432,15 @@ const Adjunto = sequelize.define('Adjunto', {
   subidoPor: { type: DataTypes.STRING, allowNull: false },
 }, { tableName: 'adjuntos', updatedAt: false });
 
-for (const M of [Presupuesto, PruebaManejo, Adjunto]) {
+// Cliente que pasó de un vendedor a otro ("dato derivado"): el anterior lo puede seguir viendo, sin cargar nada.
+const Derivacion = sequelize.define('Derivacion', {
+  deVendedorId: { type: DataTypes.INTEGER, allowNull: false },
+  aVendedorId: { type: DataTypes.INTEGER, allowNull: false },
+  autor: { type: DataTypes.STRING, allowNull: false },
+  motivo: { type: DataTypes.STRING },
+}, { tableName: 'derivaciones', updatedAt: false, indexes: [{ fields: ['deVendedorId'] }] });
+
+for (const M of [Presupuesto, PruebaManejo, Adjunto, Derivacion]) {
   Cliente.hasMany(M, { foreignKey: { name: 'clienteId', allowNull: false } });
   M.belongsTo(Cliente, { foreignKey: 'clienteId' });
 }
@@ -463,7 +471,7 @@ module.exports = {
   ESTADOS_0KM, ESTADOS_USADO, TITULAR_08, ORIGEN_USADO,
   Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
   Unidad, Usado, CambioPrecio, Gasto, Foto, Peritaje, ESTADOS_PERITAJE, VTV, CUBIERTAS,
-  Presupuesto, TIPOS_PRESUPUESTO, TIPOS_OPERACION, PruebaManejo, ESTADOS_PRUEBA, Adjunto,
+  Derivacion, Presupuesto, TIPOS_PRESUPUESTO, TIPOS_OPERACION, PruebaManejo, ESTADOS_PRUEBA, Adjunto,
   Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, LineaFinanciacion, ResumenDiario,
   Documento, Configuracion,
 };
