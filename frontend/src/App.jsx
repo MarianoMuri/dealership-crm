@@ -17,6 +17,7 @@ import Comisiones from './pages/Comisiones';
 import Usuarios from './pages/Usuarios';
 import Asistente from './pages/Asistente';
 import Financiacion from './pages/Financiacion';
+import Calendario from './pages/Calendario';
 import Peritajes, { FichaPeritaje } from './pages/Peritajes';
 
 /** Solo deja entrar a una sección si el rol la tiene en su menú. */
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="/clientes/:id" element={<Seccion ruta="/clientes"><FichaCliente /></Seccion>} />
           <Route path="/stock" element={<Seccion ruta="/stock"><Stock /></Seccion>} />
           <Route path="/stock/:tipo/:id" element={<Seccion ruta="/stock"><FichaUnidad /></Seccion>} />
+          <Route path="/calendario" element={<Seccion ruta="/calendario"><Calendario /></Seccion>} />
           <Route path="/peritajes" element={<Seccion ruta="/peritajes"><Peritajes /></Seccion>} />
           <Route path="/peritajes/:id" element={<Seccion ruta="/peritajes"><FichaPeritaje /></Seccion>} />
           <Route path="/caja" element={<Seccion ruta="/caja"><Caja /></Seccion>} />

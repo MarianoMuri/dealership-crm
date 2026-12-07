@@ -96,3 +96,20 @@ textarea{min-height:70px;resize:vertical}
 .puntaje{display:inline-block;min-width:38px;text-align:center;padding:2px 8px;border-radius:20px;font-weight:700;font-size:12px}
 .puntaje.alto{background:var(--ok-soft);color:var(--ok)}.puntaje.medio{background:var(--warn-soft);color:var(--warn)}.puntaje.bajo{background:#eef0f3;color:var(--muted)}
 .interruptor{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+
+/* Calendario */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(120px,1fr));min-width:860px}
+.cal-hd{padding:8px;text-align:center;font-weight:600;border-bottom:1px solid var(--line);background:#fafbfc}
+.cal-dia{min-height:110px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px;overflow:hidden}
+.cal.semana .cal-dia{min-height:260px}
+.cal-dia:nth-child(7n){border-right:0}
+.cal-dia.hoy{background:#fbf7e3}
+.cal-dia.fuera .cal-num{color:#b8bdc8}
+.cal-num{display:block;margin-left:auto;background:none;border:0;font:inherit;font-weight:600;cursor:pointer;color:var(--ink);padding:2px 4px}
+.cal-ev{display:block;width:100%;text-align:left;border:0;border-radius:4px;padding:3px 6px;margin-bottom:3px;font:inherit;font-size:12px;color:#fff;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-ev.atrasado{background:#d9534f}.cal-ev.pendiente{background:#5bc0de}
+.cal-ref .cal-ev{display:inline-block;width:auto;cursor:default}
+.cal-mas{background:none;border:0;color:var(--brand);cursor:pointer;font:inherit;font-size:12px;padding:2px 6px}
+.proceso{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;overflow:hidden}
+.proceso.cerrado{border-top:4px solid #d9534f}.proceso.ok{border-top:4px solid #5cb85c}
+.proceso-hd{display:flex;justify-content:space-between;gap:10px;width:100%;background:#fafbfc;border:0;padding:10px 12px;font:inherit;text-align:left;cursor:pointer}

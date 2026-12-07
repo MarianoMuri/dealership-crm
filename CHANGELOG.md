@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Agregado
+- Calendario con las próximas acciones que agendó cada vendedor: vista de mes, semana y día; en rojo las atrasadas y en celeste las pendientes. El vendedor ve solo sus clientes; Gerencia y el Dueño ven todos o filtran por vendedor.
+- Ficha rápida desde el calendario y procesos anteriores en la ficha del cliente: si el cliente ya había consultado y otro vendedor lo cerró, quien lo atiende ahora ve todo ese historial.
+
+### Cambiado
+- Demo: el tablero del vendedor ya no repite el stock (está en su pestaña) y suma el Calendario.
+
 ## [1.1.0] - 2026-12-05
 
 IA en ventas y en el equipo, y peritaje de usados con la toma cotizada por Gerencia.

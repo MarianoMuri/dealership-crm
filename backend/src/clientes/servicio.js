@@ -256,4 +256,53 @@ async function tablero(vendedorId) {
   };
 }
 
-module.exports = { ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
+/**
+ * Calendario: la próxima acción que agendó cada vendedor sobre sus clientes abiertos.
+ * El vendedor ve solo los suyos; Gerencia y el Dueño ven todos (o los de un vendedor).
+ */
+const VEN_AGENDA = ['vendedor', 'gerente', 'duenio'];
+async function agenda(actor, filtros = {}) {
+  if (!VEN_AGENDA.includes(actor.rol)) throw new ErrorCliente('Tu rol no tiene calendario.', 403);
+  const desde = new Date(filtros.desde);
+  const hasta = new Date(filtros.hasta);
+  if (Number.isNaN(desde.getTime()) || Number.isNaN(hasta.getTime()) || hasta <= desde) throw new ErrorCliente('Rango de fechas inválido.');
+  if (hasta - desde > 62 * 86400000) throw new ErrorCliente('El rango máximo es de dos meses.');
+  const base = { ...alcance(actor), estado: ABIERTOS };
+  if (filtros.vendedorId && actor.rol !== 'vendedor') base.vendedorId = Number(filtros.vendedorId);
+  const ahora = new Date();
+  const filas = await Cliente.findAll({
+    where: { ...base, proximoContacto: { [Op.gte]: desde, [Op.lt]: hasta } },
+    include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }],
+    order: [['proximoContacto', 'ASC']], limit: 1000,
+  });
+  const atrasados = await Cliente.count({ where: { ...base, proximoContacto: { [Op.lt]: ahora } } });
+  return {
+    atrasados,
+    eventos: filas.map((c) => ({
+      clienteId: c.id, nombre: c.nombre, estado: c.estado, fecha: c.proximoContacto, accion: c.proximaAccion || 'Realizar seguimiento',
+      atrasado: c.proximoContacto < ahora, vendedor: c.vendedor ? { id: c.vendedor.id, nombre: c.vendedor.nombre } : null,
+    })),
+  };
+}
+
+/**
+ * Procesos anteriores del mismo cliente (mismo celular): si antes lo atendió otro vendedor y se cerró,
+ * quien lo tiene ahora ve todo lo que pasó. Al vendedor solo se le muestran procesos ya cerrados.
+ */
+async function procesosAnteriores(c, actor) {
+  if (!c.telefonoNormalizado) return [];
+  const where = { telefonoNormalizado: c.telefonoNormalizado, id: { [Op.ne]: c.id } };
+  if (actor.rol === 'vendedor') where.estado = { [Op.notIn]: ABIERTOS };
+  const filas = await Cliente.findAll({
+    where,
+    include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }, { model: Evento }],
+    order: [['createdAt', 'DESC'], [Evento, 'createdAt', 'DESC']],
+  });
+  return filas.map((p) => ({
+    id: p.id, estado: p.estado, motivoNoCompra: p.motivoNoCompra, interes: p.interes, desde: p.createdAt,
+    cierre: p.Eventos[0]?.createdAt || p.updatedAt, vendedor: p.vendedor?.nombre || null,
+    eventos: p.Eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalle: e.detalle, autor: e.autor, createdAt: e.createdAt })),
+  }));
+}
+
+module.exports = { agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };

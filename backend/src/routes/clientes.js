@@ -45,9 +45,11 @@ router.post('/', requiereRol('recepcion', 'gerente', 'duenio'), conErrores(async
   res.status(201).json({ cliente: vista(c) });
 }));
 
+router.get('/agenda', conErrores(async (req, res) => res.json(await svc.agenda(req.user, req.query))));
+
 router.get('/:id', conErrores(async (req, res) => {
   const c = await svc.buscarVisible(req.user, req.params.id, { include: [conVendedor, { model: Evento }], order: [[Evento, 'createdAt', 'DESC']] });
-  res.json({ cliente: vista(c), eventos: c.Eventos });
+  res.json({ cliente: vista(c), eventos: c.Eventos, procesosAnteriores: await svc.procesosAnteriores(c, req.user) });
 }));
 
 router.patch('/:id', conErrores(async (req, res) => {

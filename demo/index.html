@@ -123,13 +123,17 @@ const S = {
     {id:'C4',nombre:'Carla Medina',tel:'291 412-0045',origen:'Salón',vendedor:'Sofía Díaz',usado:false,patente:'',modeloUsado:'',estado:'Reservado',fecha:'2026-11-08'},
     {id:'C5',nombre:'Pablo Ibáñez',tel:'291 488-7712',origen:'WhatsApp',vendedor:'Lucas Gómez',usado:true,patente:'AD 117 MN',modeloUsado:'Fiesta 2018',estado:'Entregado',fecha:'2026-10-25'},
     {id:'C7',nombre:'Hernán Quiroga',tel:'291 466-2290',origen:'Web',vendedor:'Lucas Gómez',usado:false,patente:'',modeloUsado:'',estado:'Perdido',fecha:'2026-10-20'},
-    {id:'C8',nombre:'Silvia Moreno',tel:'291 455-9031',origen:'Salón',vendedor:'Juan Pérez',usado:true,patente:'AA 870 GT',modeloUsado:'Clio 2012',estado:'Perdido',fecha:'2026-10-29'},
+    {id:'C8',nombre:'Silvia Moreno',tel:'291 455-9031',origen:'Salón',vendedor:'Juan Pérez',usado:true,patente:'AA 870 GT',modeloUsado:'Clio 2012',estado:'Perdido',fecha:'2026-10-29',cierre:'2026-11-03',motivo:'Postergó la compra',
+     eventos:[{fecha:'29/10/2026 10:00',desc:'Alta de la oportunidad (Salón)',quien:'Recepción'},{fecha:'30/10/2026 11:20',desc:'LLAMADO – Solo averigua precios de la Cronos. Le paso lista y cotización de su Clio.',quien:'Juan Pérez'},{fecha:'03/11/2026 17:05',desc:'No compró · Postergó la compra · Vuelve a fin de año.',quien:'Juan Pérez'}]},
     {id:'C9',nombre:'Federico Luna',tel:'291 420-1188',origen:'WhatsApp',vendedor:'Lucas Gómez',usado:false,patente:'',modeloUsado:'',estado:'Lead nuevo',fecha:'2026-11-13',asignado:'2026-11-13T17:30'},
     {id:'C10',nombre:'Mónica Herrera',tel:'291 437-6620',origen:'Salón',vendedor:'Lucas Gómez',usado:true,patente:'AB 341 RT',modeloUsado:'Palio 2015',estado:'Lead nuevo',fecha:'2026-11-13',asignado:'2026-11-13T21:40'},
-    {id:'C11',nombre:'Gabriel Torres',tel:'291 410-3345',origen:'Web',vendedor:'Lucas Gómez',usado:false,patente:'',modeloUsado:'',estado:'Consulta',fecha:'2026-11-02',prox:'2026-11-10'},
-    {id:'C12',nombre:'Natalia Ruiz',tel:'291 481-2276',origen:'Salón',vendedor:'Lucas Gómez',usado:true,patente:'AC 778 LP',modeloUsado:'Ka 2017',estado:'Consulta',fecha:'2026-11-06',prox:'2026-11-13'},
-    {id:'C13',nombre:'Ezequiel Vera',tel:'291 459-0981',origen:'WhatsApp',vendedor:'Lucas Gómez',usado:false,patente:'',modeloUsado:'',estado:'Consulta',fecha:'2026-11-09',prox:'2026-11-16'},
-    {id:'C6',nombre:'Romina Paz',tel:'291 401-5566',origen:'Web',vendedor:'Sofía Díaz',usado:true,patente:'AF 330 QW',modeloUsado:'Sandero 2020',estado:'Consulta',fecha:'2026-11-11',prox:'2026-11-12'},
+    {id:'C11',nombre:'Gabriel Torres',tel:'291 410-3345',origen:'Web',vendedor:'Lucas Gómez',usado:false,patente:'',modeloUsado:'',estado:'Consulta',fecha:'2026-11-02',prox:'2026-11-10',proxHora:'11:00'},
+    {id:'C12',nombre:'Natalia Ruiz',tel:'291 481-2276',origen:'Salón',vendedor:'Lucas Gómez',usado:true,patente:'AC 778 LP',modeloUsado:'Ka 2017',estado:'Consulta',fecha:'2026-11-06',prox:'2026-11-13',proxHora:'17:00',proxDetalle:'Pasar cotización con su Ka'},
+    {id:'C13',nombre:'Ezequiel Vera',tel:'291 459-0981',origen:'WhatsApp',vendedor:'Lucas Gómez',usado:false,patente:'',modeloUsado:'',estado:'Consulta',fecha:'2026-11-09',prox:'2026-11-16',proxHora:'10:30'},
+    {id:'C14',nombre:'Silvia Moreno',tel:'291 455-9031',origen:'WhatsApp',vendedor:'Lucas Gómez',usado:true,patente:'AA 870 GT',modeloUsado:'Clio 2012',estado:'Consulta',fecha:'2026-11-09',prox:'2026-11-11',proxHora:'09:30',proxDetalle:'Llamar para coordinar la tasación',
+     eventos:[{fecha:'09/11/2026 12:10',desc:'Alta de la oportunidad (WhatsApp). Volvió a consultar.',quien:'Sistema'},{fecha:'09/11/2026 16:40',desc:'WHATSAPP – Ahora quiere la Pulse. Le mando fotos y precio; pide tasar su Clio.',quien:'Lucas Gómez'}]},
+    {id:'C6',nombre:'Romina Paz',tel:'291 401-5566',origen:'Web',vendedor:'Sofía Díaz',usado:true,patente:'AF 330 QW',modeloUsado:'Sandero 2020',estado:'Consulta',fecha:'2026-11-11',prox:'2026-11-12',proxHora:'12:00'},
+    {id:'C15',nombre:'Ignacio Bravo',tel:'291 444-2210',origen:'Salón',vendedor:'Juan Pérez',usado:false,patente:'',modeloUsado:'',estado:'Consulta',fecha:'2026-11-10',prox:'2026-11-17',proxHora:'15:00'},
   ],
   tasaciones:[
     {id:'T1',cliente:'C1',patente:'AC 512 KD',modelo:'Gol Trend 2017',tasado:9800000,mercado:11500000,tasador:'Usados – Raúl',fecha:'2026-10-02',resultado:'Tomado'},
@@ -234,9 +238,42 @@ function calcularAlertas(){
 }
 function vendDeUsado(u){const t=S.tasaciones.find(t=>t.patente===u.patente);return t?cli(t.cliente).vendedor:'—';}
 
+// ---------- Calendario ----------
+let calVista='mes',calAncla='2026-11-13',calVend='Todos';
+const CAL_DIAS=['lun.','mar.','mié.','jue.','vie.','sáb.','dom.'];
+const CAL_MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const cP=s=>s.split('-').map(Number);
+const cSum=(s,n)=>{const[y,m,d]=cP(s);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10);};
+const cDs=s=>{const[y,m,d]=cP(s);return(new Date(Date.UTC(y,m-1,d)).getUTCDay()+6)%7;};
+const cMes=(s,n)=>{const[y,m]=cP(s);return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,10);};
+const CAL_ABIERTOS=['Lead nuevo','Consulta','Próximo','Reservado','Venta informada'];
+function calEventos(){
+  const v=role()==='vendedor'?'Lucas Gómez':(calVend==='Todos'?null:calVend);
+  return S.clientes.filter(c=>c.prox&&CAL_ABIERTOS.includes(c.estado)&&(!v||c.vendedor===v))
+    .map(c=>({c,dia:c.prox,hora:c.proxHora||'10:00',accion:c.proxDetalle||'Realizar seguimiento',atrasado:c.prox<'2026-11-13'}))
+    .sort((a,b)=>(a.dia+a.hora).localeCompare(b.dia+b.hora));
+}
+function calMover(n){calAncla=calVista==='mes'?cMes(calAncla,n):cSum(calAncla,n*(calVista==='semana'?7:1));render();}
+function calChip(e,conV){return `<div onclick="verCliCal('${e.c.id}')" title="${esc(e.hora+' '+e.c.nombre+' · '+e.accion)}" style="cursor:pointer;background:${e.atrasado?'#d9534f':'#5bc0de'};color:#fff;border-radius:4px;padding:3px 6px;margin-bottom:3px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${e.hora}</b> ${esc(e.c.nombre.toUpperCase())} – ${esc(e.accion)}${conV?' · '+esc(e.c.vendedor):''}</div>`;}
+function verCliCal(id){
+  const c=cli(id),esV=role()==='vendedor',e=evs(c);
+  const cerrados=['Perdido','Entregado','Vendido'];
+  const ant=S.clientes.filter(x=>x.tel===c.tel&&x.id!==c.id&&(!esV||cerrados.includes(x.estado)));
+  const atr=c.prox&&c.prox<'2026-11-13';
+  const lista=l=>l.slice().reverse().map(x=>`<div style="border-left:3px solid var(--line);padding:3px 0 7px 10px;margin-bottom:5px"><div style="font-size:11.5px;color:var(--muted)">${esc(x.fecha)} · ${esc(x.quien)}</div>${esc(x.desc)}</div>`).join('');
+  $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:760px"><div class="hd">${esc(c.nombre)}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
+   <div style="padding:14px 18px">
+    <div>${pillEstado(c.estado)} · <span style="color:var(--brand)">${esc(c.tel)}</span> · ${esc(c.origen)} · vendedor ${esc(c.vendedor)}${c.usado?` · usado ${esc(c.modeloUsado)} (${esc(c.patente)})`:''}</div>
+    ${c.prox?`<div style="margin-top:10px;padding:10px 12px;border-radius:8px;background:${atr?'#fdeaea':'#e8f6fb'}">Próxima acción: <b>${fmtF(c.prox)} ${c.proxHora||''}</b> · ${esc(c.proxDetalle||'Realizar seguimiento')}${atr?' · <b style="color:var(--bad)">atrasada</b>':''}</div>`:''}
+    <h3 style="margin:16px 0 8px">Historial del cliente</h3>${lista(e)}
+    ${ant.length?`<h3 style="margin:16px 0 4px">Procesos anteriores (${ant.length})</h3><div class="hint" style="margin-bottom:8px">El cliente ya había consultado antes. Quien lo atiende ahora ve todo lo que pasó.</div>
+     ${ant.map(a=>`<details style="border:1px solid var(--line);border-top:4px solid ${a.estado==='Perdido'?'#d9534f':'#5cb85c'};border-radius:8px;margin-bottom:8px"><summary style="cursor:pointer;padding:10px 12px;background:#fafbfc"><b>${a.estado==='Perdido'?'Fecha de cierre '+fmtF(a.cierre||a.fecha):'Desde '+fmtF(a.fecha)}</b> · ${esc(a.vendedor)} · ${pillEstado(a.estado)}${a.motivo?' '+esc(a.motivo):''}</summary><div style="padding:8px 12px">${lista(evs(a))}</div></details>`).join('')}`:''}
+   </div></div></div>`;
+}
+
 // ---------- Vistas ----------
 const TABS=[
-  ['inicio','Inicio'],['tablero','Tablero del vendedor'],['stock','Stock'],['altas','Alta de stock'],['clientes','Ingreso de clientes'],['tasaciones','Tasaciones'],['pagos','Reservas y pagos'],['financiacion','Financiación'],['comisiones','Comisiones'],
+  ['inicio','Inicio'],['tablero','Tablero del vendedor'],['calendario','Calendario'],['stock','Stock'],['altas','Alta de stock'],['clientes','Ingreso de clientes'],['tasaciones','Tasaciones'],['pagos','Reservas y pagos'],['financiacion','Financiación'],['comisiones','Comisiones'],
   ['usados','Usados en stock'],['cierre','Cierre y entrega'],['documentacion','Documentación'],['postventa','Postventa'],['alertas','Panel del dueño'],['reportes','Reportes'],['auditoria','Historial'],['usuarios','Usuarios'],
 ];
 let tab='inicio';
@@ -247,7 +284,7 @@ const ROLES={
   gerente:{n:'Gerente',tabs:'*',si:'Aprueba descuentos, envía estados de cuenta, entrega unidades y ve las alertas.',no:'No cobra ni tasa.'},
   admin:{n:'Administración',tabs:['inicio','stock','altas','pagos','financiacion','documentacion'],si:'Da de alta los 0km, factura, tramita financiaciones y documentación.',no:'No cobra, no tasa ni carga usados.'},
   recepcion:{n:'Recepción',tabs:['inicio','stock','clientes'],si:'Carga al cliente en el primer contacto, con la pregunta del usado. El sistema asigna el vendedor.',no:'No ve pagos, tasaciones ni el panel del dueño.'},
-  vendedor:{n:'Vendedor (Lucas Gómez)',tabs:['tablero','stock','clientes','pagos','financiacion','comisiones','cierre'],si:'Ve solo sus clientes y el stock. Puede pedir descuentos.',no:'No puede cobrar, tasar, vender usados, aprobar descuentos ni ver alertas.'},
+  vendedor:{n:'Vendedor (Lucas Gómez)',tabs:['tablero','calendario','stock','clientes','pagos','financiacion','comisiones','cierre'],si:'Ve solo sus clientes y el stock. Puede pedir descuentos.',no:'No puede cobrar, tasar, vender usados, aprobar descuentos ni ver alertas.'},
   caja:{n:'Caja',tabs:['inicio','stock','pagos','financiacion','cierre'],si:'Es la única que registra pagos y emite facturas. Cada pago bloquea la unidad y le avisa al cliente por WhatsApp.',no:'No tasa ni vende usados.'},
   usados:{n:'Usados / Tasación',tabs:['inicio','stock','altas','tasaciones','usados'],si:'Es el único que tasa y vende usados, con el 08 a nombre de la agencia.',no:'No cobra ni ve el panel del dueño.'},
 };
@@ -399,6 +436,30 @@ inicio(){
    </div>
   </div>`;
 },
+calendario(){
+  const esV=role()==='vendedor',hoy='2026-11-13';
+  const ini=calVista==='dia'?calAncla:calVista==='semana'?cSum(calAncla,-cDs(calAncla)):(()=>{const p=calAncla.slice(0,8)+'01';return cSum(p,-cDs(p));})();
+  const n=calVista==='dia'?1:calVista==='semana'?7:42;
+  const dias=Array.from({length:n},(_,i)=>cSum(ini,i));
+  const evsAll=calEventos(),por={};evsAll.forEach(e=>(por[e.dia]=por[e.dia]||[]).push(e));
+  const conV=!esV&&calVend==='Todos';
+  const[y,m,d]=cP(calAncla);
+  const titulo=calVista==='mes'?CAL_MESES[m-1][0].toUpperCase()+CAL_MESES[m-1].slice(1)+' '+y:calVista==='dia'?`${CAL_DIAS[cDs(calAncla)]} ${d} de ${CAL_MESES[m-1]} ${y}`:(()=>{const f=cSum(ini,6);return `${cP(ini)[2]} – ${cP(f)[2]} de ${CAL_MESES[cP(f)[1]-1]} ${cP(f)[0]}`;})();
+  const atrasados=evsAll.filter(e=>e.atrasado).length;
+  const bt=(v,t)=>`<button class="btn sm ${calVista===v?'':'ghost'}" onclick="calVista='${v}';render()">${t}</button>`;
+  return `<h2>Calendario</h2><p class="lead">${esV?'Las próximas acciones que agendaste con tus clientes. Solo ves los tuyos.':'Las próximas acciones que agendó cada vendedor.'} Tocá un cliente para ver todo su historial.</p>
+  <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:10px">
+   <div style="display:flex;gap:6px">${bt('mes','Mes')}${bt('semana','Semana')}${bt('dia','Día')}</div>
+   <div style="flex:1;text-align:center;font-size:22px;font-weight:700">${titulo}</div>
+   ${esV?'':`<div><label>Vendedor</label><select class="f" style="width:180px" onchange="calVend=this.value;render()">${['Todos',...VENDEDORES].map(x=>`<option ${x===calVend?'selected':''}>${x}</option>`).join('')}</select></div>`}
+   <div style="display:flex;gap:6px"><button class="btn sm ghost" onclick="calAncla='${hoy}';render()">Hoy</button><button class="btn sm ghost" onclick="calMover(-1)">‹</button><button class="btn sm ghost" onclick="calMover(1)">›</button></div>
+  </div>
+  <div style="margin-bottom:10px;font-size:12.5px"><span style="background:#d9534f;color:#fff;border-radius:4px;padding:2px 6px">Atrasado</span> <span style="background:#5bc0de;color:#fff;border-radius:4px;padding:2px 6px">Pendiente</span> <span class="hint">· ${atrasados} acción(es) atrasada(s)</span></div>
+  <div class="card" style="padding:0;overflow-x:auto">${calVista==='dia'?`<div style="padding:16px">${(por[calAncla]||[]).map(e=>calChip(e,conV)).join('')||'<div class="hint">Nada agendado para este día.</div>'}</div>`:
+   `<div style="display:grid;grid-template-columns:repeat(7,minmax(120px,1fr));min-width:860px">${CAL_DIAS.map(x=>`<div style="padding:8px;text-align:center;font-weight:600;border-bottom:1px solid var(--line);background:#fafbfc">${x}</div>`).join('')}
+    ${dias.map((x,i)=>{const l=por[x]||[],max=calVista==='mes'?3:50,fuera=calVista==='mes'&&x.slice(0,7)!==calAncla.slice(0,7);
+      return `<div style="min-height:${calVista==='mes'?110:260}px;border-bottom:1px solid var(--line);${i%7<6?'border-right:1px solid var(--line);':''}padding:4px;overflow:hidden;${x===hoy?'background:#fbf7e3':''}"><div onclick="calAncla='${x}';calVista='dia';render()" style="text-align:right;font-weight:600;cursor:pointer;padding:2px 4px;${fuera?'color:#b8bdc8':''}">${cP(x)[2]}</div>${l.slice(0,max).map(e=>calChip(e,conV)).join('')}${l.length>max?`<div onclick="calAncla='${x}';calVista='dia';render()" style="color:var(--brand);font-size:12px;cursor:pointer;padding:2px 6px">+${l.length-max} más</div>`:''}</div>`;}).join('')}</div>`}</div>`;
+},
 tablero(){
   const esV=role()==='vendedor';
   const v=esV?'Lucas Gómez':tabVend;
@@ -416,6 +477,7 @@ tablero(){
    <div>${tile('📂',n(['Consulta']),'Oportunidades en seguimiento','#6fcff5','#fff','',"panAbierto.seg=!panAbierto.seg;subAbierto=null;render()")}${panel('seg','Oportunidades en seguimiento','#6fcff5',sg.seg)}</div>
    <div class="card" style="grid-row:span 2">
     <button class="btn" style="width:100%;margin:0 0 10px;background:#5cb85c" onclick="go('clientes')">＋ Crear oportunidad</button>
+    <button class="btn ghost" style="width:100%;margin:0 0 10px" onclick="go('calendario')">📅 Calendario</button>
     <button class="btn ghost" style="width:100%;margin:0 0 10px" onclick="go('stock')">🚗 Ver stock completo</button>
     <button class="btn ghost" style="width:100%;margin:0 0 10px" onclick="go('cierre')">％ Pedir descuento</button>
     <div class="hint" style="margin-top:4px">Las oportunidades nuevas quedan registradas en la empresa, con la pregunta del usado obligatoria. Teléfono y usado no se pueden editar después.</div>
