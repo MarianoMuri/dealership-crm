@@ -160,16 +160,35 @@ async function enviarPresupuesto(clienteId, presupuestoId, canal, actor) {
 }
 
 // ---------- Pruebas de manejo ----------
+/**
+ * Prueba de manejo de una de las unidades ofrecidas (o del stock, o "Otro").
+ * También se registra cuando se ofreció y el cliente no la quiso, o la unidad no estaba disponible.
+ * Todo queda en el historial que ven todos en "Ver cliente".
+ */
+const OFRECIDA = { 'No aceptada': 'el cliente no la quiso', 'No disponible': 'la unidad no estaba disponible' };
 async function agendarPrueba(clienteId, datos, actor) {
   const c = await clienteQueAtiende(clienteId, actor);
   if (!ABIERTOS.includes(c.estado)) throw new ErrorCliente('El cliente está cerrado.', 409);
-  const unidad = texto(datos.unidad, 200);
+  let unidad = texto(datos.unidad, 200);
+  if (datos.unidadId && ['0km', 'Usado'].includes(datos.unidadTipo)) {
+    const u = await (datos.unidadTipo === '0km' ? Unidad : Usado).findByPk(datos.unidadId);
+    if (!u) throw new ErrorCliente('La unidad no existe.');
+    unidad = datos.unidadTipo === '0km' ? `${u.modelo}${u.version ? ` ${u.version}` : ''} ${u.color}` : `${u.modelo}${u.anio ? ` ${u.anio}` : ''} (${u.patente})`;
+  }
+  const obs = texto(datos.observaciones);
+  if (OFRECIDA[datos.resultado]) {
+    return sequelize.transaction(async (transaction) => {
+      const p = await PruebaManejo.create({ clienteId: c.id, unidad: unidad || 'Sin especificar', fecha: new Date(), estado: datos.resultado, observaciones: obs, resultado: OFRECIDA[datos.resultado], autor: actor.nombre }, { transaction });
+      await Evento.create({ clienteId: c.id, tipo: 'GENERAL', autor: actor.nombre, detalle: `Prueba de manejo ofrecida${unidad ? ` (${unidad})` : ''}: ${OFRECIDA[datos.resultado]}${obs ? ` · ${obs}` : ''}.` }, { transaction });
+      return p;
+    });
+  }
   if (!unidad) throw new ErrorCliente('Elegí la unidad de la prueba.');
   const fecha = new Date(datos.fecha);
   if (Number.isNaN(fecha.getTime())) throw new ErrorCliente('Fecha inválida.');
   if (fecha < Date.now() - 12 * 3600000) throw new ErrorCliente('La fecha no puede ser anterior a hoy.');
   return sequelize.transaction(async (transaction) => {
-    const p = await PruebaManejo.create({ clienteId: c.id, unidad, fecha, observaciones: texto(datos.observaciones), autor: actor.nombre }, { transaction });
+    const p = await PruebaManejo.create({ clienteId: c.id, unidad, fecha, observaciones: obs, autor: actor.nombre }, { transaction });
     await Evento.create({ clienteId: c.id, tipo: 'GENERAL', autor: actor.nombre, detalle: `Prueba de manejo agendada: ${unidad} · ${fechaAR(fecha)}${p.observaciones ? ` · ${p.observaciones}` : ''}.` }, { transaction });
     return p;
   });
