@@ -217,3 +217,18 @@ describe('financiación', () => {
     expect(await MensajeWA.count()).toBe(0);
   });
 });
+
+describe('reservas y pagos por cliente', () => {
+  test('el vendedor ve solo los pagos de sus clientes, con observaciones; Caja, Administración y Gerencia ven todos', async () => {
+    await seña(carla, { observaciones: 'Transfirió desde la cuenta del hermano, mismo apellido' });
+    await seña(diego, { unidadTipo: 'usado', unidadId: gol.id });
+    const ver = (quien) => api().get('/api/pagos/por-cliente').set('Authorization', quien.auth);
+    const deLucas = (await ver(lucas)).body.clientes;
+    expect(deLucas.map((c) => c.nombre)).toEqual(['Carla Medina']);
+    expect(deLucas[0]).toMatchObject({ total: 1000000, vendedor: 'Lucas Gómez' });
+    expect(deLucas[0].pagos[0]).toMatchObject({ concepto: 'Seña', monto: 1000000, medio: 'Transferencia', observaciones: 'Transfirió desde la cuenta del hermano, mismo apellido' });
+    expect((await ver(sofia)).body.clientes.map((c) => c.nombre)).toEqual(['Diego Sosa']);
+    for (const q of [caja, admin, gerente]) expect((await ver(q)).body.clientes.map((c) => c.nombre)).toEqual(['Carla Medina', 'Diego Sosa']);
+    expect((await ver(usadosU)).status).toBe(403);
+  });
+});

@@ -46,20 +46,20 @@ function ElegirUnidad({ tipo, valor, onElegir }) {
 
 function RegistrarPago({ avisar }) {
   const [cliente, setCliente] = useState(null);
-  const [f, setF] = useState({ concepto: 'Seña', monto: '', medio: 'Efectivo', pagador: '', unidadTipo: '0km', unidadId: '' });
+  const [f, setF] = useState({ concepto: 'Seña', monto: '', medio: 'Efectivo', pagador: '', unidadTipo: '0km', unidadId: '', observaciones: '' });
   const [recibo, setRecibo] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const cuenta = useDatos(cliente ? `/api/caja/estado-cuenta/${cliente.id}` : null);
   const sinUnidad = cuenta.error?.status === 404;
   const necesitaUnidad = f.concepto === 'Seña' && sinUnidad;
   const pagar = useAccion(async () => {
-    const body = { clienteId: cliente.id, concepto: f.concepto, monto: Number(f.monto), medio: f.medio, pagador: f.pagador || undefined };
+    const body = { clienteId: cliente.id, concepto: f.concepto, monto: Number(f.monto), medio: f.medio, pagador: f.pagador || undefined, observaciones: f.observaciones || undefined };
     if (necesitaUnidad) Object.assign(body, { unidadTipo: f.unidadTipo, unidadId: Number(f.unidadId) });
     const r = await api('/api/pagos', { method: 'POST', body });
     setRecibo(r);
     avisar(`Pago registrado: ${r.pago.recibo}.`);
   });
-  const reiniciar = () => { setCliente(null); setRecibo(null); setF({ ...f, monto: '', pagador: '', unidadId: '' }); };
+  const reiniciar = () => { setCliente(null); setRecibo(null); setF({ ...f, monto: '', pagador: '', unidadId: '', observaciones: '' }); };
 
   if (recibo) {
     const wa = recibo.whatsapp;
@@ -107,6 +107,7 @@ function RegistrarPago({ avisar }) {
           <div className="grid g2">
             <Campo label="Medio de pago"><select value={f.medio} onChange={set('medio')}>{MEDIOS.map((m) => <option key={m}>{m}</option>)}</select></Campo>
             <Campo label="Pagó (si no es el cliente)" ayuda="Si paga otra persona, se avisa a Gerencia."><input value={f.pagador} onChange={set('pagador')} placeholder={cliente.nombre} /></Campo>
+            <Campo label="Observaciones"><textarea value={f.observaciones} onChange={set('observaciones')} maxLength={1990} /></Campo>
           </div>
           <ErrorMsg error={pagar.error} />
           <div className="acciones"><button className="btn" disabled={pagar.enviando || cuenta.cargando}>Registrar pago y avisar al cliente</button></div>

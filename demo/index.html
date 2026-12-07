@@ -147,9 +147,9 @@ const S = {
   pagos:[
     {id:'R-0001',cliente:'C1',monto:1000000,concepto:'Seña',medio:'Transferencia',pagador:'Martín Rodríguez',tercero:false,fecha:'2026-10-04'},
     {id:'R-0002',cliente:'C1',monto:17700000,concepto:'Saldo',medio:'Transferencia',pagador:'Martín Rodríguez',tercero:false,fecha:'2026-10-10'},
-    {id:'R-0003',cliente:'C2',monto:1500000,concepto:'Seña',medio:'Caja – efectivo',pagador:'Laura Fernández',tercero:false,fecha:'2026-10-05'},
+    {id:'R-0003',cliente:'C2',monto:1500000,concepto:'Seña',medio:'Caja – efectivo',pagador:'Laura Fernández',tercero:false,fecha:'2026-10-05',obs:'Pagó en billetes de $10.000; se contó dos veces.'},
     {id:'R-0004',cliente:'C2',monto:18800000,concepto:'Saldo',medio:'Transferencia',pagador:'Laura Fernández',tercero:false,fecha:'2026-10-12'},
-    {id:'R-0005',cliente:'C3',monto:6500000,concepto:'Saldo',medio:'Transferencia',pagador:'Automotores Del Sur SRL',tercero:true,fecha:'2026-10-21'},
+    {id:'R-0005',cliente:'C3',monto:6500000,concepto:'Saldo',medio:'Transferencia',pagador:'Automotores Del Sur SRL',tercero:true,fecha:'2026-10-21',obs:'Es la agencia que le compró el Corsa: paga por cuenta del cliente.'},
     {id:'R-0006',cliente:'C3',monto:22000000,concepto:'Saldo',medio:'Transferencia',pagador:'Diego Sosa',tercero:false,fecha:'2026-10-22'},
     {id:'R-0007',cliente:'C4',monto:1200000,concepto:'Seña',medio:'Transferencia',pagador:'Carla Medina',tercero:false,fecha:'2026-11-08'},
     {id:'R-0008',cliente:'C5',monto:10800000,concepto:'Saldo',medio:'Transferencia',pagador:'Automotores Del Sur SRL',tercero:true,fecha:'2026-10-27'},
@@ -469,7 +469,7 @@ function noCompro(id){const c=cli(id);const m=$('#ncMot').value;if(!m){toast('El
   const obs=($('#ncObs')?.value||'').trim();
   c.estado='Perdido';c.motivo=m;c.cierre='2026-11-13';evs(c).push({fecha:'13/11/2026 22:00',desc:'No compró – '+m+(obs?' · '+obs:''),quien:c.vendedor});detAbierto=null;detModo=null;
   toast(c.usado||m.includes('usado')?'Marcado como no vendido. ⚠ Tenía usado declarado: se genera alerta para llamarlo.':'Marcado como no vendido. Queda en la lista de llamados de calidad.');render();}
-let panAbierto={leads:false,seg:false},subAbierto=null;
+let panAbierto={leads:false,seg:false},subAbierto=null,pagAbierto=null;
 const V={
 inicio(){
   const A=calcularAlertas();
@@ -641,12 +641,11 @@ tasaciones(){
   </table><div class="hint">En rojo: el cliente tasó, no entregó el usado y compró igual. Es el caso del usado que se vende antes de entrar.</div></div>`;
 },
 pagos(){
+  const esV=role()==='vendedor';
   const reservables=S.clientes.filter(c=>['Consulta','Reservado','Vendido','Venta informada','Próximo'].includes(c.estado));
   const disp=S.unidades.filter(u=>u.estado==='Disponible');
-  return `<h2>Reservas y pagos</h2><p class="lead">Solo Caja carga pagos. La unidad se bloquea cuando entra la seña, y el cliente recibe la confirmación al instante.</p>
-  <div class="grid g2">
-   <div class="card"><h3>Registrar pago</h3><div class="sub">Genera recibo numerado y avisa al cliente por WhatsApp.</div>
-    ${puede('pagar')?'':lockMsg('Caja')}
+  const conPagos=S.clientes.filter(c=>(!esV||c.vendedor==='Lucas Gómez')&&S.pagos.some(p=>p.cliente===c.id)).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+  const form=puede('pagar')?`<div class="card" style="margin-bottom:16px"><h3>Registrar pago</h3><div class="sub">Genera recibo numerado y avisa al cliente por WhatsApp.</div>
     <form onsubmit="registrarPago(event)">
      <label>Cliente</label><select class="f" id="pCli" onchange="document.getElementById('pUniBox').style.display=(uniDe(this.value)?'none':'block')">${reservables.map(c=>`<option value="${c.id}">${esc(c.nombre)} — ${c.vendedor}</option>`).join('')}</select>
      <div id="pUniBox" style="display:${reservables[0]&&uniDe(reservables[0].id)?'none':'block'}"><label>Unidad a reservar</label><select class="f" id="pUni">${disp.map(u=>`<option value="${u.id}">${u.modelo} ${u.color} — ${money(u.precio)}</option>`).join('')}</select></div>
@@ -655,17 +654,16 @@ pagos(){
      <label>Medio</label><select class="f" id="pMed"><option>Transferencia</option><option>Caja – efectivo</option><option>Cheque</option></select>
      <label>¿Quién paga?</label><select class="f" id="pQui" onchange="document.getElementById('terBox').style.display=this.value==='ter'?'block':'none'"><option value="cli">El mismo cliente</option><option value="ter">Un tercero</option></select>
      <div id="terBox" style="display:none"><label>Nombre / razón social del tercero</label><input id="pTer" placeholder="Obligatorio si paga otro"></div>
-     <button class="btn" ${puede('pagar')?'':'disabled'}>Registrar pago</button>
-    </form></div>
-   <div class="card"><h3>Stock 0km</h3><div class="sub">Una unidad solo pasa a "Reservada" con seña en Caja.</div>
-    <table><tr><th>Unidad</th><th>Precio</th><th>Estado</th></tr>
-    ${S.unidades.map(u=>`<tr><td>${u.modelo} <small>${u.color}</small>${u.cliente?`<br><small style="color:var(--muted)">${esc(cli(u.cliente).nombre)}</small>`:''}</td><td>${money(u.precio)}</td><td>${u.estado==='Disponible'?'<span class="pill p-ok">Disponible</span>':u.estado==='Reservada'?'<span class="pill p-warn">Reservada</span>':'<span class="pill p-mute">Vendida</span>'}</td></tr>`).join('')}
-    </table></div>
-  </div>
-  <div class="card" style="margin-top:16px"><h3>Pagos registrados</h3>
-   <table><tr><th>Recibo</th><th>Fecha</th><th>Cliente</th><th>Concepto</th><th>Monto</th><th>Medio</th><th>Pagó</th></tr>
-   ${S.pagos.slice().reverse().map(p=>`<tr class="${p.tercero?'row-flag':''}"><td>${p.id}</td><td>${fmtF(p.fecha)}</td><td>${esc(cli(p.cliente).nombre)}</td><td>${p.concepto}</td><td>${money(p.monto)}</td><td>${p.medio}</td><td>${p.tercero?`<span class="pill p-bad">Tercero</span> ${esc(p.pagador)}`:esc(p.pagador)}</td></tr>`).join('')}
-   </table></div>`+facturacionHTML();
+     <label>Observaciones</label><textarea id="pObs" maxlength="1990" style="min-height:60px"></textarea>
+     <button class="btn">Registrar pago</button>
+    </form></div>`:'';
+  return `<h2>Reservas y pagos</h2><p class="lead">${esV?'Los pagos de tus clientes.':'Los pagos de todos los clientes.'} Tocá un cliente para ver cada pago con su fecha, monto y observaciones.</p>
+  ${form}
+  <div class="card">${conPagos.length?conPagos.map(c=>{const ps=S.pagos.filter(p=>p.cliente===c.id),tot=ps.reduce((t,p)=>t+p.monto,0),ab=pagAbierto===c.id;
+   return `<div style="border:1px solid var(--line);border-radius:8px;margin-bottom:8px;overflow:hidden"><div onclick="pagAbierto=pagAbierto==='${c.id}'?null:'${c.id}';render()" style="display:flex;justify-content:space-between;gap:10px;padding:12px 14px;background:#fafbfc;cursor:pointer"><span><b>${esc(c.nombre)}</b>${esV?'':` <span style="color:var(--muted)">· ${esc(c.vendedor)}</span>`}</span><span>${ab?'▾':'▸'}</span></div>
+    ${ab?`<div style="padding:10px 14px"><div style="margin-bottom:8px">${pillEstado(c.estado)} · ${ps.length} pago(s) · total <b>${money(tot)}</b></div>
+     <table><tr><th>Fecha</th><th>Recibo</th><th>Concepto</th><th>Monto</th><th>Medio</th><th>Pagó</th><th>Observaciones</th></tr>
+     ${ps.map(p=>`<tr class="${p.tercero?'row-flag':''}"><td>${fmtF(p.fecha)}</td><td>${p.id}</td><td>${p.concepto}</td><td>${money(p.monto)}</td><td>${p.medio}</td><td>${esc(p.pagador)}${p.tercero?' <span class="pill p-bad">Tercero</span>':''}</td><td>${esc(p.obs||'—')}</td></tr>`).join('')}</table></div>`:''}</div>`;}).join(''):'<div class="hint">Todavía no hay pagos.</div>'}</div>`+(esV?'':facturacionHTML());
 },
 usados(){
   const p=puede('usados');
@@ -773,7 +771,7 @@ function registrarPago(e){e.preventDefault();if(!puede('pagar'))return;
   let u=uniDe(cid);
   if(!u){const uid=$('#pUni').value;u=uni(uid);if(!u){toast('No hay unidades disponibles');return;}u.estado='Reservada';u.cliente=cid;c.estado='Reservado';}
   const rid='R-'+String(S.pagos.length+1).padStart(4,'0');
-  S.pagos.push({id:rid,cliente:cid,monto,concepto:$('#pCon').value,medio:$('#pMed').value,pagador:ter?$('#pTer').value:c.nombre,tercero:ter,fecha:'2026-11-13'});
+  S.pagos.push({id:rid,cliente:cid,monto,concepto:$('#pCon').value,medio:$('#pMed').value,pagador:ter?$('#pTer').value:c.nombre,tercero:ter,fecha:'2026-11-13',obs:($('#pObs')?.value||'').trim()});pagAbierto=cid;
   enviarMsg(cid,`Hola ${c.nombre.split(' ')[0]}, recibimos su ${$('#pCon').value.toLowerCase()} de ${money(monto)} por ${u.modelo} ${u.color}. Recibo ${rid}. Si usted entregó otro monto, avísenos a Administración.`);
   render();}
 function oferta(id){const u=S.usados.find(x=>x.id===id);u.ofertas++;toast('Oferta registrada ('+u.ofertas+')');render();}
