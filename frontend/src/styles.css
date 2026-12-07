@@ -183,3 +183,5 @@ textarea{min-height:70px;resize:vertical}
 .nv-desc{white-space:pre-line}
 button.link{background:none;border:0;color:var(--brand,#1f4fd8);cursor:pointer;font:inherit;padding:0;text-align:left}
 .nv .lista-c{padding:0 16px;margin:0}
+.nv-hd.v{background:#5cb85c}.nv-hd.p{background:#6f9ec4}.pill-vendido{background:#5cb85c;color:#fff;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600}
+.kpi-boton.ok.activo,.kpi-boton.ok:hover{box-shadow:0 0 0 2px #5cb85c inset}

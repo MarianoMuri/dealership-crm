@@ -132,7 +132,7 @@ async function entregar(clienteId, actor) {
       def.cambios = { estado: 'Vendido', comprador: c.nombre, precioVenta: ec.precio - desc, vendidoEn: new Date() };
     }
     await def.modelo.update(def.cambios, { where: { id: doc.unidad.id }, transaction });
-    await c.update({ estado: 'Entregado' }, { transaction });
+    await c.update({ estado: 'Entregado', vendidoEn: c.vendidoEn || new Date() }, { transaction });
     const patente = doc.items.find((i) => i.clave === 'dominio')?.valor;
     await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Unidad entregada: ${doc.unidad.descripcion}${patente ? ` · patente ${patente}` : ''}.` }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Entrega', accion: 'Unidad entregada', detalle: `${c.nombre} · ${doc.unidad.descripcion}${patente ? ` · ${patente}` : ''}` }, { transaction });

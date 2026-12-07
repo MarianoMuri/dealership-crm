@@ -1,6 +1,6 @@
 const express = require('express');
 const { Usuario } = require('../db');
-const { tablero, noVendidos, ErrorCliente } = require('../clientes/servicio');
+const { tablero, noVendidos, vendidosPorMes, ErrorCliente } = require('../clientes/servicio');
 
 const router = express.Router();
 
@@ -25,15 +25,16 @@ router.get('/', async (req, res) => {
   return res.json(await tablero(id));
 });
 
-/** GET /api/tablero/no-vendidos?desde=AAAA-MM-DD&hasta=AAAA-MM-DD → "Cálculo entre fechas" (mismo alcance que el tablero). */
-router.get('/no-vendidos', async (req, res, next) => {
+/** GET /api/tablero/no-vendidos|vendidos?desde=AAAA-MM-DD&hasta=AAAA-MM-DD → "Cálculo entre fechas" (mismo alcance que el tablero). */
+router.get(['/no-vendidos', '/vendidos'], async (req, res, next) => {
   const { rol } = req.user;
   let id = null;
   if (rol === 'vendedor') id = req.user.id;
   else if (['gerente', 'duenio'].includes(rol) && req.query.vendedorId && req.query.vendedorId !== 'todos') id = Number(req.query.vendedorId);
   else if (!['recepcion', 'gerente', 'duenio'].includes(rol)) return res.status(403).json({ error: 'Tu rol no tiene tablero de ventas.' });
   try {
-    return res.json(await noVendidos(id, { desde: req.query.desde, hasta: req.query.hasta }));
+    const fn = req.path === '/vendidos' ? vendidosPorMes : noVendidos;
+    return res.json(await fn(id, { desde: req.query.desde, hasta: req.query.hasta }));
   } catch (err) {
     if (err instanceof ErrorCliente) return res.status(err.status).json({ error: err.message });
     return next(err);
