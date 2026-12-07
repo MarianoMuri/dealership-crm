@@ -114,14 +114,14 @@ function Grupo({ titulo, grupo, vacio, conFecha, leads, alerta, conVendedor, pue
 
 /** Tablero del vendedor. Gerente y Dueño eligen de qué vendedor verlo. */
 /** Un "no vendido": se despliega con sus datos, el motivo y el último evento (como en Tecnom). */
-function NoVendido({ c, conVendedor }) {
+function NoVendido({ c, conVendedor, vendido }) {
   const [abierto, setAbierto] = useState(false);
   const [perfil, setPerfil] = useState(false);
   return (
     <li>
       <button type="button" className="lead-hd" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
         <span><b>{fecha(c.cerradoEn)}</b> 👤 <b>{c.nombre}</b>{conVendedor && <span className="muted"> · {c.vendedor?.nombre || '—'}</span>}</span>
-        <span><span className="pill-cierre">Finalizado - {c.motivo || 'No compró'}</span> {abierto ? '▾' : '▸'}</span>
+        <span>{vendido ? <span className="pill-vendido">{c.estado}{c.interes ? ` · ${c.interes}` : ''}</span> : <span className="pill-cierre">Finalizado - {c.motivo || 'No compró'}</span>} {abierto ? '▾' : '▸'}</span>
       </button>
       {abierto && (
         <div className="nv-bd">
@@ -132,7 +132,9 @@ function NoVendido({ c, conVendedor }) {
             {c.email && <div>— <b>Email:</b> <a href={`mailto:${c.email}`}>{c.email}</a></div>}
           </div>
           <div className="nv-sec"><div className="nv-tit">Origen</div><div>— {c.origen}</div></div>
-          <div className="nv-sec"><div className="nv-tit">Próxima acción</div><div>— <b>Detalle:</b> Finalizado - {c.motivo || 'No compró'}</div></div>
+          {vendido
+            ? <div className="nv-sec"><div className="nv-tit">Venta</div><div>— <b>Unidad:</b> {c.interes || '—'}{c.interesTipo ? ` (${c.interesTipo})` : ''}</div><div>— <b>Estado:</b> {c.estado}</div></div>
+            : <div className="nv-sec"><div className="nv-tit">Próxima acción</div><div>— <b>Detalle:</b> Finalizado - {c.motivo || 'No compró'}</div></div>}
           {c.ultimoEvento && (
             <div className="nv-sec">
               <div className="nv-tit">Último evento</div>
@@ -148,20 +150,20 @@ function NoVendido({ c, conVendedor }) {
   );
 }
 
-function MesNoVendidos({ m, conVendedor }) {
+function MesNoVendidos({ m, conVendedor, vendido }) {
   const [abierto, setAbierto] = useState(false);
   return (
     <div className="nv-mes">
       <button type="button" className="nv-fila" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
         <span>$ <b>{m.nombre}</b></span><span className="nv-num">{m.cantidad}</span>
       </button>
-      {abierto && <ul className="lista-c">{m.clientes.map((c) => <NoVendido key={c.id} c={c} conVendedor={conVendedor} />)}</ul>}
+      {abierto && <ul className="lista-c">{m.clientes.map((c) => <NoVendido key={c.id} c={c} conVendedor={conVendedor} vendido={vendido} />)}</ul>}
     </div>
   );
 }
 
-/** Panel de "No vendidos": por mes, y "Cálculo entre fechas". */
-function PanelNoVendidos({ datos, conVendedor, vendedorId }) {
+/** Panel de "Vendidos" o "No vendidos": por mes, y "Cálculo entre fechas". */
+function PanelNoVendidos({ datos, conVendedor, vendedorId, vendido = false }) {
   const hoy = new Date().toISOString().slice(0, 10);
   const [rango, setRango] = useState({ desde: '', hasta: hoy });
   const [calc, setCalc] = useState(null);
@@ -169,14 +171,14 @@ function PanelNoVendidos({ datos, conVendedor, vendedorId }) {
   const [err, setErr] = useState(null);
   const calcular = async () => {
     setErr(null);
-    try { setCalc(await api('/api/tablero/no-vendidos', { query: { ...rango, vendedorId } })); } catch (e) { setErr(e); }
+    try { setCalc(await api(vendido ? '/api/tablero/vendidos' : '/api/tablero/no-vendidos', { query: { ...rango, vendedorId } })); } catch (e) { setErr(e); }
   };
   const meses = calc ? calc.meses : datos.meses;
   return (
     <div className="card nv">
-      <div className="nv-hd">No vendidos{calc ? ` · del ${fecha(`${rango.desde}T12:00:00`)} al ${fecha(`${rango.hasta}T12:00:00`)} (${calc.cantidad})` : ''}</div>
-      {!meses.length && <p className="muted" style={{ padding: '10px 16px' }}>No hay no vendidos en este período.</p>}
-      {meses.map((m) => <MesNoVendidos key={m.mes} m={m} conVendedor={conVendedor} />)}
+      <div className={`nv-hd${vendido ? ' v' : ''}`}>{vendido ? 'Vendidos' : 'No vendidos'}{calc ? ` · del ${fecha(`${rango.desde}T12:00:00`)} al ${fecha(`${rango.hasta}T12:00:00`)} (${calc.cantidad})` : ''}</div>
+      {!meses.length && <p className="muted" style={{ padding: '10px 16px' }}>No hay {vendido ? 'ventas' : 'no vendidos'} en este período.</p>}
+      {meses.map((m) => <MesNoVendidos key={m.mes} m={m} conVendedor={conVendedor} vendido={vendido} />)}
       <div className="nv-mes">
         <button type="button" className="nv-fila" onClick={() => setVerRango(!verRango)} aria-expanded={verRango}><span>📅 Cálculo entre fechas</span></button>
         {verRango && (
@@ -188,6 +190,21 @@ function PanelNoVendidos({ datos, conVendedor, vendedorId }) {
           </div>
         )}
         <ErrorMsg error={err} />
+      </div>
+    </div>
+  );
+}
+
+/** "Próximos a ser vendidos": los mismos grupos que "Oportunidades en seguimiento". */
+function PanelProximos({ datos, conVendedor }) {
+  return (
+    <div className="card nv">
+      <div className="nv-hd p">Próximos a ser vendidos</div>
+      <div className="grid g2" style={{ padding: 12 }}>
+        <Grupo titulo="Atrasados" grupo={datos.atrasados} vacio="Nada atrasado." conFecha alerta conVendedor={conVendedor} />
+        <Grupo titulo="Para hoy" grupo={datos.paraHoy} vacio="Nada para hoy." conFecha conVendedor={conVendedor} />
+        <Grupo titulo="Para los próximos días" grupo={datos.proximosDias} vacio="Nada agendado." conFecha conVendedor={conVendedor} />
+        {datos.sinFecha.cantidad > 0 && <Grupo titulo="Reservados o con venta informada (sin próxima acción)" grupo={datos.sinFecha} vacio="" conVendedor={conVendedor} />}
       </div>
     </div>
   );
@@ -252,12 +269,14 @@ export default function Tablero() {
             <Kpi valor={datos.leadsNuevos.cantidad} label="Leads nuevos" clase={datos.leadsNuevos.demorados.cantidad ? 'bad' : ''} />
             <Kpi valor={datos.enSeguimiento.cantidad} label="Oportunidades en seguimiento" />
             <Kpi valor={datos.enSeguimiento.atrasados.cantidad} label="Seguimientos atrasados" clase={datos.enSeguimiento.atrasados.cantidad ? 'bad' : ''} />
-            <Kpi valor={datos.proximosAVender} label="Próximos a vender" />
-            <Kpi valor={datos.vendidos} label="Vendidos" />
+            <Kpi valor={datos.proximos?.cantidad ?? datos.proximosAVender} label="Próximos a ser vendidos" onClick={() => setPanel(panel === 'px' ? null : 'px')} activo={panel === 'px'} />
+            <Kpi valor={datos.vendidosPorMes?.cantidad ?? datos.vendidos} label="Vendidos" clase="ok" onClick={() => setPanel(panel === 'v' ? null : 'v')} activo={panel === 'v'} />
             <Kpi valor={datos.noVendidos?.cantidad ?? datos.noCompraron} label="No vendidos" clase="bad" onClick={() => setPanel(panel === 'nv' ? null : 'nv')} activo={panel === 'nv'} />
             {!todos && <Kpi valor={datos.posicion ? `#${datos.posicion}` : '—'} label="Ranking" />}
           </div>
           {panel === 'nv' && <PanelNoVendidos datos={datos.noVendidos} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} />}
+          {panel === 'v' && <PanelNoVendidos vendido datos={datos.vendidosPorMes} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} />}
+          {panel === 'px' && <PanelProximos datos={datos.proximos} conVendedor={todos} />}
           <div className="grid g2">
             <div>
               <Grupo titulo="Demorados en la atención (más de 1 hora)" grupo={datos.leadsNuevos.demorados} vacio="Ninguno demorado." leads alerta conVendedor={todos} puedeAtender={puedeAtender} />

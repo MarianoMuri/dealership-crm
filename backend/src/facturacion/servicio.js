@@ -69,7 +69,7 @@ async function emitir(clienteId, datos, actor) {
           detalle, ...montos, cae, caeVencimiento: vencimiento, proveedor: facturador().nombre, emitidaPor: actor.nombre, clienteId: cliente.id,
         }, { transaction });
         await Unidad.update({ estado: 'Vendida' }, { where: { id: actual.unidad.id }, transaction });
-        await cliente.update({ estado: 'Vendido' }, { transaction });
+        await cliente.update({ estado: 'Vendido', vendidoEn: new Date() }, { transaction });
         await verificarUsadoDeclarado(cliente, actor, transaction);
         const nro = `${tipo} ${String(pv).padStart(4, '0')}-${String(numero).padStart(8, '0')}`;
         await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Factura ${nro} por ${pesos(montos.total)} · CAE ${cae}` }, { transaction });

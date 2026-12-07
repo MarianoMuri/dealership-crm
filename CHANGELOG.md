@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- "Vendidos" en el tablero se despliega por mes igual que "No vendidos" (con la unidad y el estado de cada venta y cálculo entre fechas). "Próximos a ser vendidos" se despliega como "Oportunidades en seguimiento": atrasados, para hoy y para los próximos días, y ya no se mezcla con los seguimientos.
 - "No vendidos" en el tablero, como en Tecnom: al tocarlo se despliega por mes; cada cliente muestra sus datos, el motivo, el último evento y el historial completo. Con "Cálculo entre fechas". Para Recepción y Gerencia, la suma de todos los vendedores.
 - Recepción arranca en el tablero con la suma de todos los vendedores (leads nuevos, en seguimiento, atrasados, próximos a vender, vendidos, no vendidos), sin el ranking. Gerencia y el Dueño también pueden elegir "Todos los vendedores".
 - Dato derivado: si un cliente pasa a otro vendedor, el que lo tenía lo sigue viendo marcado como "Dato derivado" (en su lista y en el tablero) con todo el historial, pero sin poder cargar nada.

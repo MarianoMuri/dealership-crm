@@ -245,6 +245,18 @@ describe('tablero del vendedor', () => {
     expect((await api().get(`/api/tablero/no-vendidos?desde=${hasta}&hasta=${desde}`).set('Authorization', lucas.auth)).status).toBe(400);
     expect((await api().get('/api/tablero/no-vendidos').set('Authorization', caja.auth)).status).toBe(403);
     expect((await api().get('/api/tablero/no-vendidos').set('Authorization', sofia.auth)).body.cantidad).toBe(0); // solo los suyos
+
+    // Próximos a ser vendidos: separados de seguimiento, con los mismos grupos
+    await Cliente.create({ nombre: 'Próximo atrasado', telefono: '291 400-0006', telefonoNormalizado: '5492914000006', vendedorId: lucas.u.id, estado: 'Próximo a vender', proximoContacto: new Date(Date.now() - 3600000) });
+    await Cliente.create({ nombre: 'Reservado sin fecha', telefono: '291 400-0007', telefonoNormalizado: '5492914000007', vendedorId: lucas.u.id, estado: 'Reservado' });
+    // Vendidos por mes, con la fecha de la factura
+    await Cliente.create({ nombre: 'Vendido hoy', telefono: '291 400-0008', telefonoNormalizado: '5492914000008', vendedorId: lucas.u.id, estado: 'Vendido', vendidoEn: new Date(), interes: 'Tracker LTZ' });
+    const t2 = (await api().get('/api/tablero').set('Authorization', lucas.auth)).body;
+    expect(t2.proximos.atrasados.clientes.map((c) => c.nombre)).toEqual(['Próximo atrasado']);
+    expect(t2.proximos.sinFecha.clientes.map((c) => c.nombre)).toEqual(['Reservado sin fecha']);
+    expect(t2.enSeguimiento.atrasados.clientes.map((c) => c.nombre)).toEqual(['Atrasado']); // no se mezclan
+    expect(t2.vendidosPorMes.meses[0].clientes[0]).toMatchObject({ nombre: 'Vendido hoy', interes: 'Tracker LTZ', estado: 'Vendido' });
+    expect((await api().get(`/api/tablero/vendidos?desde=${desde}&hasta=${hasta}`).set('Authorization', lucas.auth)).body.cantidad).toBe(1);
   });
 
   test('el Gerente elige de qué vendedor ver el tablero; Caja no tiene tablero', async () => {
