@@ -12,6 +12,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Cambiado
 - Demo: el tablero del vendedor ya no repite el stock (está en su pestaña) y suma el Calendario.
+- "Vendido" (antes "Informar venta"): tipo de venta 0km o usado, la unidad del stock vigente (viene la que le interesaba y se puede cambiar, u "Otro"), fecha de venta (la del momento, editable, nunca futura) y observaciones. Queda en el historial; sigue pendiente hasta la seña en Caja. También en la demo.
 - "No compró": además del motivo, un campo de observaciones (opcional) que queda en el historial. También en la demo.
 - Leads nuevos: solo "Demorados en la atención" (más de una hora asignado sin atender) y "Derivados recientemente"; se quitó el grupo "Recepción".
 
