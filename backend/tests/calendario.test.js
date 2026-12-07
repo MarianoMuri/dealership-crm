@@ -54,6 +54,30 @@ describe('calendario', () => {
   });
 });
 
+describe('ver cliente (solo lectura)', () => {
+  test('trae el proceso actual y los anteriores, con demora de atención y replanificaciones', async () => {
+    const tel = '291 422-3667';
+    const viejo = (await post(gerente, '/api/clientes', { nombre: 'Paula Fernández', telefono: tel, origen: 'Web', tieneUsado: false, vendedorId: sofia.u.id })).body.cliente;
+    await post(sofia, `/api/clientes/${viejo.id}/no-compro`, { motivo: 'Postergó la compra', comentario: 'Solo averigua' });
+    const nuevo = (await post(gerente, '/api/clientes', { nombre: 'Paula Fernández', telefono: tel, origen: 'Referido', tieneUsado: false, vendedorId: lucas.u.id })).body.cliente;
+    const en = (h) => new Date(Date.now() + h * 3600000).toISOString();
+    await post(lucas, `/api/clientes/${nuevo.id}/seguimientos`, { tipo: 'LLAMADO', detalle: 'No responde. Le escribí por WA', proximoContacto: en(2) });
+    await post(lucas, `/api/clientes/${nuevo.id}/seguimientos`, { tipo: 'GENERAL', detalle: 'Lo está analizando.', proximoContacto: en(50) });
+    const r = await get(lucas, `/api/clientes/${nuevo.id}/perfil`);
+    expect(r.status).toBe(200);
+    expect(r.body.resumen).toEqual({ procesos: 2, comprados: 0 });
+    const [actual, anterior] = r.body.procesos;
+    expect(actual).toMatchObject({ actual: true, estado: 'En seguimiento', vendedor: 'Lucas Gómez', origen: 'Referido', cerrado: false });
+    expect(actual.demoraMin).toBeGreaterThanOrEqual(0);
+    expect(actual.eventos[0].detalle).toMatch(/Lo está analizando\.\nReplanificación: del .+ al .+ · Realizar seguimiento/);
+    expect(actual.eventos[1].detalle).toMatch(/\nPlanificación: /);
+    expect(anterior).toMatchObject({ actual: false, estado: 'No compró', vendedor: 'Sofía Díaz', motivoNoCompra: 'Postergó la compra', cerrado: true, proximoContacto: null });
+    expect(anterior.cierre).toBeTruthy();
+    // Otro vendedor no lo puede ver
+    expect((await get(sofia, `/api/clientes/${nuevo.id}/perfil`)).status).toBe(404);
+  });
+});
+
 describe('historial de procesos anteriores', () => {
   test('el vendedor que tiene ahora el cliente ve lo que pasó cuando lo atendía otro', async () => {
     const tel = '291 455-4833';

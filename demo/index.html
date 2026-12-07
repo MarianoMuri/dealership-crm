@@ -271,22 +271,37 @@ function calEventos(){
 }
 function calMover(n){calAncla=calVista==='mes'?cMes(calAncla,n):cSum(calAncla,n*(calVista==='semana'?7:1));render();}
 function calChip(e,conV){return `<div onclick="verCliCal('${e.c.id}')" title="${esc(e.hora+' '+e.c.nombre+' · '+e.accion)}" style="cursor:pointer;background:${e.atrasado?'#d9534f':'#5bc0de'};color:#fff;border-radius:4px;padding:3px 6px;margin-bottom:3px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${e.hora}</b> ${esc(e.c.nombre.toUpperCase())} – ${esc(e.accion)}${conV?' · '+esc(e.c.vendedor):''}</div>`;}
+// "Ver cliente": todo el historial, sin poder modificar (como el perfil del cliente de Tecnom).
 function verCliCal(id){
-  const c=cli(id),esV=role()==='vendedor',e=evs(c);
-  const cerrados=['Perdido','Entregado','Vendido'];
+  const c=cli(id),esV=role()==='vendedor';
+  const comprado=['Reservado','Vendido','Entregado','Venta informada'],cerrados=['Perdido','Entregado','Vendido'];
   const ant=S.clientes.filter(x=>x.tel===c.tel&&x.id!==c.id&&(!esV||cerrados.includes(x.estado)));
-  const atr=c.prox&&c.prox<'2026-11-13';
-  const lista=l=>l.slice().reverse().map(x=>`<div style="border-left:3px solid var(--line);padding:3px 0 7px 10px;margin-bottom:5px"><div style="font-size:11.5px;color:var(--muted)">${esc(x.fecha)} · ${esc(x.quien)}</div>${esc(x.desc)}</div>`).join('');
-  $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:760px"><div class="hd">${esc(c.nombre)}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
-   <div style="padding:14px 18px">
-    <div>${pillEstado(c.estado)} · <span style="color:var(--brand)">${esc(c.tel)}</span> · ${esc(c.origen)} · vendedor ${esc(c.vendedor)}${c.usado?` · usado ${esc(c.modeloUsado)} (${esc(c.patente)})`:''}</div>
-    ${c.prox?`<div style="margin-top:10px;padding:10px 12px;border-radius:8px;background:${atr?'#fdeaea':'#e8f6fb'}">Próxima acción: <b>${fmtF(c.prox)} ${c.proxHora||''}</b> · ${esc(c.proxDetalle||'Realizar seguimiento')}${atr?' · <b style="color:var(--bad)">atrasada</b>':''}</div>`:''}
-    <h3 style="margin:16px 0 8px">Historial del cliente</h3>${lista(e)}
-    ${ant.length?`<h3 style="margin:16px 0 4px">Procesos anteriores (${ant.length})</h3><div class="hint" style="margin-bottom:8px">El cliente ya había consultado antes. Quien lo atiende ahora ve todo lo que pasó.</div>
-     ${ant.map(a=>`<details style="border:1px solid var(--line);border-top:4px solid ${a.estado==='Perdido'?'#d9534f':'#5cb85c'};border-radius:8px;margin-bottom:8px"><summary style="cursor:pointer;padding:10px 12px;background:#fafbfc"><b>${a.estado==='Perdido'?'Fecha de cierre '+fmtF(a.cierre||a.fecha):'Desde '+fmtF(a.fecha)}</b> · ${esc(a.vendedor)} · ${pillEstado(a.estado)}${a.motivo?' '+esc(a.motivo):''}</summary><div style="padding:8px 12px">${lista(evs(a))}</div></details>`).join('')}`:''}
+  const procesos=[c,...ant];
+  const ev=x=>{const [t,...r]=String(x.desc).split('\n');return `<div style="display:grid;grid-template-columns:170px 1fr;gap:12px;border-bottom:1px solid var(--line);padding:8px 0"><div style="font-size:13px"><b>${esc(x.fecha)}</b><br>${esc(x.quien)}</div><div>${esc(t)}${r.map(l=>{const i=l.indexOf(': ');return i>0?`<div style="margin-top:4px"><u><b>${esc(l.slice(0,i))}:</b></u> ${esc(l.slice(i+2))}</div>`:`<div>${esc(l)}</div>`;}).join('')}</div></div>`;};
+  const card=(p,abierto)=>{
+    const cerr=p.estado==='Perdido',ok=comprado.includes(p.estado),col=cerr?['#f7dcdc','#d9534f','#b03a37']:ok?['#dff0d8','#5cb85c','#3c7a3c']:['#dbe8f5','#3f72b5','#3f72b5'];
+    const tit=cerr?`<span style="display:block;font-size:13px;color:${col[2]}">Fecha de cierre</span><b>${fmtF(p.cierre||p.fecha)}</b> ${esc(String(p.motivo||'No vendido').toUpperCase())}`
+      :ok?`<span style="display:block;font-size:13px;color:${col[2]}">${pillEstado(p.estado)}</span><b>${fmtF(p.fecha)}</b> ${esc(p.interes||'')}`
+      :`<span style="display:block;font-size:13px;color:${col[2]}">Próxima acción</span><b>${p.prox?fmtF(p.prox)+' '+(p.proxHora||''):'—'}</b> ${esc(p.proxDetalle||'Realizar seguimiento')}`;
+    return `<details ${abierto?'open':''} style="border:1px solid var(--line);border-radius:6px;margin-bottom:12px;overflow:hidden"><summary style="list-style:none;display:flex;align-items:center;gap:12px;padding:12px;cursor:pointer;background:${col[0]};border-top:5px solid ${col[1]}"><span style="font-size:24px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px 10px">🚗</span><span style="flex:1">${tit}</span><span style="width:36px;height:36px;border-radius:50%;background:#a77cc6;color:#fff;display:grid;place-items:center;font-weight:700">${esc(p.vendedor[0])}</span></summary>
+     <div style="padding:12px 16px"><div style="display:grid;grid-template-columns:200px 1fr;gap:4px 12px;font-size:14px">
+      <span style="color:var(--muted)">Fecha de alta</span><span>${fmtF(p.fecha)}</span>
+      <span style="color:var(--muted)">Vendedor</span><span>${esc(p.vendedor)}</span>
+      <span style="color:var(--muted)">Origen</span><span>${esc(p.origen)}</span>
+      <span style="color:var(--muted)">Tipo venta / búsqueda</span><span>${esc(p.interesTipo||p.tipo||'Sin definir')}${p.interes?' · '+esc(p.interes):''}</span>
+      <span style="color:var(--muted)">Unidad actual del cliente</span><span>${p.usado?`${esc(p.modeloUsado)} (${esc(p.patente)})`:'No posee unidad de permuta'}</span>
+      <span style="color:var(--muted)">Estado</span><span>${pillEstado(p.estado)}${p.motivo?' '+esc(p.motivo):''}</span></div>
+      <div style="background:#4f86c6;color:#fff;font-weight:600;margin:14px -16px 6px;padding:8px 16px">Historial de eventos</div>
+      ${evs(p).slice().reverse().map(ev).join('')||'<div class="hint">Sin eventos.</div>'}</div></details>`;};
+  $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:980px"><div class="hd">Perfil del cliente<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
+   <div style="padding:16px 18px;display:grid;grid-template-columns:1fr 230px;gap:18px">
+    <div><div style="display:flex;gap:14px;align-items:center;margin-bottom:12px"><div style="font-size:40px">👤</div><div><div style="font-size:20px;font-weight:700">${esc(c.nombre)}</div><div style="color:var(--brand)">📞 ${esc(c.tel)}${c.email?' · ✉ '+esc(c.email):''}</div></div></div>
+     <h3 style="margin:0 0 8px">Procesos comerciales</h3>${procesos.map((p,i)=>card(p,i===0)).join('')}</div>
+    <aside style="background:#f4f1f8;border-radius:8px;overflow:hidden;align-self:start"><div style="background:#a77cc6;color:#fff;font-weight:600;padding:10px 14px">Perfil del cliente</div>
+     <div style="padding:10px 14px;border-bottom:1px solid #e6dcef"><b style="font-size:24px;color:#a77cc6;margin-right:8px">${procesos.length}</b>Procesos comerciales</div>
+     <div style="padding:10px 14px"><b style="font-size:24px;color:#a77cc6;margin-right:8px">${procesos.filter(p=>['Reservado','Vendido','Entregado'].includes(p.estado)).length}</b>Vehículos comprados</div></aside>
    </div></div></div>`;
 }
-
 // ---------- Vistas ----------
 const TABS=[
   ['inicio','Inicio'],['tablero','Tablero del vendedor'],['calendario','Calendario'],['stock','Stock'],['altas','Alta de stock'],['clientes','Ingreso de clientes'],['tasaciones','Tasaciones'],['pagos','Reservas y pagos'],['financiacion','Financiación'],['comisiones','Comisiones'],
@@ -411,7 +426,8 @@ function guardarSeg(id){const c=cli(id);const com=$('#sgC').value.trim(),f=$('#s
  const us=$('#ncUs');if(us&&us.value==='si'){const p=$('#ncPat').value.trim();if(!p){toast('Si entrega usado, la patente es obligatoria.');return;}c.usado=true;c.patente=p;c.modeloUsado=$('#ncUM').value;S.tasaciones.push({id:'T'+(S.tasaciones.length+1),cliente:id,patente:p,modelo:c.modeloUsado,tasado:null,mercado:12000000,tasador:'',fecha:'2026-11-13',resultado:'Pendiente'});}
  const eraLead=c.estado==='Lead nuevo';
  c.interesTipo=inT;if(inV){c.interes=inV;c.tipo=inT;}
- evs(c).push({fecha:'13/11/2026 22:00',desc:tipo+' – '+com+' · Interesado en: '+inT+(inV?' · '+inV:''),quien:c.vendedor});
+ const agenda=c.prox?'Replanificación: del '+fmtF(c.prox)+' '+(c.proxHora||'')+' al '+fmtF(f.slice(0,10))+' '+f.slice(11)+' · '+$('#sgA').value+': '+$('#sgD').value:'Planificación: '+fmtF(f.slice(0,10))+' '+f.slice(11)+' · '+$('#sgA').value+': '+$('#sgD').value;
+ evs(c).push({fecha:'13/11/2026 22:00',desc:tipo+' – '+com+' · Interesado en: '+inT+(inV?' · '+inV:'')+'\n'+agenda,quien:c.vendedor});
  if(c.estado==='Lead nuevo')c.estado='Consulta';
  c.prox=f.slice(0,10);c.proxHora=f.slice(11);c.proxDetalle=$('#sgA').value+': '+$('#sgD').value;
  if($('#sgProx').checked){c.estado='Reservado'===c.estado?c.estado:'Próximo';}

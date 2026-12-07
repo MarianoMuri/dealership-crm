@@ -181,9 +181,15 @@ async function seguimiento(id, datos, actor) {
   if (c.estado === 'Lead nuevo') cambios.estado = 'En seguimiento';
   if (datos.proximoAVender === true && ['Lead nuevo', 'En seguimiento'].includes(c.estado)) cambios.estado = 'Próximo a vender';
 
+  const anterior = c.proximoContacto ? new Date(c.proximoContacto) : null;
   await sequelize.transaction(async (transaction) => {
     await c.update(cambios, { transaction });
-    await Evento.create({ clienteId: c.id, tipo, autor: actor.nombre, detalle: `${detalle}${interesTexto}` }, { transaction });
+    // Queda registrada cada replanificación de la próxima acción, en la misma entrada del historial (como en Tecnom).
+    const f = (d) => new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' }).format(d);
+    const agenda = anterior
+      ? `Replanificación: del ${f(anterior)} al ${f(prox)} · ${cambios.proximaAccion}`
+      : `Planificación: ${f(prox)} · ${cambios.proximaAccion}`;
+    await Evento.create({ clienteId: c.id, tipo, autor: actor.nombre, detalle: `${detalle}${interesTexto}\n${agenda}` }, { transaction });
   });
   return c;
 }
@@ -347,4 +353,39 @@ async function procesosAnteriores(c, actor) {
   }));
 }
 
-module.exports = { agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
+/**
+ * "Ver cliente": todo el historial, solo lectura. El proceso actual y los anteriores del mismo celular
+ * (al vendedor, solo los ya cerrados), cada uno con sus datos y su historial de eventos.
+ */
+async function perfil(id, actor) {
+  const c = await buscarVisible(actor, id, { include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }, { model: Evento }], order: [[Evento, 'createdAt', 'DESC'], [Evento, 'id', 'DESC']] });
+  const where = { id: { [Op.ne]: c.id } };
+  if (c.telefonoNormalizado) where.telefonoNormalizado = c.telefonoNormalizado; else where.id = -1;
+  if (actor.rol === 'vendedor') where.estado = { [Op.notIn]: ABIERTOS };
+  const otros = await Cliente.findAll({
+    where, include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }, { model: Evento }],
+    order: [['createdAt', 'DESC'], [Evento, 'createdAt', 'DESC'], [Evento, 'id', 'DESC']],
+  });
+  const proceso = (p, actual) => {
+    const cerrado = !ABIERTOS.includes(p.estado);
+    return {
+      id: p.id, actual, estado: p.estado, cerrado, vendedor: p.vendedor?.nombre || null, origen: p.origen,
+      desde: p.createdAt, cierre: cerrado ? (p.Eventos[0]?.createdAt || p.updatedAt) : null, motivoNoCompra: p.motivoNoCompra,
+      interes: p.interes, interesTipo: p.interesTipo, usado: p.tieneUsado ? { modelo: p.usadoModelo, patente: p.usadoPatente } : null,
+      proximoContacto: cerrado ? null : p.proximoContacto, proximaAccion: cerrado ? null : p.proximaAccion,
+      demoraMin: p.primerContactoEn && p.asignadoEn ? Math.max(0, Math.round((new Date(p.primerContactoEn) - new Date(p.asignadoEn)) / 60000)) : null,
+      eventos: p.Eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalle: e.detalle, autor: e.autor, createdAt: e.createdAt })),
+    };
+  };
+  const procesos = [proceso(c, true), ...otros.map((p) => proceso(p, false))];
+  return {
+    cliente: { id: c.id, nombre: c.nombre, telefono: c.telefono, email: c.email },
+    resumen: {
+      procesos: procesos.length,
+      comprados: procesos.filter((p) => ['Reservado', 'Vendido', 'Entregado'].includes(p.estado)).length,
+    },
+    procesos,
+  };
+}
+
+module.exports = { perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };

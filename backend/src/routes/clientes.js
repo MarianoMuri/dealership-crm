@@ -45,6 +45,8 @@ router.post('/', requiereRol('recepcion', 'gerente', 'duenio'), conErrores(async
   res.status(201).json({ cliente: vista(c) });
 }));
 
+router.get('/:id/perfil', conErrores(async (req, res) => res.json(await svc.perfil(req.params.id, req.user))));
+
 router.get('/agenda', conErrores(async (req, res) => res.json(await svc.agenda(req.user, req.query))));
 
 router.get('/:id', conErrores(async (req, res) => {
