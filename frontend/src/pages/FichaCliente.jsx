@@ -7,6 +7,7 @@ import { desdeInputFecha, esJefe, fechaHora, paraInputFecha, pesos } from '../li
 import { Campo, Cargando, ErrorMsg, Modal, Pill, useAviso } from '../components/ui';
 import Conversacion from '../components/Conversacion';
 import AyudaVendedor from '../components/AyudaVendedor';
+import HistorialCliente from '../components/HistorialCliente';
 import { PeritajesCliente } from './Peritajes';
 
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
@@ -247,15 +248,7 @@ export default function FichaCliente() {
         </div>
         <div>
         <Conversacion key={`wa${version}`} cliente={cliente} usuario={usuario} avisar={avisar} onCambio={() => { recargar(); }} />
-        <div className="card">
-          <h3>Historial del cliente</h3>
-          {!eventos.length ? <p className="muted">Sin movimientos.</p> : eventos.map((e) => (
-            <div className="evento" key={e.id}>
-              <div className="meta">{fechaHora(e.createdAt)} · {e.autor} · {e.tipo}</div>
-              {e.detalle}
-            </div>
-          ))}
-        </div>
+        <HistorialCliente eventos={eventos} procesosAnteriores={datos.procesosAnteriores} />
         </div>
       </div>
 

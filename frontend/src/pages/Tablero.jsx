@@ -39,8 +39,10 @@ export default function Tablero() {
 
   return (
     <>
-      <h2>Tablero</h2>
-      <p className="lead">Leads para atender y seguimientos del día.</p>
+      <div className="barra" style={{ justifyContent: 'space-between' }}>
+        <div><h2 style={{ margin: 0 }}>Tablero</h2><p className="lead" style={{ margin: 0 }}>Leads para atender y seguimientos del día.</p></div>
+        <Link className="btn ghost" to="/calendario">📅 Calendario</Link>
+      </div>
       {!vendedor && (
         <div className="barra">
           <Campo label="Vendedor">

@@ -89,6 +89,16 @@ const USUARIOS = [
   await caja.registrarPago({ clienteId: c3.id, concepto: 'Seña', monto: 2000000, medio: 'Transferencia', unidadTipo: '0km', unidadId: ceroKm[0].id }, u.caja);
   await clientes.seguimiento(c2.id, { tipo: 'WHATSAPP', detalle: 'Pidió financiación para la pick-up, le paso opciones.', proximaAccion: 'Enviar simulación de crédito', proximoContacto: manana }, await vend(c2));
 
+  // Cliente que vuelve: el primer vendedor lo cerró como "no compró"; ahora lo atiende otro, que ve todo el historial.
+  const d1 = await alta({ nombre: 'Diego Joaquín Oliver', telefono: '291 455 4833', interes: 'Hatch 1.0', tieneUsado: false, origen: 'Teléfono' });
+  await clientes.seguimiento(d1.id, { tipo: 'LLAMADO', detalle: 'Solo averigua precios, todavía no decide. Le paso lista de precios.', proximaAccion: 'Volver a llamar', proximoContacto: manana }, await vend(d1));
+  await clientes.noCompro(d1.id, { motivo: 'Postergó la compra', comentario: 'Solo averigua, vuelve el año que viene.' }, await vend(d1));
+  const otroVendedor = (await Usuario.findAll({ where: { rol: 'vendedor' } })).find((x) => x.id !== d1.vendedorId);
+  const d2 = await clientes.crear({ nombre: 'Diego Joaquín Oliver', telefono: '291 455 4833', interes: 'SUV 1.2 Turbo', tieneUsado: false, origen: 'Web', vendedorId: otroVendedor.id }, u.gerente);
+  await clientes.seguimiento(d2.id, { tipo: 'WHATSAPP', detalle: 'Volvió a consultar, ahora por la SUV. Le mando fotos y precio.', proximaAccion: 'Realizar seguimiento', proximoContacto: manana }, await vend(d2));
+  // Un seguimiento que quedó vencido, para ver los atrasados en el calendario.
+  await Cliente.update({ proximoContacto: new Date(Date.now() - 3 * 24 * 3600 * 1000) }, { where: { id: d2.id } });
+
   // Financiación (la actualiza Gerencia) y dos conversaciones de ejemplo del asistente de WhatsApp.
   await LineaFinanciacion.bulkCreate([
     { nombre: 'Prendario 24 meses', tipo: 'Crédito prendario', entidad: 'Banco Demo', tna: 52, cuotasMax: 24, porcentajeMax: 60, aplicaA: 'ambos', actualizadaPor: 'Gerente Demo' },
