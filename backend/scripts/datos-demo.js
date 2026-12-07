@@ -14,6 +14,8 @@ const clientes = require('../src/clientes/servicio');
 const stock = require('../src/stock/servicio');
 const peritajes = require('../src/peritajes/servicio');
 const caja = require('../src/caja/servicio');
+const gestiones = require('../src/gestiones/servicio');
+const leads = require('../src/leads/servicio');
 const { prepararBase } = require('../src/migraciones');
 
 const CLAVE = process.env.DEMO_CLAVE || 'Demo-Concesionaria-2026';
@@ -111,6 +113,17 @@ const USUARIOS = [
   await clientes.noCompro(v1.id, { motivo: 'Compró en otra agencia', comentario: 'Consiguió mejor precio en otra agencia.' }, await vend(v1));
   const otroV = (await Usuario.findAll({ where: { rol: 'vendedor' } })).find((x) => x.id !== v1.vendedorId);
   await clientes.crear({ nombre: 'Víctor Guardiola', telefono: '291 642 3853', interes: 'Pick-up 4x4', tieneUsado: false, origen: 'Salón', vendedorId: otroV.id }, u.gerente);
+
+  // Lead que entró solo por un formulario de Instagram (Meta Lead Ads), con campaña y anuncio.
+  await leads.ingresarLead({
+    nombre: 'Rocío Paz', telefono: '291 411 2233', email: 'rocio.paz@mail.com', origen: 'Instagram',
+    consulta: { plataforma: 'Instagram', campana: 'SUV 0km diciembre', conjunto: 'Bahía 25-45', anuncio: 'Video SUV Premier', producto: 'SUV 1.2 Turbo', mensaje: '¿Tienen financiación en cuotas fijas?' },
+  }, 'Meta Lead Ads');
+  // Presupuesto, prueba de manejo agendada y un archivo adjunto del cliente que vuelve.
+  await gestiones.crearPresupuesto(d2.id, { unidadTipo: '0km', unidadId: ceroKm.find((x) => /SUV/.test(x.modelo))?.id || ceroKm[0].id, anticipo: 15000000, formaPago: 'Saldo con crédito prendario a 24 meses', observaciones: 'Entrega estimada en 15 días' }, await vend(d2));
+  const pasado = new Date(Date.now() + 2 * 24 * 3600 * 1000); pasado.setHours(11, 0, 0, 0);
+  await gestiones.agendarPrueba(d2.id, { unidad: 'SUV 1.2 Turbo Premier', fecha: pasado.toISOString(), observaciones: 'Viene con la esposa' }, await vend(d2));
+  await gestiones.subirAdjuntos(d2.id, [{ buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF'), size: 44, originalname: 'dni.pdf' }], ['DNI (frente y dorso)'], await vend(d2));
 
   // Un lead que lleva más de una hora sin atender: aparece en "Demorados en la atención".
   await Cliente.update({ asignadoEn: new Date(Date.now() - 2 * 3600 * 1000) }, { where: { nombre: 'Ramiro Díaz' } });

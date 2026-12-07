@@ -135,3 +135,11 @@ textarea{min-height:70px;resize:vertical}
 .pc-hist{background:#4f86c6;color:#fff;margin:14px -16px 8px;padding:8px 16px}
 .ev-hist{display:grid;grid-template-columns:180px 1fr;gap:12px;border-bottom:1px solid var(--line);padding:8px 0}
 .ev-quien{font-size:13px}.ev-agenda{margin-top:4px}
+/* Consulta web y gestiones */
+.consulta{background:#f3f7fc;border:1px solid #d6e3f3;border-radius:8px;padding:10px 14px;margin-top:12px}
+.consulta h4{margin:0 0 6px;color:#3f72b5}
+.gestiones h4{margin:14px 0 6px}
+.gestion{border-bottom:1px solid var(--line);padding:7px 0;display:grid;gap:3px;justify-items:start}
+.total-presupuesto{background:#eef7ee;border-radius:6px;padding:8px 12px}
+.agenda-prueba{border-left:4px solid #a77cc6 !important}
+.cal-ev.cal-prueba{border-left:4px solid #a77cc6}

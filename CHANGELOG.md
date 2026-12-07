@@ -5,6 +5,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- Leads automáticos: el formulario de la web y los formularios de Instagram y Facebook (Meta Lead Ads) crean el cliente solo, con la consulta (campaña, conjunto, anuncio, producto y mensaje) a la vista en la ficha y en "Ver cliente". Nuevos orígenes Instagram y Facebook. Si el cliente ya tiene un proceso abierto, la consulta se suma a ese cliente.
+- Presupuestos: con el precio del stock, bonificación (con aviso a Gerencia), toma del usado (hasta la que cotizó Gerencia), anticipo, forma de pago y validez. Se imprimen o se guardan como PDF.
+- Pruebas de manejo: se agendan, aparecen en el calendario y al cerrarlas exige el registro de conducir verificado.
+- Archivos adjuntos por cliente (PDF e imágenes), con links firmados.
+- "Ver cliente" suma la consulta web, los presupuestos, las pruebas y los archivos de cada proceso, y sus totales.
 - Calendario con las próximas acciones que agendó cada vendedor: vista de mes, semana y día; en rojo las atrasadas y en celeste las pendientes. El vendedor ve solo sus clientes; Gerencia y el Dueño ven todos o filtran por vendedor.
 - "Atender" un lead nuevo: en el tablero se despliega con sus datos y el botón Atender abre la atención. Ahí el vendedor marca si le interesa un 0km, un usado o sin definir, y elige la unidad del stock vigente (o "Otro" y la escribe); queda en el historial. Al guardar, pregunta si ir al tablero o ver el perfil del cliente.
 - "Ver coincidencia" en cada lead nuevo: antes de atenderlo, el vendedor ve si el cliente ya tuvo gestiones (mismo celular, aunque las haya llevado otro vendedor) o "No se han encontrado gestiones", y desde ahí entra a Atender. Los leads con gestiones anteriores se marcan con ⚠.

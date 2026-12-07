@@ -8,7 +8,7 @@
 ![Express](https://img.shields.io/badge/Express-4-000000?logo=express)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Sequelize-4169E1?logo=postgresql&logoColor=white)
 ![WhatsApp](https://img.shields.io/badge/WhatsApp-Cloud%20API-25D366?logo=whatsapp&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-213%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-220%20passing-brightgreen)
 
 **[▶ Probar la demo online](https://marianomuri.github.io/dealership-crm/demo/)**: sin instalar nada. Usá el selector "Ver como" para cambiar de rol.
 
@@ -38,6 +38,7 @@ Los CRM comerciales resuelven el seguimiento de leads, pero no controlan caja, t
 **Aplicación web (`/frontend`)**: React + Vite, conectada a la API. Cada rol entra con su mail y ve solo sus secciones.
 
 - Tablero del vendedor, clientes con su historial, seguimientos, "no compró", venta informada, descuentos y financiación.
+- Presupuestos (precio del stock, toma hasta la cotizada por Gerencia), pruebas de manejo en el calendario y archivos del cliente. Leads automáticos desde la web, Instagram y Facebook con la campaña y el anuncio.
 - Stock de 0km y usados con alta manual o **importación desde Excel** (vista previa fila por fila), fotos de usados y titular del 08.
 - Caja: buscar al cliente, registrar la seña eligiendo el 0km o usado que se reserva, ver el recibo y el estado del WhatsApp. Facturas, descuentos y carpetas de financiación.
 - Ficha de la venta: estado de cuenta, documentación y entrega (si falta algo, dice qué).

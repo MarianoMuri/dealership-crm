@@ -324,12 +324,26 @@ async function agenda(actor, filtros = {}) {
     order: [['proximoContacto', 'ASC']], limit: 1000,
   });
   const atrasados = await Cliente.count({ where: { ...base, proximoContacto: { [Op.lt]: ahora } } });
+  // Pruebas de manejo agendadas también van al calendario.
+  const { PruebaManejo } = require('../db'); // eslint-disable-line global-require
+  const pruebas = await PruebaManejo.findAll({
+    where: { estado: 'Agendada', fecha: { [Op.gte]: desde, [Op.lt]: hasta } },
+    include: [{ model: Cliente, required: true, where: base, include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }] }],
+    order: [['fecha', 'ASC']], limit: 500,
+  });
+  const vend = (c) => (c.vendedor ? { id: c.vendedor.id, nombre: c.vendedor.nombre } : null);
   return {
     atrasados,
-    eventos: filas.map((c) => ({
-      clienteId: c.id, nombre: c.nombre, estado: c.estado, fecha: c.proximoContacto, accion: c.proximaAccion || 'Realizar seguimiento',
-      atrasado: c.proximoContacto < ahora, vendedor: c.vendedor ? { id: c.vendedor.id, nombre: c.vendedor.nombre } : null,
-    })),
+    eventos: [
+      ...filas.map((c) => ({
+        clienteId: c.id, nombre: c.nombre, estado: c.estado, fecha: c.proximoContacto, accion: c.proximaAccion || 'Realizar seguimiento',
+        atrasado: c.proximoContacto < ahora, vendedor: vend(c),
+      })),
+      ...pruebas.map((p) => ({
+        clienteId: p.Cliente.id, nombre: p.Cliente.nombre, estado: p.Cliente.estado, fecha: p.fecha, accion: `Prueba de manejo: ${p.unidad}`,
+        atrasado: p.fecha < ahora, vendedor: vend(p.Cliente), prueba: true,
+      })),
+    ].sort((a, b) => new Date(a.fecha) - new Date(b.fecha)),
   };
 }
 
@@ -374,18 +388,25 @@ async function perfil(id, actor) {
       interes: p.interes, interesTipo: p.interesTipo, usado: p.tieneUsado ? { modelo: p.usadoModelo, patente: p.usadoPatente } : null,
       proximoContacto: cerrado ? null : p.proximoContacto, proximaAccion: cerrado ? null : p.proximaAccion,
       demoraMin: p.primerContactoEn && p.asignadoEn ? Math.max(0, Math.round((new Date(p.primerContactoEn) - new Date(p.asignadoEn)) / 60000)) : null,
+      consulta: p.consulta || null,
       eventos: p.Eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalle: e.detalle, autor: e.autor, createdAt: e.createdAt })),
     };
   };
   const procesos = [proceso(c, true), ...otros.map((p) => proceso(p, false))];
+  // eslint-disable-next-line global-require
+  const g = await require('../gestiones/servicio').deCliente(procesos.map((p) => p.id));
+  for (const p of procesos) Object.assign(p, { presupuestos: g.presupuestos[p.id], pruebas: g.pruebas[p.id], adjuntos: g.adjuntos[p.id] });
   return {
     cliente: { id: c.id, nombre: c.nombre, telefono: c.telefono, email: c.email },
     resumen: {
       procesos: procesos.length,
       comprados: procesos.filter((p) => ['Reservado', 'Vendido', 'Entregado'].includes(p.estado)).length,
+      presupuestos: procesos.reduce((n, p) => n + p.presupuestos.length, 0),
+      pruebas: procesos.reduce((n, p) => n + p.pruebas.filter((x) => x.estado === 'Realizada').length, 0),
+      adjuntos: procesos.reduce((n, p) => n + p.adjuntos.length, 0),
     },
     procesos,
   };
 }
 
-module.exports = { perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
+module.exports = { proximoVendedor, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };

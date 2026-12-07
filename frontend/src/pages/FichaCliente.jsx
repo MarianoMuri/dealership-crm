@@ -9,6 +9,7 @@ import Conversacion from '../components/Conversacion';
 import AyudaVendedor from '../components/AyudaVendedor';
 import HistorialCliente from '../components/HistorialCliente';
 import PerfilCliente from '../components/PerfilCliente';
+import GestionesCliente, { ConsultaWeb } from '../components/GestionesCliente';
 import { PeritajesCliente } from './Peritajes';
 
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
@@ -294,7 +295,12 @@ export default function FichaCliente() {
             </div>
             <ErrorMsg error={entregar.error} />
             {cliente.estado === 'Venta informada' && <div className="lock">Pendiente de seña en Caja. Hasta que no se paga en Caja, la unidad no queda reservada.</div>}
+            <ConsultaWeb consulta={cliente.consulta} />
           </div>
+          {usuario.rol !== 'usados' && (
+            <GestionesCliente key={`ges${version}`} cliente={cliente} avisar={avisar} onCambio={() => { recargar(); setVersion((v) => v + 1); }}
+              puedeCargar={atiende && (abierto || cliente.estado === 'Reservado')} />
+          )}
           {ia.datos?.disponible && atiende && <AyudaVendedor key={`ia${version}`} clienteId={cliente.id} puedeEnviar={jefe || esSuyo} avisar={avisar} onEnviado={() => setVersion((v) => v + 1)} />}
           {(cliente.tieneUsado || usuario.rol === 'usados') && (jefe || usuario.rol === 'usados' || (usuario.rol === 'vendedor' && esSuyo)) && (
             <PeritajesCliente key={`per${version}`} cliente={cliente} puedePeritar={jefe || usuario.rol === 'usados'} />

@@ -52,6 +52,17 @@ const config = {
     responderA: process.env.MAIL_RESPONDER_A || '', // casilla real para respuestas
   },
 
+  // Leads que llegan solos: formulario de la web y formularios de Instagram/Facebook (Meta Lead Ads).
+  leads: {
+    webToken: process.env.LEADS_WEB_TOKEN || '', // la web la manda en el encabezado X-Leads-Token
+    meta: {
+      verifyToken: process.env.META_LEADS_VERIFY_TOKEN || '', // lo elegimos nosotros y se carga igual en Meta
+      appSecret: process.env.META_APP_SECRET || process.env.WA_APP_SECRET || '', // valida la firma de los avisos
+      pageToken: process.env.META_PAGE_TOKEN || '', // token de la página con permiso leads_retrieval
+      apiVersion: process.env.META_API_VERSION || process.env.WA_API_VERSION || 'v21.0',
+    },
+  },
+
   whatsapp: {
     // Datos que da Meta al conectar el número (Meta Business > WhatsApp Manager > API)
     phoneNumberId: process.env.WA_PHONE_NUMBER_ID || '',
