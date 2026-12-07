@@ -174,6 +174,19 @@ describe('seguimiento, no compró y venta informada', () => {
     expect((await seguir({ tipo: 'LLAMADO', detalle: 'Volví a llamar al cliente', proximoContacto: enUnaHora() })).status).toBe(400);
   });
 
+  test('Vendido: unidad obligatoria, fecha del momento o la que elija (nunca futura) y observaciones', async () => {
+    const vender = (body) => api().post(`/api/clientes/${c.id}/venta-informada`).set('Authorization', lucas.auth).send(body);
+    expect((await vender({})).body.error).toMatch(/Elegí la unidad vendida/);
+    expect((await vender({ unidad: 'Onix', fecha: new Date(Date.now() + 86400000).toISOString() })).body.error).toMatch(/no puede ser futura/);
+    await sequelize.query('UPDATE clientes SET "createdAt" = :d WHERE id = :id', { replacements: { d: new Date(Date.now() - 86400000), id: c.id } });
+    expect((await vender({ unidad: 'Onix', fecha: new Date(Date.now() - 3 * 86400000).toISOString() })).body.error).toMatch(/anterior al alta/);
+    const ayer = new Date(Date.now() - 2 * 3600 * 1000);
+    const v = await vender({ tipo: 'Usado', unidad: 'Etios 2019 · AE 774 ZX', fecha: ayer.toISOString(), observaciones: 'Paga con transferencia el lunes' });
+    expect(v.body.cliente).toMatchObject({ estado: 'Venta informada', interes: 'Etios 2019 · AE 774 ZX', interesTipo: 'Usado' });
+    const ev = (await api().get(`/api/clientes/${c.id}`).set('Authorization', lucas.auth)).body.eventos[0].detalle;
+    expect(ev).toMatch(/^Vendido \(Usado\) · Etios 2019 · AE 774 ZX · fecha de venta .+ · Paga con transferencia el lunes\. Pendiente de seña en Caja\.$/);
+  });
+
   test('la venta informada no cierra la venta: la confirma la seña en Caja', async () => {
     const v = await api().post(`/api/clientes/${c.id}/venta-informada`).set('Authorization', lucas.auth).send({ unidad: 'Strada Volcano Negro' });
     expect(v.body.cliente.estado).toBe('Venta informada');

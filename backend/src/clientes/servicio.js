@@ -213,14 +213,34 @@ async function noCompro(id, datos, actor) {
 }
 
 /** El vendedor informa la venta. No la cierra: queda pendiente hasta que Caja registre la seña. */
+/**
+ * "Vendido": el vendedor informa la venta con la unidad (del stock vigente u "Otro"), la fecha de venta
+ * (por defecto, el momento) y observaciones opcionales. Queda pendiente hasta que Caja registre la seña.
+ */
 async function informarVenta(id, datos, actor) {
   const c = await buscarVisible(actor, id);
   soloSuVendedor(actor, c);
   if (!['Lead nuevo', 'En seguimiento', 'Próximo a vender'].includes(c.estado)) throw new ErrorCliente(`El cliente está "${c.estado}".`);
+  const unidad = String(datos.unidad || '').trim().slice(0, 160);
+  if (!unidad) throw new ErrorCliente('Elegí la unidad vendida, o "Otro" y escribila.');
+  const tipo = ['0km', 'Usado'].includes(datos.tipo) ? datos.tipo : null;
+  let fecha = new Date();
+  if (datos.fecha) {
+    fecha = new Date(datos.fecha);
+    if (Number.isNaN(fecha.getTime())) throw new ErrorCliente('Fecha de venta inválida.');
+    if (fecha.getTime() > Date.now() + 5 * 60 * 1000) throw new ErrorCliente('La fecha de venta no puede ser futura.');
+    // El formulario manda la fecha sin segundos: se compara por minuto.
+    if (fecha.getTime() < new Date(c.createdAt).getTime() - 60 * 1000) throw new ErrorCliente('La fecha de venta no puede ser anterior al alta del cliente.');
+  }
+  const observaciones = String(datos.observaciones || '').trim().slice(0, 1990).replace(/[.\s]+$/, '');
+  const cuando = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' }).format(fecha);
   await sequelize.transaction(async (transaction) => {
-    await c.update({ estado: 'Venta informada', proximoContacto: null }, { transaction });
-    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Venta informada${datos.unidad ? ` · ${String(datos.unidad).slice(0, 80)}` : ''}. Pendiente de seña en Caja.` }, { transaction });
-    await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Venta informada', detalle: `${c.nombre} · pendiente de seña en Caja` }, { transaction });
+    await c.update({ estado: 'Venta informada', proximoContacto: null, interes: unidad, ...(tipo ? { interesTipo: tipo } : {}) }, { transaction });
+    await Evento.create({
+      clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre,
+      detalle: `Vendido${tipo ? ` (${tipo})` : ''} · ${unidad} · fecha de venta ${cuando}${observaciones ? ` · ${observaciones}` : ''}. Pendiente de seña en Caja.`,
+    }, { transaction });
+    await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Venta informada', detalle: `${c.nombre} · ${unidad} · pendiente de seña en Caja` }, { transaction });
   });
   return c;
 }

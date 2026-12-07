@@ -34,7 +34,7 @@ const describirUnidad = (u) => (u.tipo === '0km'
   : `${u.modelo}${u.anio ? ` ${u.anio}` : ''} · ${u.patente}`);
 
 /** "Está interesado en": 0km o usado del stock vigente (arriba de todo, "Otro"), o sin definir. */
-function InteresadoEn({ valor, onCambio }) {
+function InteresadoEn({ valor, onCambio, tipos = ['0km', 'Usado', 'Sin definir'], etiqueta = 'Está interesado en' }) {
   const { tipo, interes, otro } = valor;
   const consulta = tipo === '0km' ? { tipo: '0km', estado: 'Disponible' } : tipo === 'Usado' ? { tipo: 'usados', estado: 'En stock' } : null;
   const stock = useDatos(consulta ? '/api/stock' : null, consulta || undefined);
@@ -43,9 +43,9 @@ function InteresadoEn({ valor, onCambio }) {
   const elegida = otro ? '__otro' : interes;
   return (
     <>
-      <Campo label="Está interesado en">
-        <div className="opciones" role="radiogroup" aria-label="Está interesado en">
-          {['0km', 'Usado', 'Sin definir'].map((t) => (
+      <Campo label={etiqueta}>
+        <div className="opciones" role="radiogroup" aria-label={etiqueta}>
+          {tipos.map((t) => (
             <label key={t}><input type="radio" name="interesTipo" checked={tipo === t} onChange={() => onCambio({ tipo: t, interes: '', otro: false })} /> {t}</label>
           ))}
         </div>
@@ -112,13 +112,21 @@ function NoCompro({ cliente, motivos, onCerrar, onListo }) {
   );
 }
 
+/** "Vendido": unidad (la que le interesaba, se puede cambiar), fecha de venta (el momento, editable) y observaciones. */
 function InformarVenta({ cliente, onCerrar, onListo }) {
-  const [unidad, setUnidad] = useState(cliente.interes || '');
+  const tipo0 = cliente.interesTipo === 'Usado' ? 'Usado' : '0km';
+  const [unidad, setUnidad] = useState({ tipo: tipo0, interes: cliente.interesTipo === tipo0 ? (cliente.interes || '') : '', otro: false });
+  const [fecha, setFecha] = useState(paraInputFecha(new Date()));
+  const [observaciones, setObservaciones] = useState('');
   return (
-    <Accion titulo="Informar venta" boton="Informar" onCerrar={onCerrar} onListo={onListo}
-      enviar={() => api(`/api/clientes/${cliente.id}/venta-informada`, { method: 'POST', body: { unidad } })}>
+    <Accion titulo="Vendido" boton="Guardar" onCerrar={onCerrar} onListo={onListo}
+      enviar={() => api(`/api/clientes/${cliente.id}/venta-informada`, {
+        method: 'POST', body: { tipo: unidad.tipo, unidad: unidad.interes, fecha: desdeInputFecha(fecha), observaciones },
+      })}>
+      <InteresadoEn valor={unidad} onCambio={setUnidad} tipos={['0km', 'Usado']} etiqueta="Tipo de venta" />
+      <Campo label="Fecha de venta"><input type="datetime-local" value={fecha} max={paraInputFecha(new Date())} onChange={(e) => setFecha(e.target.value)} required /></Campo>
+      <Campo label="Observaciones"><textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={1990} /></Campo>
       <p className="muted">La venta queda pendiente hasta que el cliente pague la seña en Caja. La unidad se reserva recién con la seña.</p>
-      <Campo label="Unidad acordada"><input value={unidad} onChange={(e) => setUnidad(e.target.value)} /></Campo>
     </Accion>
   );
 }
@@ -274,7 +282,7 @@ export default function FichaCliente() {
             </dl>
             <div className="acciones">
               {atiende && abierto && cliente.estado !== 'Venta informada' && <button type="button" className="btn" onClick={() => setModal('seguimiento')}>Registrar seguimiento</button>}
-              {atiende && ['Lead nuevo', 'En seguimiento', 'Próximo a vender'].includes(cliente.estado) && <button type="button" className="btn ghost" onClick={() => setModal('venta')}>Informar venta</button>}
+              {atiende && ['Lead nuevo', 'En seguimiento', 'Próximo a vender'].includes(cliente.estado) && <button type="button" className="btn ok" onClick={() => setModal('venta')}>✔ Vendido</button>}
               {atiende && (abierto || cliente.estado === 'Reservado') && <button type="button" className="btn ghost" onClick={() => setModal('descuento')}>Pedir descuento</button>}
               {(atiende || ['admin', 'caja'].includes(usuario.rol)) && !['Entregado', 'No compró'].includes(cliente.estado) && <button type="button" className="btn ghost" onClick={() => setModal('financiacion')}>Pedir financiación</button>}
               {atiende && abierto && <button type="button" className="btn red" onClick={() => setModal('nocompro')}>No compró</button>}
