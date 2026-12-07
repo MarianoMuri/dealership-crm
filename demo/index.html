@@ -169,9 +169,8 @@ const S = {
     {id:'S2',patente:'AE 220 PL',modelo:'Onix 2019',ingreso:'2026-10-12',costo:13900000,mercado:14800000,titular08:'Concesionaria',estado:'Vendido',venta:'2026-10-30',precio:14900000,comprador:'Gustavo Ríos',ofertas:4},
   ],
   descuentos:[
-    {id:'D1',cliente:'C1',vendedor:'Lucas Gómez',monto:800000,motivo:'Cliente pide mejora',estado:'Aprobado'},
-    {id:'D2',cliente:'C5',vendedor:'Lucas Gómez',monto:500000,motivo:'Igualar oferta otra agencia',estado:'Aprobado'},
-    {id:'D3',cliente:'C4',vendedor:'Sofía Díaz',monto:300000,motivo:'Pago contado',estado:'Pendiente'},
+    {id:'D1',cliente:'C1',vendedor:'Lucas Gómez',monto:800000,motivo:'Precio final · cliente pide mejora',estado:'Aprobado',quien:'Gerente'},
+    {id:'D2',cliente:'C5',vendedor:'Lucas Gómez',monto:500000,motivo:'Precio final · igualar oferta otra agencia',estado:'Aprobado',quien:'Dueña'},
   ],
   encuestas:[
     {cliente:'C1',sena:'1.000.000 por transferencia',autoAnterior:'Lo entregó en la agencia',afuera:false},
@@ -416,11 +415,11 @@ let tab='inicio';
 let tabVend='Lucas Gómez';
 let stockFiltro={tipo:'Todos',estado:'Todos',q:''};
 const ROLES={
-  duenio:{n:'Dueño',tabs:'*',si:'Ve todo: indicadores por vendedor, alertas y movimientos de todas las áreas. Aprueba descuentos.',no:'No necesita cargar nada: controla.'},
-  gerente:{n:'Gerente',tabs:'*',si:'Aprueba descuentos, envía estados de cuenta, entrega unidades y ve las alertas.',no:'No cobra ni tasa.'},
+  duenio:{n:'Dueño',tabs:'*',si:'Ve todo: indicadores por vendedor, alertas y movimientos de todas las áreas. Pone el precio final de las operaciones.',no:'No necesita cargar nada: controla.'},
+  gerente:{n:'Gerente',tabs:'*',si:'Pone el precio final de las operaciones, envía estados de cuenta, entrega unidades y ve las alertas.',no:'No cobra ni tasa.'},
   admin:{n:'Administración',tabs:['inicio','stock','altas','pagos','financiacion','documentacion'],si:'Da de alta los 0km, factura, tramita financiaciones y documentación.',no:'No cobra, no tasa ni carga usados.'},
   recepcion:{n:'Recepción',tabs:['inicio','stock','clientes'],si:'Carga al cliente en el primer contacto, con la pregunta del usado. El sistema asigna el vendedor.',no:'No ve pagos, tasaciones ni el panel del dueño.'},
-  vendedor:{n:'Vendedor (Lucas Gómez)',tabs:['tablero','calendario','stock','clientes','pagos','financiacion','comisiones','cierre'],si:'Ve solo sus clientes y el stock. Puede pedir descuentos.',no:'No puede cobrar, tasar, vender usados, aprobar descuentos ni ver alertas.'},
+  vendedor:{n:'Vendedor (Lucas Gómez)',tabs:['tablero','calendario','stock','clientes','pagos','financiacion','comisiones','cierre'],si:'Ve solo sus clientes y el stock. El precio final lo pone el gerente o el dueño.',no:'No puede cobrar, tasar, vender usados, aprobar descuentos ni ver alertas.'},
   caja:{n:'Caja',tabs:['inicio','stock','pagos','financiacion','cierre'],si:'Es la única que registra pagos y emite facturas. Cada pago bloquea la unidad y le avisa al cliente por WhatsApp.',no:'No tasa ni vende usados.'},
   usados:{n:'Usados / Tasación',tabs:['inicio','stock','altas','tasaciones','usados'],si:'Es el único que tasa y vende usados, con el 08 a nombre de la agencia.',no:'No cobra ni ve el panel del dueño.'},
 };
@@ -699,7 +698,6 @@ tablero(){
     <button class="btn" style="width:100%;margin:0 0 10px;background:#5cb85c" onclick="go('clientes')">＋ Crear oportunidad</button>
     ${esR?'':`<button class="btn ghost" style="width:100%;margin:0 0 10px" onclick="go('calendario')">📅 Calendario</button>`}
     <button class="btn ghost" style="width:100%;margin:0 0 10px" onclick="go('stock')">🚗 Ver stock completo</button>
-    ${esV?`<button class="btn ghost" style="width:100%;margin:0 0 10px" onclick="go('cierre')">％ Pedir descuento</button>`:''}
     <div class="hint" style="margin-top:4px">Las oportunidades nuevas quedan registradas en la empresa, con la pregunta del usado obligatoria. Teléfono y usado no se pueden editar después.</div>
    </div>
    <div>${tile('🌡',n(['Reservado','Venta informada','Próximo']),'Próximos a ser vendidos','#f4f4f4','#1c2230','',"panAbierto.px=!panAbierto.px;subAbierto=null;render()")}${panel('px','Próximos a ser vendidos','#6f9ec4',sg.px)}</div>
@@ -859,18 +857,19 @@ usados(){
    </table><div class="hint">En rojo: vendido en pocos días por debajo del mercado, o con el 08 firmado a nombre de un tercero.</div></div>`;
 },
 cierre(){
-  return `<h2>Cierre y entrega</h2><p class="lead">Los descuentos se aprueban en el sistema. Antes de entregar, el cliente recibe su estado de cuenta directo de Administración.</p>
+  return `<h2>Cierre y entrega</h2><p class="lead">El precio final de cada operación lo pone el gerente o el dueño. Antes de entregar, el cliente recibe su estado de cuenta directo de Administración.</p>
   <div class="grid g2">
-   <div class="card"><h3>Descuentos</h3><div class="sub">El vendedor solo puede pedir. Aprueba el gerente, con motivo.</div>
-    ${role()==='vendedor'?`<form onsubmit="pedirDesc(event)" style="margin-bottom:14px"><label>Cliente</label><select class="f" id="dCli">${S.clientes.filter(c=>c.vendedor==='Lucas Gómez'&&c.estado!=='Entregado').map(c=>`<option value="${c.id}">${esc(c.nombre)}</option>`).join('')||'<option>Sin clientes activos</option>'}</select><label>Monto</label><input id="dMon" type="number" required><label>Motivo</label><input id="dMot" required><button class="btn">Pedir aprobación</button></form>`:''}
-    <table><tr><th>Cliente</th><th>Vendedor</th><th>Monto</th><th>Motivo</th><th></th></tr>
-    ${S.descuentos.map(d=>`<tr><td>${esc(cli(d.cliente).nombre)}</td><td>${d.vendedor}</td><td>${money(d.monto)}</td><td>${esc(d.motivo)}</td><td>${d.estado==='Pendiente'?(puede('aprobar')?`<button class="btn sm" onclick="aprobar('${d.id}',true)">Aprobar</button> <button class="btn sm red" onclick="aprobar('${d.id}',false)">Rechazar</button>`:'<span class="pill p-warn">Pendiente</span>'):d.estado==='Aprobado'?'<span class="pill p-ok">Aprobado</span>':'<span class="pill p-bad">Rechazado</span>'}</td></tr>`).join('')}
-    </table></div>
+   <div class="card"><h3>Precio final de la operación</h3><div class="sub">El vendedor no pide descuentos. Cuando se cierra el negocio, el gerente o el dueño le ponen el precio final y queda en el historial.</div>
+    ${(()=>{const cs=S.clientes.filter(c=>['Reservado','Venta informada'].includes(c.estado)&&uniDe(c.id)&&(role()!=='vendedor'||c.vendedor==='Lucas Gómez'));const jefe=['gerente','duenio'].includes(role());
+     return cs.length?`<table><tr><th>Cliente</th><th>Unidad</th><th>Lista</th><th>Precio final</th>${jefe?'<th></th>':''}</tr>${cs.map(c=>{const u=uniDe(c.id),dsc=S.descuentos.filter(d=>d.cliente===c.id&&d.estado==='Aprobado').reduce((a,d)=>a+d.monto,0);
+      return `<tr><td>${esc(c.nombre)}<br><small style="color:var(--muted)">${esc(c.vendedor)}</small></td><td>${esc(u.modelo+' '+u.color)}</td><td>${money(u.precio)}</td><td>${jefe?`<input class="f" type="number" id="pf_${c.id}" value="${u.precio-dsc}" style="width:140px">`:`<b>${money(u.precio-dsc)}</b>`}</td>${jefe?`<td><button class="btn sm" onclick="precioFinalDemo('${c.id}')">Guardar</button></td>`:''}</tr>`;}).join('')}</table>`:'<div class="hint">No hay operaciones reservadas.</div>';})()}
+    ${S.descuentos.length?`<h4 style="margin:14px 0 6px">Ajustes de precio</h4><table><tr><th>Cliente</th><th>Ajuste</th><th>Detalle</th><th>Quién</th></tr>${S.descuentos.filter(d=>d.estado==='Aprobado').map(d=>`<tr><td>${esc(cli(d.cliente).nombre)}</td><td>${d.monto>=0?'−':'+'}${money(Math.abs(d.monto))}</td><td>${esc(d.motivo)}</td><td>${esc(d.quien||'Gerente')}</td></tr>`).join('')}</table>`:''}
+   </div>
    <div class="card"><h3>Estado de cuenta y entrega</h3><div class="sub">Si el cliente pagó algo que no figura acá, lo va a reclamar.</div>
     ${puede('entregar')?'':lockMsg('Gerente / Administración')}
     ${S.clientes.filter(c=>['Vendido','Reservado','Entregado'].includes(c.estado)).map(c=>{const u=uniDe(c.id);const pag=S.pagos.filter(p=>p.cliente===c.id).reduce((a,p)=>a+p.monto,0);const t=S.tasaciones.find(t=>t.cliente===c.id&&t.resultado==='Tomado');const desc=S.descuentos.filter(d=>d.cliente===c.id&&d.estado==='Aprobado').reduce((a,d)=>a+d.monto,0);const precio=u?u.precio:0;const saldo=precio-desc-(t?t.tasado:0)-pag;
      return `<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(c.nombre)}</b> — ${u?u.modelo:''} ${pillEstado(c.estado)}
-     <table style="margin-top:6px"><tr><td>Precio</td><td>${money(precio)}</td></tr>${desc?`<tr><td>Descuento aprobado</td><td>−${money(desc)}</td></tr>`:''}${t?`<tr><td>Usado tomado (${esc(t.patente)})</td><td>−${money(t.tasado)}</td></tr>`:''}<tr><td>Pagos registrados en Caja</td><td>−${money(pag)}</td></tr><tr><td><b>Saldo</b></td><td><b style="color:${saldo>0?'var(--bad)':'var(--ok)'}">${money(saldo)}</b></td></tr></table>
+     <table style="margin-top:6px"><tr><td>Precio</td><td>${money(precio)}</td></tr>${desc?`<tr><td>Ajuste de precio (gerente / dueño)</td><td>${desc>=0?'−':'+'}${money(Math.abs(desc))}</td></tr>`:''}${t?`<tr><td>Usado tomado (${esc(t.patente)})</td><td>−${money(t.tasado)}</td></tr>`:''}<tr><td>Pagos registrados en Caja</td><td>−${money(pag)}</td></tr><tr><td><b>Saldo</b></td><td><b style="color:${saldo>0?'var(--bad)':'var(--ok)'}">${money(saldo)}</b></td></tr></table>
      ${S.estadoCuentaEnviado[c.id]?'<span class="pill p-ok">Estado de cuenta enviado al cliente</span>':`<button class="btn sm" onclick="enviarEC('${c.id}',${saldo})" ${puede('entregar')?'':'disabled'}>Enviar estado de cuenta al cliente</button>`}
      ${c.estado==='Vendido'&&!docsOk(c.id)?'<div class="hint" style="color:var(--warn)">Falta documentación para entregar: ver pestaña Documentación.</div>':''}${c.estado==='Vendido'&&S.estadoCuentaEnviado[c.id]&&saldo<=0&&docsOk(c.id)?` <button class="btn sm ghost" onclick="entregar('${c.id}')" ${puede('entregar')?'':'disabled'}>Marcar entregado</button>`:''}
      </div>`}).join('')}
@@ -966,6 +965,10 @@ function ingresar(id){if(!puede('usados'))return;const u=S.usados.find(x=>x.id==
   if(!km||!t8){toast('Cargá km y a nombre de quién está el 08.');return;}
   if(t8!=='Concesionaria'){u.titular08=t8;toast('🔒 El 08 tiene que estar a nombre de la concesionaria. Queda como alerta y no entra al stock.');render();return;}
   Object.assign(u,{titular08:'Concesionaria',ingreso:'2026-11-13',estado:'En stock',km:+km});toast('Ingreso registrado: el usado ya está en stock.');render();}
+function precioFinalDemo(cid){if(!['gerente','duenio'].includes(role()))return;const c=cli(cid),u=uniDe(cid),dsc=S.descuentos.filter(d=>d.cliente===cid&&d.estado==='Aprobado').reduce((a,d)=>a+d.monto,0);
+  const p=+$('#pf_'+cid).value,actual=u.precio-dsc;if(!(p>0)){toast('Poné el precio final.');return;}if(p===actual){toast('Ese ya es el precio de la operación.');return;}
+  S.descuentos.push({id:'D'+(S.descuentos.length+1),cliente:cid,vendedor:c.vendedor,monto:actual-p,motivo:'Precio final '+money(p),estado:'Aprobado',quien:quienSoy()});
+  anotar(cid,`Precio de la operación: ${money(actual)} → ${money(p)} (lista ${money(u.precio)}).`);toast('Precio final guardado: '+money(p)+'.');render();}
 function pedirDesc(e){e.preventDefault();const cid=$('#dCli').value;if(!cli(cid))return;
   S.descuentos.push({id:'D'+(S.descuentos.length+1),cliente:cid,vendedor:'Lucas Gómez',monto:+$('#dMon').value,motivo:$('#dMot').value,estado:'Pendiente'});anotar(cid,`Pidió descuento de ${money(+$('#dMon').value)} · ${$('#dMot').value}`);toast('Pedido enviado al gerente');render();}
 function aprobar(id,ok){const d=S.descuentos.find(x=>x.id===id);d.estado=ok?'Aprobado':'Rechazado';anotar(d.cliente,`Descuento de ${money(d.monto)} ${d.estado.toLowerCase()}.`);toast('Descuento '+d.estado.toLowerCase());render();}
@@ -1080,7 +1083,7 @@ S.usados.forEach(u=>{
  (u.gastos||[]).forEach(g=>audit('Gasto','Gasto cargado',`${descU(u)} · ${g.c} · ${money(g.m)} · ${g.pv}`,u.id,false,g.t,g.quien));
  (u.precios||[]).forEach(p=>audit('Precio',p.a<p.de?'Precio bajado':'Precio subido',`${descU(u)}: ${money(p.de)} → ${money(p.a)} (${((p.a/p.de-1)*100).toFixed(1)}%) · ${p.mot}`,u.id,p.a<p.de*0.95,p.t,p.quien));
  if(u.venta)audit('Usado','Venta de usado',`${u.modelo} (${u.patente}) vendido a ${u.comprador} por ${money(u.precio)} · mercado ${money(u.mercado)}`,u.id,u.precio<u.mercado*0.92,ts(u.venta+'T17:45'),'Usados / Tasación');});
-S.descuentos.filter(d=>d.estado==='Aprobado').forEach(d=>audit('Descuento','Descuento aprobado',`${money(d.monto)} para ${cli(d.cliente).nombre} (pedido por ${d.vendedor}) · ${d.motivo}`,'',false,ts(cli(d.cliente).fecha+'T18:00'),'Gerente'));
+S.descuentos.filter(d=>d.estado==='Aprobado').forEach(d=>audit('Descuento','Precio final de la operación',`${cli(d.cliente).nombre} · ajuste ${money(d.monto)} · ${d.motivo}`,'',false,ts(cli(d.cliente).fecha+'T18:00'),'Gerente'));
 S.financ.forEach(f=>audit('Financiación','Solicitud de financiación',`${cli(f.cliente).nombre} · ${f.tipo} ${f.entidad} · ${money(f.monto)} en ${f.cuotas} cuotas`,'',false,ts('2026-11-09T11:00'),'Vendedor ('+cli(f.cliente).vendedor+')'));
 
 // Registro automático de cada acción del sistema
@@ -1236,7 +1239,7 @@ S.usuarios=[
 ];
 const vendActivos=()=>{const a=S.usuarios.filter(u=>u.rol==='vendedor'&&u.activo).map(u=>u.nombre);return a.length?a:VENDEDORES;};
 function syncVend(){S.usuarios.filter(u=>u.rol==='vendedor').forEach(u=>{if(!VENDEDORES.includes(u.nombre))VENDEDORES.push(u.nombre);});}
-const PERMS=[['Cargar clientes',['recepcion','gerente','duenio']],['Tasar y vender usados',['usados']],['Cobrar y registrar pagos',['caja']],['Emitir facturas',['caja','admin']],['Alta de 0km',['admin']],['Alta de usados',['usados']],['Cambiar precio 0km',['gerente','duenio']],['Subir precio usados (bajar: con aprobación)',['usados','gerente','duenio']],['Aprobar descuentos y bajas de precio',['gerente','duenio']],['Pedir descuentos y financiación',['vendedor']],['Tramitar financiación y documentación',['admin','gerente','duenio']],['Entregar unidades',['gerente','duenio']],['Ver comisiones propias',['vendedor']],['Ver detalle de comisiones de todos',['gerente','duenio']],['Ver panel del dueño, reportes e historial',['gerente','duenio']],['Crear y desactivar usuarios',['duenio','gerente']]];
+const PERMS=[['Cargar clientes',['recepcion','gerente','duenio']],['Tasar y vender usados',['usados']],['Cobrar y registrar pagos',['caja']],['Emitir facturas',['caja','admin']],['Alta de 0km',['admin']],['Alta de usados',['usados']],['Cambiar precio 0km',['gerente','duenio']],['Subir precio usados (bajar: con aprobación)',['usados','gerente','duenio']],['Poner el precio final de la operación y aprobar bajas de precio',['gerente','duenio']],['Pedir financiación',['vendedor']],['Tramitar financiación y documentación',['admin','gerente','duenio']],['Entregar unidades',['gerente','duenio']],['Ver comisiones propias',['vendedor']],['Ver detalle de comisiones de todos',['gerente','duenio']],['Ver panel del dueño, reportes e historial',['gerente','duenio']],['Crear y desactivar usuarios',['duenio','gerente']]];
 const puedeUsr=()=>['duenio','gerente'].includes(role());
 const rolesQueAsigna=()=>role()==='duenio'?Object.keys(ROL_N):Object.keys(ROL_N).filter(r=>!['duenio','gerente'].includes(r));
 function crearUsuario(e){e.preventDefault();if(!puedeUsr())return;const n=$('#usN').value.trim(),m=$('#usM').value.trim(),r=$('#usR').value;

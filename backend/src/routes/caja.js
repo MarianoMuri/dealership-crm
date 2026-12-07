@@ -34,6 +34,10 @@ router.post('/descuentos', h(async (req, res) => {
   const d = await caja.pedirDescuento(req.body?.clienteId, req.body || {}, req.user);
   res.status(201).json({ descuento: numeros(d, ['monto']) });
 }));
+router.post('/precio-final', h(async (req, res) => {
+  const d = await caja.precioFinal(req.body.clienteId, req.body, req.user);
+  res.status(201).json({ ajuste: numeros(d, ['monto']) });
+}));
 router.get('/descuentos', h(async (req, res) => {
   const where = {};
   if (req.query.estado) where.estado = req.query.estado;

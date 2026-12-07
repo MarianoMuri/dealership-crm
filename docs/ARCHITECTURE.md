@@ -407,3 +407,6 @@ Cuando un cliente pasa de un vendedor a otro (volvió a consultar y Recepción s
 
 ### 58. Recepción arranca en el tablero con la suma de todos los vendedores
 Recepción entra al mismo tablero que el vendedor, pero con la suma de todos: leads nuevos (demorados y recientes), oportunidades en seguimiento, atrasados, próximos a vender, vendidos y no vendidos, con el nombre del vendedor en cada cliente. Puede ver coincidencias y el perfil, pero no atender. El ranking de ventas lo ven solo vendedores, Gerencia y el Dueño: Recepción, Caja, Administración y Usados no. Gerencia y el Dueño también pueden ver "Todos los vendedores" en el tablero.
+
+### 59. El vendedor no pide descuentos: el precio final lo ponen Gerencia o el Dueño
+Cuando se cierra el negocio y la unidad está reservada, Gerencia o el Dueño ponen el precio final de la operación (puede ser menor o mayor que la lista). Queda como un ajuste aprobado que toman el estado de cuenta y la factura, con quién lo hizo en el historial del cliente y en la auditoría. Ya facturada, no se puede cambiar.

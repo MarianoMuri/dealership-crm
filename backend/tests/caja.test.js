@@ -1,5 +1,5 @@
 const request = require('supertest');
-const { sequelize, Cliente, Unidad, Usado, Pago, MensajeWA, Alerta, Auditoria, Factura } = require('../src/db');
+const { sequelize, Cliente, Unidad, Usado, Pago, MensajeWA, Alerta, Auditoria, Factura, Evento } = require('../src/db');
 const { crearApp } = require('../src/app');
 const config = require('../src/config');
 const { normalizarCuit } = require('../src/facturacion/cuit');
@@ -19,7 +19,7 @@ function cuit(prefijo, dni) {
   return dv === 10 ? cuit(prefijo, dni + 1) : `${base}${dv}`;
 }
 
-let caja; let admin; let gerente; let lucas; let sofia; let usadosU;
+let caja; let admin; let gerente; let duenio; let lucas; let sofia; let usadosU;
 let carla; let diego; let strada; let cronos; let gol;
 beforeEach(async () => {
   await sequelize.sync({ force: true });
@@ -27,6 +27,7 @@ beforeEach(async () => {
   caja = await crearUsuario('caja', 'Andrea López');
   admin = await crearUsuario('admin', 'Laura Sosa');
   gerente = await crearUsuario('gerente', 'Marcelo Ríos');
+  duenio = await crearUsuario('duenio', 'Dueño Demo');
   lucas = await crearUsuario('vendedor', 'Lucas Gómez');
   sofia = await crearUsuario('vendedor', 'Sofía Díaz');
   usadosU = await crearUsuario('usados', 'Raúl Méndez');
@@ -88,23 +89,27 @@ describe('la seña reserva la unidad', () => {
 });
 
 describe('descuentos y estado de cuenta', () => {
-  test('el vendedor pide para su cliente; Gerencia aprueba; el estado de cuenta lo descuenta', async () => {
-    expect((await post(sofia, '/api/caja/descuentos', { clienteId: carla.id, monto: 500000, motivo: 'Igualar otra agencia' })).status).toBe(404);
-    const d = await post(lucas, '/api/caja/descuentos', { clienteId: carla.id, monto: 500000, motivo: 'Igualar otra agencia' });
-    expect(d.status).toBe(201);
-    expect((await post(lucas, '/api/caja/descuentos', { clienteId: carla.id, monto: 1, motivo: 'otro pedido' })).status).toBe(409);
-    expect((await post(lucas, `/api/caja/descuentos/${d.body.descuento.id}/resolver`, { aprobar: true })).status).toBe(403);
-    expect((await post(gerente, `/api/caja/descuentos/${d.body.descuento.id}/resolver`, { aprobar: true })).body.descuento.estado).toBe('aprobado');
-    expect((await get(lucas, '/api/caja/descuentos')).body.descuentos).toHaveLength(1);
-    expect((await get(sofia, '/api/caja/descuentos')).body.descuentos).toHaveLength(0);
-
+  test('el vendedor no pide descuentos: Gerencia pone el precio final y el estado de cuenta lo toma', async () => {
+    expect((await post(lucas, '/api/caja/descuentos', { clienteId: carla.id, monto: 500000, motivo: 'Igualar otra agencia' })).status).toBe(403);
+    expect((await post(gerente, '/api/caja/precio-final', { clienteId: carla.id, precio: 31300000 })).status).toBe(409); // sin reserva
     await seña(carla);
+    expect((await post(lucas, '/api/caja/precio-final', { clienteId: carla.id, precio: 30000000 })).status).toBe(403);
+    expect((await post(caja, '/api/caja/precio-final', { clienteId: carla.id, precio: 30000000 })).status).toBe(403);
+    const r = await post(gerente, '/api/caja/precio-final', { clienteId: carla.id, precio: 31300000, motivo: 'Igualar otra agencia.' });
+    expect(r.status).toBe(201);
+    expect(r.body.ajuste).toMatchObject({ monto: 500000, estado: 'aprobado' });
+    expect((await post(gerente, '/api/caja/precio-final', { clienteId: carla.id, precio: 31300000 })).body.error).toMatch(/ya es el precio/);
+    // lo puede volver a cambiar (también para arriba)
+    expect((await post(duenio, '/api/caja/precio-final', { clienteId: carla.id, precio: 31500000 })).body.ajuste.monto).toBe(-200000);
+    const ev = await Evento.findOne({ where: { clienteId: carla.id, autor: 'Marcelo Ríos' }, order: [['id', 'DESC']] });
+    expect(ev.detalle).toMatch(/Precio de la operación: \$31\.800\.000 → \$31\.300\.000 \(lista \$31\.800\.000\) · Igualar otra agencia\./);
+
     await Usado.create({ patente: 'AD 117 MN', modelo: 'Fiesta 2018', anio: 2018, costo: 8000000, mercado: 9000000, origen: 'Parte de pago', clienteId: carla.id, titular08: 'Concesionaria', estado: 'En stock' });
     await post(caja, '/api/pagos', { clienteId: carla.id, concepto: 'Saldo', monto: 7300000, medio: 'Transferencia' });
 
     const ec = (await get(lucas, `/api/caja/estado-cuenta/${carla.id}`)).body;
     expect(ec.precio).toBe(31800000);
-    expect(ec.totales).toEqual({ descuentos: 500000, usado: 8000000, pagos: 8300000, saldo: 15000000 });
+    expect(ec.totales).toEqual({ descuentos: 300000, usado: 8000000, pagos: 8300000, saldo: 15200000 });
     expect(ec.pagos).toHaveLength(2);
     expect((await get(sofia, `/api/caja/estado-cuenta/${carla.id}`)).status).toBe(404);
   });
@@ -138,10 +143,9 @@ describe('facturación', () => {
     expect((await facturar(caja, carla, { documento: '30123456' })).status).toBe(409); // ya vendida: no se factura de nuevo
   });
 
-  test('factura A exige CUIT válido; auto con IVA 21%; el descuento aprobado baja el total', async () => {
+  test('factura A exige CUIT válido; auto con IVA 21%; el precio final de Gerencia baja el total', async () => {
     await seña(diego, { unidadId: cronos.id });
-    const d = await post(sofia, '/api/caja/descuentos', { clienteId: diego.id, monto: 300000, motivo: 'Pago contado' });
-    await post(gerente, `/api/caja/descuentos/${d.body.descuento.id}/resolver`, { aprobar: true });
+    await post(gerente, '/api/caja/precio-final', { clienteId: diego.id, precio: 28200000, motivo: 'Pago contado' });
     const valido = cuit('30', 71234567);
     const malDigito = valido.slice(0, 10) + String((Number(valido[10]) + 1) % 10);
     expect((await facturar(caja, diego, { condicionIva: 'Responsable inscripto', documento: malDigito })).body.error).toMatch(/CUIT inválido/);
