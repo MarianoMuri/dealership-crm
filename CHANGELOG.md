@@ -6,7 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Agregado
 - Leads automáticos: el formulario de la web y los formularios de Instagram y Facebook (Meta Lead Ads) crean el cliente solo, con la consulta (campaña, conjunto, anuncio, producto y mensaje) a la vista en la ficha y en "Ver cliente". Nuevos orígenes Instagram y Facebook. Si el cliente ya tiene un proceso abierto, la consulta se suma a ese cliente.
-- Presupuestos: con el precio del stock, bonificación (con aviso a Gerencia), toma del usado (hasta la que cotizó Gerencia), anticipo, forma de pago y validez. Se imprimen o se guardan como PDF.
+- Presupuestos como en Tecnom: tipo de unidad (0km, usado o plan de ahorro), tipo de operación, una o varias unidades para comparar (del stock con su precio, o que no están en stock), bonificación por unidad (con aviso a Gerencia), condiciones comerciales, anticipo, validez y la unidad actual del cliente (marca, modelo, año, km, dominio, permuta o no y valor de toma, hasta el que cotizó Gerencia). Se envían por WhatsApp, mail o se imprimen. Un cliente abierto puede tener todos los presupuestos que haga falta.
 - Pruebas de manejo: se agendan, aparecen en el calendario y al cerrarlas exige el registro de conducir verificado.
 - Archivos adjuntos por cliente (PDF e imágenes), con links firmados.
 - "Ver cliente" suma la consulta web, los presupuestos, las pruebas y los archivos de cada proceso, y sus totales.

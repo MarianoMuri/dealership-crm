@@ -390,18 +390,24 @@ Pago.hasMany(MensajeWA, { foreignKey: 'pagoId' });
 MensajeWA.belongsTo(Pago, { foreignKey: 'pagoId' });
 
 // ---------- Gestión comercial del cliente ----------
-// Presupuesto que el vendedor le pasa al cliente. No se edita: si cambia algo, se hace otro.
+// Presupuesto que el vendedor le pasa al cliente: una o varias unidades del mismo tipo para que compare.
+// No se edita: si cambia algo, se hace otro. Un cliente abierto puede tener todos los que hagan falta.
+const TIPOS_PRESUPUESTO = ['0km', 'Usado', 'Plan de Ahorro'];
+const TIPOS_OPERACION = ['Contado', 'Financiado', 'Contado y financiado', 'Leasing'];
 const Presupuesto = sequelize.define('Presupuesto', {
   numero: { type: DataTypes.STRING(20), allowNull: false, unique: true },
-  unidad: { type: DataTypes.STRING, allowNull: false },
-  unidadTipo: { type: DataTypes.ENUM('0km', 'Usado'), allowNull: false },
-  precio: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
-  bonificacion: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },
+  unidad: { type: DataTypes.STRING, allowNull: false }, // resumen de las unidades presupuestadas
+  unidadTipo: { type: DataTypes.ENUM(...TIPOS_PRESUPUESTO), allowNull: false },
+  items: { type: DataTypes.JSON, allowNull: false, defaultValue: [] }, // [{ unidadId, unidad, precio, bonificacion }]
+  precio: { type: DataTypes.DECIMAL(15, 2) }, // (versión anterior, una sola unidad)
+  bonificacion: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 }, // la mayor de las unidades
+  // Unidad actual del cliente: { marca, modelo, anio, km, dominio, permuta, otros }. null = no tiene.
+  usadoCliente: { type: DataTypes.JSON },
   tomaUsado: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },
   anticipo: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },
-  formaPago: { type: DataTypes.STRING },
+  formaPago: { type: DataTypes.STRING }, // tipo de operación
   validoHasta: { type: DataTypes.DATEONLY, allowNull: false },
-  observaciones: { type: DataTypes.TEXT },
+  observaciones: { type: DataTypes.TEXT }, // condiciones comerciales
   autor: { type: DataTypes.STRING, allowNull: false },
 }, { tableName: 'presupuestos', updatedAt: false });
 
@@ -456,7 +462,7 @@ module.exports = {
   ESTADOS_0KM, ESTADOS_USADO, TITULAR_08, ORIGEN_USADO,
   Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
   Unidad, Usado, CambioPrecio, Gasto, Foto, Peritaje, ESTADOS_PERITAJE, VTV, CUBIERTAS,
-  Presupuesto, PruebaManejo, ESTADOS_PRUEBA, Adjunto,
+  Presupuesto, TIPOS_PRESUPUESTO, TIPOS_OPERACION, PruebaManejo, ESTADOS_PRUEBA, Adjunto,
   Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, LineaFinanciacion, ResumenDiario,
   Documento, Configuracion,
 };

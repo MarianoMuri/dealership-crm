@@ -27,66 +27,140 @@ async function clienteQueAtiende(id, actor) {
 }
 
 // ---------- Presupuestos ----------
+const MAX_ITEMS = 10;
+const limpioTxt = (v, max) => (v == null ? null : String(v).trim().slice(0, max) || null);
+
+/** Unidad actual del cliente (la que entrega). null = no tiene. */
+function leerUsadoCliente(d) {
+  if (!d || d.noTiene) return null;
+  const u = {
+    marca: limpioTxt(d.marca, 40), modelo: limpioTxt(d.modelo, 80), anio: d.anio ? Number(d.anio) : null,
+    km: d.km !== undefined && d.km !== '' && d.km !== null ? Number(d.km) : null, dominio: limpioTxt(d.dominio, 12)?.toUpperCase() || null,
+    permuta: d.permuta === true, otros: limpioTxt(d.otros, 300),
+  };
+  if (!u.modelo && !u.dominio) throw new ErrorCliente('Unidad actual del cliente: cargá al menos modelo o dominio, o marcá que no tiene.');
+  if (u.anio !== null && (!Number.isInteger(u.anio) || u.anio < 1950 || u.anio > new Date().getFullYear() + 1)) throw new ErrorCliente('Año de la unidad actual inválido.');
+  if (u.km !== null && (!Number.isFinite(u.km) || u.km < 0)) throw new ErrorCliente('Kilómetros inválidos.');
+  return u;
+}
+
 /**
- * El precio sale del stock (el vendedor no lo puede cambiar). Si no está en stock ("Otro"), lo carga a mano.
- * La toma del usado no puede superar la que cotizó Gerencia en el peritaje. Si hay bonificación, avisa a Gerencia.
+ * Presupuesto con una o varias unidades del mismo tipo (0km, usados o plan de ahorro) para que el cliente compare.
+ * - El precio de las unidades del stock sale del stock: el vendedor no lo puede cambiar.
+ * - La toma del usado del cliente (si es permuta) no puede superar la que cotizó Gerencia en el peritaje.
+ * - Si el vendedor pone bonificación, Gerencia recibe un aviso.
  */
 async function crearPresupuesto(clienteId, datos, actor) {
   const c = await clienteQueAtiende(clienteId, actor);
   if (!ABIERTOS.includes(c.estado)) throw new ErrorCliente('El cliente está cerrado: no se le pueden hacer presupuestos.', 409);
-  const tipo = datos.unidadTipo === 'Usado' ? 'Usado' : datos.unidadTipo === '0km' ? '0km' : null;
-  if (!tipo) throw new ErrorCliente('Elegí si es 0km o usado.');
+  const tipo = ['0km', 'Usado', 'Plan de Ahorro'].includes(datos.unidadTipo) ? datos.unidadTipo : null;
+  if (!tipo) throw new ErrorCliente('Seleccioná un tipo de unidad: 0km, usado o plan de ahorro.');
+  const entrada = Array.isArray(datos.items) ? datos.items : [];
+  if (!entrada.length) throw new ErrorCliente('Seleccioná al menos una unidad para presupuestar.');
+  if (entrada.length > MAX_ITEMS) throw new ErrorCliente(`Hasta ${MAX_ITEMS} unidades por presupuesto.`);
 
-  let unidad; let precio; let unidadId = null;
-  if (datos.unidadId) {
-    const u = await (tipo === '0km' ? Unidad : Usado).findByPk(datos.unidadId);
-    if (!u || u.precio == null) throw new ErrorCliente('La unidad no existe o no tiene precio publicado.');
-    unidad = tipo === '0km' ? `${u.modelo}${u.version ? ` ${u.version}` : ''} ${u.color}` : `${u.modelo} (${u.patente})`;
-    precio = Number(u.precio); unidadId = u.id;
-  } else {
-    unidad = texto(datos.unidad, 200);
-    if (!unidad) throw new ErrorCliente('Elegí la unidad o escribí cuál es.');
-    precio = monto(datos.precio, 'Precio');
+  const items = [];
+  const vistos = new Set();
+  for (const it of entrada) {
+    let unidad; let precio; let unidadId = null;
+    if (it.unidadId && tipo !== 'Plan de Ahorro') {
+      const u = await (tipo === '0km' ? Unidad : Usado).findByPk(it.unidadId);
+      if (!u || u.precio == null) throw new ErrorCliente('Una de las unidades no existe o no tiene precio publicado.');
+      if (vistos.has(u.id)) throw new ErrorCliente('Hay una unidad repetida.');
+      vistos.add(u.id);
+      unidad = tipo === '0km' ? `${u.modelo}${u.version ? ` ${u.version}` : ''} ${u.color}` : `${u.modelo}${u.anio ? ` ${u.anio}` : ''} (${u.patente})`;
+      precio = Number(u.precio); unidadId = u.id;
+    } else {
+      unidad = texto(it.unidad, 200);
+      if (!unidad) throw new ErrorCliente('Escribí cuál es la unidad que no está en stock.');
+      precio = monto(it.precio, `Precio de ${unidad}`);
+    }
+    if (!(precio > 0)) throw new ErrorCliente(`Falta el precio de ${unidad}.`);
+    const bonificacion = monto(it.bonificacion, `Bonificación de ${unidad}`);
+    if (bonificacion >= precio) throw new ErrorCliente(`La bonificación de ${unidad} no puede ser igual o mayor al precio.`);
+    items.push({ unidadId, unidad, precio, bonificacion, deStock: Boolean(unidadId) });
   }
-  if (!(precio > 0)) throw new ErrorCliente('Falta el precio.');
-  const bonificacion = monto(datos.bonificacion, 'Bonificación');
-  const tomaUsado = monto(datos.tomaUsado, 'Toma del usado');
-  const anticipo = monto(datos.anticipo, 'Anticipo');
-  if (bonificacion >= precio) throw new ErrorCliente('La bonificación no puede ser igual o mayor al precio.');
 
+  const usadoCliente = leerUsadoCliente(datos.usadoCliente);
+  const tomaUsado = usadoCliente?.permuta ? monto(datos.tomaUsado, 'Valor de toma') : 0;
   if (tomaUsado > 0) {
     const p = await Peritaje.findOne({ where: { clienteId: c.id, estado: ['Cotizado', 'Tomado'] }, order: [['cotizadoEn', 'DESC']] });
-    if (!p || p.toma == null) throw new ErrorCliente('Para poner la toma del usado primero tiene que estar peritado y cotizado por Gerencia.', 409);
-    if (tomaUsado > Number(p.toma)) throw new ErrorCliente(`La toma no puede superar la que cotizó Gerencia (${pesos(p.toma)}).`, 409);
+    if (!p || p.toma == null) throw new ErrorCliente('Para poner el valor de toma, el usado tiene que estar peritado y cotizado por Gerencia.', 409);
+    if (tomaUsado > Number(p.toma)) throw new ErrorCliente(`El valor de toma no puede superar el que cotizó Gerencia (${pesos(p.toma)}).`, 409);
   }
-  const total = precio - bonificacion - tomaUsado;
-  if (anticipo > total) throw new ErrorCliente('El anticipo no puede superar el total.');
+  const anticipo = monto(datos.anticipo, 'Anticipo');
+  const menor = Math.min(...items.map((i) => i.precio - i.bonificacion - tomaUsado));
+  if (menor < 0) throw new ErrorCliente('El valor de toma supera el precio de una de las unidades.');
+  if (anticipo > menor) throw new ErrorCliente('El anticipo no puede superar lo que queda a pagar.');
+  const tipoOperacion = datos.tipoOperacion ? String(datos.tipoOperacion) : null;
+  if (tipoOperacion && !['Contado', 'Financiado', 'Contado y financiado', 'Leasing'].includes(tipoOperacion)) throw new ErrorCliente('Tipo de operación inválido.');
 
   const hoy = new Date().toISOString().slice(0, 10);
   const validoHasta = datos.validoHasta || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(validoHasta) || validoHasta < hoy) throw new ErrorCliente('La validez tiene que ser hoy o una fecha futura.');
+  const condiciones = datos.condiciones == null ? null : String(datos.condiciones).trim().slice(0, 4000) || null;
 
   return sequelize.transaction(async (transaction) => {
+    const resumen = items.map((i) => i.unidad).join(' / ').slice(0, 250);
+    const bonifMax = Math.max(...items.map((i) => i.bonificacion));
     const p = await Presupuesto.create({
-      numero: `tmp-${crypto.randomUUID().slice(0, 12)}`, clienteId: c.id, unidad, unidadTipo: tipo, precio, bonificacion, tomaUsado, anticipo,
-      formaPago: texto(datos.formaPago, 200), validoHasta, observaciones: texto(datos.observaciones), autor: actor.nombre,
+      numero: `tmp-${crypto.randomUUID().slice(0, 12)}`, clienteId: c.id, unidad: resumen, unidadTipo: tipo, items, precio: items.length === 1 ? items[0].precio : null,
+      bonificacion: bonifMax, usadoCliente, tomaUsado, anticipo, formaPago: tipoOperacion, validoHasta, observaciones: condiciones, autor: actor.nombre,
     }, { transaction });
     await p.update({ numero: `P-${String(p.id).padStart(6, '0')}` }, { transaction });
-    const partes = [`Presupuesto ${p.numero}: ${unidad} (${tipo}${unidadId ? ', del stock' : ''})`, `precio ${pesos(precio)}`];
-    if (bonificacion) partes.push(`bonificación ${pesos(bonificacion)}`);
-    if (tomaUsado) partes.push(`toma del usado ${pesos(tomaUsado)}`);
-    partes.push(`total ${pesos(total)}`);
-    if (anticipo) partes.push(`anticipo ${pesos(anticipo)}`);
-    if (p.formaPago) partes.push(p.formaPago);
-    partes.push(`válido hasta ${fechaAR(`${validoHasta}T12:00:00Z`, false)}`);
-    if (p.observaciones) partes.push(p.observaciones);
-    await Evento.create({ clienteId: c.id, tipo: 'GENERAL', autor: actor.nombre, detalle: `${partes.join(' · ')}.` }, { transaction });
-    await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Presupuesto', detalle: `${p.numero} · ${c.nombre} · ${unidad} · total ${pesos(total)}` }, { transaction });
-    if (bonificacion && actor.rol === 'vendedor') {
-      await Alerta.create({ tipo: 'Presupuesto con bonificación', detalle: `${actor.nombre} presupuestó a ${c.nombre} ${unidad} con ${pesos(bonificacion)} de bonificación (${p.numero}). Verificar que esté autorizada.` }, { transaction });
+    const lineas = items.map((i) => `${i.unidad}${i.deStock ? '' : ' (no está en stock)'}: ${pesos(i.precio)}${i.bonificacion ? ` − bonif. ${pesos(i.bonificacion)}` : ''}${tomaUsado ? ` − toma ${pesos(tomaUsado)}` : ''} = ${pesos(i.precio - i.bonificacion - tomaUsado)}`);
+    const extra = [];
+    if (tipoOperacion) extra.push(tipoOperacion);
+    if (anticipo) extra.push(`anticipo ${pesos(anticipo)}`);
+    if (usadoCliente) extra.push(`unidad actual: ${[usadoCliente.marca, usadoCliente.modelo, usadoCliente.anio].filter(Boolean).join(' ')}${usadoCliente.dominio ? ` (${usadoCliente.dominio})` : ''} · ${usadoCliente.permuta ? 'permuta' : 'no permuta'}`);
+    else extra.push('sin unidad actual');
+    extra.push(`válido hasta ${fechaAR(`${validoHasta}T12:00:00Z`, false)}`);
+    await Evento.create({
+      clienteId: c.id, tipo: 'GENERAL', autor: actor.nombre,
+      detalle: `Presupuesto ${p.numero} (${tipo}, ${items.length} unidad${items.length === 1 ? '' : 'es'}) · ${extra.join(' · ')}\n${lineas.join('\n')}${condiciones ? `\nCondiciones: ${condiciones.replace(/\s*\n\s*/g, ' ')}` : ''}`,
+    }, { transaction });
+    await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Presupuesto', detalle: `${p.numero} · ${c.nombre} · ${resumen}` }, { transaction });
+    const bonificadas = items.filter((i) => i.bonificacion);
+    if (bonificadas.length && actor.rol === 'vendedor') {
+      await Alerta.create({ tipo: 'Presupuesto con bonificación', detalle: `${actor.nombre} presupuestó a ${c.nombre} con bonificación (${p.numero}): ${bonificadas.map((i) => `${i.unidad} ${pesos(i.bonificacion)}`).join(', ')}. Verificar que esté autorizada.` }, { transaction });
     }
-    return p;
+    return vistaPresupuesto(p);
   });
+}
+
+/** Texto del presupuesto para mandar por WhatsApp o mail. */
+function textoPresupuesto(p, cliente) {
+  const v = vistaPresupuesto(p);
+  const l = [`Hola ${cliente.nombre.split(' ')[0]}, te paso el presupuesto ${v.numero}:`, ''];
+  for (const i of v.items) {
+    l.push(`• ${i.unidad}: ${pesos(i.precio)}${i.bonificacion ? `, bonificación ${pesos(i.bonificacion)}` : ''}${v.tomaUsado ? `, toma de tu usado ${pesos(v.tomaUsado)}` : ''}. A pagar: ${pesos(i.aPagar)}${v.anticipo ? ` (anticipo ${pesos(v.anticipo)}, saldo ${pesos(i.saldo)})` : ''}.`);
+  }
+  if (v.formaPago) l.push('', `Operación: ${v.formaPago}.`);
+  if (v.observaciones) l.push('', v.observaciones);
+  l.push('', `Válido hasta el ${fechaAR(`${v.validoHasta}T12:00:00Z`, false)}. Precios sujetos a disponibilidad de la unidad.${v.tomaUsado ? ' La toma queda sujeta a la revisión final del vehículo.' : ''}`, '', v.autor);
+  return l.join('\n');
+}
+
+/** Enviar el presupuesto: por mail lo manda el sistema; por WhatsApp devuelve el texto para que el vendedor lo mande desde su teléfono. */
+async function enviarPresupuesto(clienteId, presupuestoId, canal, actor) {
+  const c = await clienteQueAtiende(clienteId, actor);
+  const p = await Presupuesto.findOne({ where: { id: presupuestoId, clienteId: c.id } });
+  if (!p) throw new ErrorCliente('Presupuesto inexistente.', 404);
+  if (!['email', 'whatsapp', 'imprimir'].includes(canal)) throw new ErrorCliente('Canal inválido.');
+  const textoMsj = textoPresupuesto(p, c);
+  let resultado = {};
+  if (canal === 'email') {
+    if (!c.email) throw new ErrorCliente('El cliente no tiene mail cargado.');
+    // eslint-disable-next-line global-require
+    const r = await require('../mail').enviarMail({ para: c.email, asunto: `Presupuesto ${p.numero}`, texto: textoMsj, parrafos: textoMsj.split('\n').filter(Boolean) });
+    if (!r.enviado) throw new ErrorCliente('No se pudo mandar el mail. Probá de nuevo más tarde.', 502);
+  } else if (canal === 'whatsapp') {
+    const tel = String(c.telefonoNormalizado || '').replace(/\D/g, '');
+    resultado = { link: `https://wa.me/${tel}?text=${encodeURIComponent(textoMsj)}` };
+  }
+  const como = { email: `por mail a ${c.email}`, whatsapp: 'por WhatsApp', imprimir: 'impreso' }[canal];
+  await Evento.create({ clienteId: c.id, tipo: canal === 'email' ? 'MAIL' : canal === 'whatsapp' ? 'WHATSAPP' : 'GENERAL', autor: actor.nombre, detalle: `Presupuesto ${p.numero} enviado ${como}.` });
+  return { ...resultado, texto: textoMsj };
 }
 
 // ---------- Pruebas de manejo ----------
@@ -171,13 +245,17 @@ function firmaAdjuntoValida(id, exp, firma) {
 }
 const vistaAdjunto = (a) => ({ id: a.id, nombre: a.nombre, tipoMime: a.tipoMime, bytes: a.bytes, subidoPor: a.subidoPor, createdAt: a.createdAt, url: linkAdjunto(a.id) });
 
-const vistaPresupuesto = (p) => {
-  const j = p.toJSON();
-  for (const k of ['precio', 'bonificacion', 'tomaUsado', 'anticipo']) j[k] = Number(j[k]);
-  j.total = j.precio - j.bonificacion - j.tomaUsado;
-  j.saldo = j.total - j.anticipo;
+function vistaPresupuesto(p) {
+  const j = p.toJSON ? p.toJSON() : { ...p };
+  for (const k of ['bonificacion', 'tomaUsado', 'anticipo']) j[k] = Number(j[k]);
+  // Los de la primera versión tenían una sola unidad.
+  const items = (j.items && j.items.length) ? j.items : [{ unidadId: null, unidad: j.unidad, precio: Number(j.precio), bonificacion: j.bonificacion }];
+  j.items = items.map((i) => {
+    const aPagar = Number(i.precio) - Number(i.bonificacion || 0) - j.tomaUsado;
+    return { ...i, precio: Number(i.precio), bonificacion: Number(i.bonificacion || 0), aPagar, saldo: aPagar - j.anticipo };
+  });
   return j;
-};
+}
 
 /** Todo lo cargado de un proceso (cliente). Lo usan la ficha y "Ver cliente". */
 async function deCliente(clienteIds) {
@@ -202,5 +280,5 @@ async function gestiones(clienteId, actor) {
 }
 
 module.exports = {
-  crearPresupuesto, agendarPrueba, cerrarPrueba, subirAdjuntos, gestiones, deCliente, firmaAdjuntoValida, MAX_MB, tipoArchivo,
+  crearPresupuesto, enviarPresupuesto, agendarPrueba, cerrarPrueba, subirAdjuntos, gestiones, deCliente, firmaAdjuntoValida, MAX_MB, tipoArchivo,
 };

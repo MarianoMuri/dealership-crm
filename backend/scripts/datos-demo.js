@@ -120,7 +120,10 @@ const USUARIOS = [
     consulta: { plataforma: 'Instagram', campana: 'SUV 0km diciembre', conjunto: 'Bahía 25-45', anuncio: 'Video SUV Premier', producto: 'SUV 1.2 Turbo', mensaje: '¿Tienen financiación en cuotas fijas?' },
   }, 'Meta Lead Ads');
   // Presupuesto, prueba de manejo agendada y un archivo adjunto del cliente que vuelve.
-  await gestiones.crearPresupuesto(d2.id, { unidadTipo: '0km', unidadId: ceroKm.find((x) => /SUV/.test(x.modelo))?.id || ceroKm[0].id, anticipo: 15000000, formaPago: 'Saldo con crédito prendario a 24 meses', observaciones: 'Entrega estimada en 15 días' }, await vend(d2));
+  await gestiones.crearPresupuesto(d2.id, {
+    unidadTipo: '0km', items: ceroKm.slice(0, 2).map((x) => ({ unidadId: x.id })), anticipo: 15000000, tipoOperacion: 'Contado y financiado',
+    condiciones: 'Saldo con crédito prendario a 24 meses. Entrega estimada en 15 días.', usadoCliente: null,
+  }, await vend(d2));
   const pasado = new Date(Date.now() + 2 * 24 * 3600 * 1000); pasado.setHours(11, 0, 0, 0);
   await gestiones.agendarPrueba(d2.id, { unidad: 'SUV 1.2 Turbo Premier', fecha: pasado.toISOString(), observaciones: 'Viene con la esposa' }, await vend(d2));
   await gestiones.subirAdjuntos(d2.id, [{ buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF'), size: 44, originalname: 'dni.pdf' }], ['DNI (frente y dorso)'], await vend(d2));

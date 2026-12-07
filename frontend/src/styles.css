@@ -143,3 +143,24 @@ textarea{min-height:70px;resize:vertical}
 .total-presupuesto{background:#eef7ee;border-radius:6px;padding:8px 12px}
 .agenda-prueba{border-left:4px solid #a77cc6 !important}
 .cal-ev.cal-prueba{border-left:4px solid #a77cc6}
+/* Presupuesto */
+.presu-hd{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:6px 0 10px}
+.presu-hd h3{margin:0}
+.presu-falta{color:#c0392b;text-align:right;margin:-6px 0 8px}
+.presu-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:860px){.presu-grid{grid-template-columns:1fr}}
+.presu-condiciones{min-height:260px}
+.presu-unidades{display:grid;gap:8px;margin-bottom:10px}
+.presu-stock{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.presu-stock label{display:block;padding:5px 2px;cursor:pointer}.presu-stock label.sel{background:#eef4ff}
+.presu-vacio{background:#f3f4f6;border:1px solid var(--line);border-radius:6px;padding:16px}
+.presu-tabla{width:100%;border-collapse:collapse}.presu-tabla th,.presu-tabla td{padding:5px;text-align:left;border-bottom:1px solid var(--line)}
+.presu-tabla input{width:100%}
+.grid.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:860px){.grid.g4{grid-template-columns:1fr 1fr}}
+.segmentado{display:flex}.segmentado button{flex:1;padding:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font:inherit}
+.segmentado button.on{background:#1f4fd8;color:#fff;border-color:#1f4fd8}
+.presu-enviar{display:flex;gap:16px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.presu-items{margin:4px 0;padding-left:18px}.presu-cond{white-space:pre-wrap}
+.acciones-chicas{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.evento{white-space:pre-line}

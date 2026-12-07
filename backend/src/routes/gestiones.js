@@ -19,6 +19,7 @@ const recibir = (req, res, next) => subir(req, res, (err) => {
 
 router.get('/gestiones', h(async (req, res) => res.json(await svc.gestiones(req.params.id, req.user))));
 router.post('/presupuestos', h(async (req, res) => res.status(201).json({ presupuesto: await svc.crearPresupuesto(req.params.id, req.body || {}, req.user) })));
+router.post('/presupuestos/:presupuestoId/enviar', h(async (req, res) => res.json(await svc.enviarPresupuesto(req.params.id, req.params.presupuestoId, req.body?.canal, req.user))));
 router.post('/pruebas', h(async (req, res) => res.status(201).json({ prueba: await svc.agendarPrueba(req.params.id, req.body || {}, req.user) })));
 router.post('/pruebas/:pruebaId/cerrar', h(async (req, res) => res.json({ prueba: await svc.cerrarPrueba(req.params.id, req.params.pruebaId, req.body || {}, req.user) })));
 router.post('/adjuntos', recibir, h(async (req, res) => res.status(201).json({ adjuntos: await svc.subirAdjuntos(req.params.id, req.files, req.body?.nombres, req.user) })));

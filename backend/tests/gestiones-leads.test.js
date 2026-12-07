@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const request = require('supertest');
-const { sequelize, Cliente, Unidad, Peritaje, Alerta, Evento } = require('../src/db');
+const { sequelize, Cliente, Unidad, Usado, Peritaje, Alerta, Evento } = require('../src/db');
 const { crearApp } = require('../src/app');
 const leadsRouter = require('../src/routes/leads');
 const { crearUsuario } = require('./helpers');
@@ -81,25 +81,50 @@ describe('leads de formularios', () => {
 });
 
 describe('presupuestos, pruebas de manejo y archivos', () => {
-  test('presupuesto: precio del stock, toma limitada a la que cotizó Gerencia y alerta si hay bonificación', async () => {
+  test('presupuesto con varias unidades: precio del stock, toma limitada a la que cotizó Gerencia y alerta si hay bonificación', async () => {
     const c = await cliente(lucas, { tieneUsado: true, usadoPatente: 'AB123CD', usadoModelo: 'Gol 2015' });
-    const u = await Unidad.create({ vin: '9BGTEST0000000009', motor: 'M9', modelo: 'Tracker', version: 'LTZ', categoria: 'Auto', color: 'Gris', precio: 40000000, estado: 'Disponible' });
+    const u1 = await Unidad.create({ vin: '9BGTEST0000000009', motor: 'M9', modelo: 'Tracker', version: 'LTZ', categoria: 'Auto', color: 'Gris', precio: 40000000, estado: 'Disponible' });
+    const u2 = await Unidad.create({ vin: '9BGTEST0000000010', motor: 'M10', modelo: 'Onix', version: 'RS', categoria: 'Auto', color: 'Rojo', precio: 30000000, estado: 'Disponible' });
     const url = `/api/clientes/${c.id}/presupuestos`;
-    expect((await post(sofia, url, { unidadTipo: '0km', unidadId: u.id })).status).toBe(404); // cliente ajeno
-    let r = await post(lucas, url, { unidadTipo: '0km', unidadId: u.id, precio: 1, tomaUsado: 5000000 });
+    const usado = { marca: 'Volkswagen', modelo: 'Gol', anio: 2015, km: 90000, dominio: 'ab123cd', permuta: true };
+    expect((await post(sofia, url, { unidadTipo: '0km', items: [{ unidadId: u1.id }] })).status).toBe(404); // cliente ajeno
+    expect((await post(lucas, url, { unidadTipo: '0km', items: [] })).body.error).toMatch(/al menos una unidad/);
+    expect((await post(lucas, url, { unidadTipo: '0km', items: [{ unidadId: u1.id }, { unidadId: u1.id }] })).body.error).toMatch(/repetida/);
+    let r = await post(lucas, url, { unidadTipo: '0km', items: [{ unidadId: u1.id }], usadoCliente: usado, tomaUsado: 5000000 });
     expect(r.status).toBe(409);
     expect(r.body.error).toMatch(/peritado y cotizado/);
 
     await Peritaje.create({ patente: 'AB123CD', modelo: 'Gol', anio: 2015, km: 90000, vtv: 'Vigente', grabadoAutopartes: true, cubiertas: 'Buenas', peritadoPor: 'Perito', estado: 'Cotizado', toma: 6000000, cotizadoEn: new Date(), clienteId: c.id });
-    expect((await post(lucas, url, { unidadTipo: '0km', unidadId: u.id, tomaUsado: 7000000 })).body.error).toMatch(/no puede superar/);
-    r = await post(lucas, url, { unidadTipo: '0km', unidadId: u.id, precio: 1, bonificacion: 500000, tomaUsado: 6000000, anticipo: 10000000, formaPago: 'Saldo con crédito prendario', observaciones: 'Entrega en 30 días.' });
+    expect((await post(lucas, url, { unidadTipo: '0km', items: [{ unidadId: u1.id }], usadoCliente: usado, tomaUsado: 7000000 })).body.error).toMatch(/no puede superar/);
+    r = await post(lucas, url, {
+      unidadTipo: '0km', tipoOperacion: 'Contado y financiado', anticipo: 10000000, usadoCliente: usado, tomaUsado: 6000000, condiciones: 'Entrega en 30 días.',
+      items: [{ unidadId: u1.id, precio: 1, bonificacion: 500000 }, { unidadId: u2.id }, { unidad: 'Montana Premier', precio: 35000000 }],
+    });
     expect(r.status).toBe(201);
-    expect(r.body.presupuesto).toMatchObject({ numero: 'P-000001', unidad: 'Tracker LTZ Gris', unidadTipo: '0km' });
-    expect(Number(r.body.presupuesto.precio)).toBe(40000000); // el precio sale del stock
+    const p = r.body.presupuesto;
+    expect(p).toMatchObject({ numero: 'P-000001', unidadTipo: '0km', formaPago: 'Contado y financiado', usadoCliente: { dominio: 'AB123CD', permuta: true } });
+    expect(p.items.map((i) => [i.unidad, i.precio, i.aPagar, i.saldo])).toEqual([
+      ['Tracker LTZ Gris', 40000000, 33500000, 23500000], // el precio sale del stock
+      ['Onix RS Rojo', 30000000, 24000000, 14000000],
+      ['Montana Premier', 35000000, 29000000, 19000000],
+    ]);
     expect(await Alerta.count({ where: { tipo: 'Presupuesto con bonificación' } })).toBe(1);
 
+    // No permuta: no se descuenta la toma. Y el cliente puede tener otro presupuesto, de usados.
+    const us = await Usado.create({ patente: 'AE111BB', modelo: 'Cruze', anio: 2020, km: 50000, costo: 20000000, mercado: 26000000, precio: 25000000, estado: 'En stock' });
+    r = await post(lucas, url, { unidadTipo: 'Usado', usadoCliente: { ...usado, permuta: false }, tomaUsado: 6000000, items: [{ unidadId: us.id }, { unidad: 'Tracker 2021', precio: 28000000 }] });
+    expect(r.status).toBe(201);
+    expect(r.body.presupuesto.tomaUsado).toBe(0);
     const g = await get(lucas, `/api/clientes/${c.id}/gestiones`);
-    expect(g.body.presupuestos[0]).toMatchObject({ total: 33500000, saldo: 23500000 });
+    expect(g.body.presupuestos).toHaveLength(2);
+
+    // Enviar: por WhatsApp arma el link; por mail exige el mail del cliente.
+    const w = await post(lucas, `${url}/${p.id}/enviar`, { canal: 'whatsapp' });
+    expect(w.body.link).toMatch(/^https:\/\/wa\.me\/5492914554833\?text=/);
+    expect(w.body.texto).toMatch(/Tracker LTZ Gris: \$40\.000\.000, bonificación \$500\.000, toma de tu usado \$6\.000\.000\. A pagar: \$33\.500\.000/);
+    expect((await post(lucas, `${url}/${p.id}/enviar`, { canal: 'email' })).body.error).toMatch(/no tiene mail/);
+    await c.update({ email: 'diego@mail.com' });
+    expect((await post(lucas, `${url}/${p.id}/enviar`, { canal: 'email' })).status).toBe(200);
   });
 
   test('prueba de manejo: se agenda y al realizarla exige el registro verificado', async () => {
