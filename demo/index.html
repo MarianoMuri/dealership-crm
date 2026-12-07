@@ -363,7 +363,7 @@ function detalleOpp(c){
      <button class="btn sm red" style="padding:9px" onclick="detModo=detModo==='nc'?null:'nc';render()" ${esV?'':'disabled'}>✖ No compró</button>
     </div>
    </div>
-   ${detModo==='nc'?`<div style="background:var(--bad-soft);border-radius:8px;padding:10px;margin-top:10px"><label>Motivo (obligatorio)</label><select class="f" id="ncMot"><option value="">— elegir —</option><option>Precio</option><option>Compró en otra agencia</option><option>No le aprobaron la financiación</option><option>Vendió su usado por su cuenta</option><option>Ya no responde</option><option>Otro</option></select><div class="hint">La empresa llama a todos los no vendidos para confirmar el motivo.</div><button class="btn sm red" style="margin-top:8px" onclick="noCompro('${c.id}')">Confirmar</button></div>`:''}
+   ${detModo==='nc'?`<div style="background:var(--bad-soft);border-radius:8px;padding:10px;margin-top:10px"><label>Motivo (obligatorio)</label><select class="f" id="ncMot"><option value="">— elegir —</option><option>Precio</option><option>Compró en otra agencia</option><option>No le aprobaron la financiación</option><option>Vendió su usado por su cuenta</option><option>Ya no responde</option><option>Otro</option></select><label>Observaciones</label><textarea id="ncObs" maxlength="1990" style="min-height:70px" placeholder="Qué pasó con el cliente"></textarea><div class="hint">La empresa llama a todos los no vendidos para confirmar el motivo.</div><button class="btn sm red" style="margin-top:8px" onclick="noCompro('${c.id}')">Confirmar</button></div>`:''}
    ${chatDe(c).length?`<div style="margin-top:12px"><div style="font-size:15px;margin-bottom:4px">Conversación de WhatsApp (${chatDe(c).length} mensajes)</div><div style="background:#efeae2;border-radius:8px;padding:8px 10px;max-height:180px;overflow:auto">${burbujas(c)}</div></div>`:''}
    <details style="margin-top:12px"><summary style="color:var(--brand);cursor:pointer">＋ Ver historial completo de acciones (${e.length})</summary>
     <table style="margin-top:6px">${e.slice().reverse().map(x=>`<tr><td style="white-space:nowrap">${esc(x.fecha)}</td><td>${esc(x.desc)}</td><td><small>${esc(x.quien||'')}</small></td></tr>`).join('')}</table></details>
@@ -445,7 +445,8 @@ function guardarResp(id){const c=cli(id);const t=$('#rsT').value.trim();if(!t){t
 function informarVenta(id){const c=cli(id);c.estado='Venta informada';evs(c).push({fecha:'13/11/2026 22:00',desc:'Vendedor informa venta. Pendiente de seña en Caja.',quien:c.vendedor});detAbierto=null;detModo=null;
   toast('Venta informada. Se confirma cuando <b>Caja</b> registre la seña: el vendedor no la puede cerrar solo.');render();}
 function noCompro(id){const c=cli(id);const m=$('#ncMot').value;if(!m){toast('Elegí el motivo.');return;}
-  c.estado='Perdido';c.motivo=m;evs(c).push({fecha:'13/11/2026 22:00',desc:'No compró – '+m,quien:c.vendedor});detAbierto=null;detModo=null;
+  const obs=($('#ncObs')?.value||'').trim();
+  c.estado='Perdido';c.motivo=m;c.cierre='2026-11-13';evs(c).push({fecha:'13/11/2026 22:00',desc:'No compró – '+m+(obs?' · '+obs:''),quien:c.vendedor});detAbierto=null;detModo=null;
   toast(c.usado||m.includes('usado')?'Marcado como no vendido. ⚠ Tenía usado declarado: se genera alerta para llamarlo.':'Marcado como no vendido. Queda en la lista de llamados de calidad.');render();}
 let panAbierto={leads:false,seg:false},subAbierto=null;
 const V={

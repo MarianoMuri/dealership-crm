@@ -107,7 +107,7 @@ function NoCompro({ cliente, motivos, onCerrar, onListo }) {
           {motivos.map((m) => <option key={m}>{m}</option>)}
         </select>
       </Campo>
-      <Campo label="Comentario"><textarea value={comentario} onChange={(e) => setComentario(e.target.value)} /></Campo>
+      <Campo label="Observaciones"><textarea value={comentario} onChange={(e) => setComentario(e.target.value)} maxLength={1990} placeholder="Qué pasó con el cliente" /></Campo>
     </Accion>
   );
 }
