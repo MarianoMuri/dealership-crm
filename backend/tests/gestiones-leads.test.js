@@ -80,6 +80,23 @@ describe('leads de formularios', () => {
   });
 });
 
+describe('historial: queda quién hizo cada paso', () => {
+  test('el alta dice quién lo recibió, y si vuelve a consultar queda anotado aunque no se reasigne', async () => {
+    const recepcion = await crearUsuario('recepcion', 'Paula Vega');
+    const alta = (b) => post(recepcion, '/api/clientes', { nombre: 'Ana Pereyra', telefono: '291 432-1100', tieneUsado: false, ...b });
+    const r = await alta({ origen: 'Salón' });
+    expect(r.status).toBe(201);
+    const otra = await alta({ origen: 'Teléfono', interes: 'Tracker' });
+    expect(otra.status).toBe(409);
+    expect(otra.body.error).toMatch(/Quedó anotado en su historial/);
+    const evs = await Evento.findAll({ where: { clienteId: r.body.cliente.id }, order: [['id', 'ASC']] });
+    expect(evs.map((e) => [e.autor, e.detalle])).toEqual([
+      ['Paula Vega', expect.stringMatching(/^Alta \(Salón\)\. Lo recibió Paula Vega y se asignó a /)],
+      ['Paula Vega', expect.stringMatching(/^Volvió a consultar \(Teléfono\)\. Lo recibió Paula Vega; sigue con .*Pregunta por Tracker\./)],
+    ]);
+  });
+});
+
 describe('presupuestos, pruebas de manejo y archivos', () => {
   test('presupuesto con varias unidades: precio del stock, toma limitada a la que cotizó Gerencia y alerta si hay bonificación', async () => {
     const c = await cliente(lucas, { tieneUsado: true, usadoPatente: 'AB123CD', usadoModelo: 'Gol 2015' });

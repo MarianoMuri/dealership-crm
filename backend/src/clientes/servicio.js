@@ -57,8 +57,16 @@ async function crear(datos, actor) {
     if (!String(datos.usadoModelo || '').trim()) throw new ErrorCliente('Si entrega usado, cargá modelo y año.');
   }
 
+  // Cliente repetido: no se vuelve a asignar. Evita que un vendedor "recupere" un cliente ajeno haciéndolo cargar de nuevo.
+  // Igual queda en su historial que volvió a consultar y quién lo recibió.
+  const repetido = await Cliente.findOne({ where: { telefonoNormalizado, estado: ABIERTOS }, include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }] });
+  if (repetido) {
+    await Evento.create({ clienteId: repetido.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Volvió a consultar (${origen}). Lo recibió ${actor.nombre}; sigue con ${repetido.vendedor?.nombre || 'su vendedor'}.${datos.interes ? ` Pregunta por ${String(datos.interes).trim()}.` : ''}` });
+    throw new ErrorCliente(`Ese cliente ya existe y lo atiende ${repetido.vendedor?.nombre || 'otro vendedor'}. Quedó anotado en su historial que volvió a consultar.`, 409, { clienteId: repetido.id });
+  }
+
   return sequelize.transaction(async (transaction) => {
-    // Cliente repetido: no se vuelve a asignar. Evita que un vendedor "recupere" un cliente ajeno haciéndolo cargar de nuevo.
+    // Por si dos personas lo cargan al mismo tiempo.
     const existente = await Cliente.findOne({
       where: { telefonoNormalizado, estado: ABIERTOS }, include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }], transaction,
     });
@@ -82,7 +90,7 @@ async function crear(datos, actor) {
       estado: 'Lead nuevo', vendedorId: vendedor.id, asignadoEn: new Date(), cargadoPor: actor.nombre,
     }, { transaction });
 
-    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Alta (${origen}). Asignado a ${vendedor.nombre}.${c.tieneUsado ? ` Declara usado: ${c.usadoModelo} (${c.usadoPatente}).` : ' Sin usado.'}` }, { transaction });
+    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Alta (${origen}). Lo recibió ${actor.nombre} y se asignó a ${vendedor.nombre}.${c.tieneUsado ? ` Declara usado: ${c.usadoModelo} (${c.usadoPatente}).` : ' Sin usado.'}` }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Alta de cliente', detalle: `${nombre} · ${origen} · asignado a ${vendedor.nombre}${c.tieneUsado ? ` · usado ${c.usadoPatente}` : ''}` }, { transaction });
     c.vendedor = vendedor;
     return c;

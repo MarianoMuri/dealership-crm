@@ -53,7 +53,7 @@ async function ingresarLead({ nombre, telefono, email, origen, consulta = {} }, 
     }, { transaction });
     await Evento.create({
       clienteId: c.id, tipo: 'SISTEMA', autor,
-      detalle: `Alta (${origen}). Asignado a ${vendedor.nombre}. Usado: preguntarlo al atender.${resumen ? `\nConsulta: ${resumen}` : ''}`,
+      detalle: `Alta (${origen}). Llegó solo por ${autor === 'Meta Lead Ads' ? `un formulario de ${origen}` : 'el formulario de la web'} y se asignó a ${vendedor.nombre}. Usado: preguntarlo al atender.${resumen ? `\nConsulta: ${resumen}` : ''}`,
     }, { transaction });
     await Auditoria.create({ usuario: autor, area: 'Lead', accion: 'Alta de cliente', detalle: `${c.nombre} · ${origen}${k.leadId ? ` · lead ${k.leadId}` : ''} · asignado a ${vendedor.nombre}` }, { transaction });
     c.vendedor = vendedor;

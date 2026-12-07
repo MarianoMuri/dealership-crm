@@ -242,6 +242,7 @@ async function pasarAStock(u, actor, transaction) {
   await u.update({ estado: 'En stock', ingresoEn: new Date() }, { transaction });
   avisarAlAsistente('usado', u.id, transaction);
   await Auditoria.create({ usuario: actor.nombre, area: 'Stock', accion: 'Ingreso de usado', detalle: `${describir('usado', u)} · a nombre de ${titularTexto(u)} · ${u.fotos} foto(s)` }, { transaction });
+  if (u.clienteId) await Evento.create({ clienteId: u.clienteId, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Su usado ${describir('usado', u)} entró al stock.` }, { transaction });
 }
 
 /** Corrige a nombre de quién está y los km de un usado pendiente. Si ya tiene fotos, entra al stock. */

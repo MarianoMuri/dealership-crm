@@ -395,3 +395,6 @@ El precio sale del stock (si la unidad no está en stock, se carga a mano y qued
 
 ### 54. Prueba de manejo con registro verificado, y archivos con link firmado
 La prueba agendada va al calendario del vendedor; para darla por realizada hay que marcar que se verificó el registro de conducir. Los archivos del cliente solo pueden ser PDF o imágenes (se revisan los primeros bytes, no la extensión) y se abren con links firmados que vencen solos, igual que las fotos.
+
+### 55. Todo paso queda en el historial del cliente, con quién lo hizo
+Cada acción sobre un cliente deja un evento con su autor, desde quien lo recibe (Recepción, el formulario de la web, Instagram/Facebook o el asistente de WhatsApp) hasta la entrega: seguimientos, presupuestos y sus envíos, pruebas de manejo, archivos, peritaje y sus fotos, cotización, señas y pagos, descuentos, financiación, factura, documentación, entrega y encuesta. Si un cliente que ya tiene vendedor vuelve a consultar, no se reasigna pero queda anotado quién lo recibió. Los mensajes de WhatsApp quedan completos en la conversación; en el historial queda cuando el cliente vuelve a escribir, cuando el vendedor le escribe desde el CRM y si un mensaje no se pudo entregar. Los eventos no se pueden modificar ni borrar.
