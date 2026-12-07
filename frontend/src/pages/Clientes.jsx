@@ -6,22 +6,62 @@ import { useSesion } from '../lib/sesion';
 import { clasePuntaje, esJefe, fecha } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Modal, Pill, Tabla, useAviso } from '../components/ui';
 
-function NuevoCliente({ onCerrar, onCreado, opciones, vendedores, puedeElegirVendedor }) {
+/** El cliente ya es de un vendedor: no se duplica. Recepción se lo da al mismo o elige otro, y vuelve a "Leads nuevos". */
+function VolvioAConsultar({ co, f, onListo }) {
+  const [vendedorId, setVendedorId] = useState(String(co.vendedor?.id || ''));
+  const [comentario, setComentario] = useState('');
+  const pasar = useAccion(async () => {
+    const r = await api(`/api/clientes/${co.cliente.id}/reconsulta`, { method: 'POST', body: { vendedorId: Number(vendedorId), origen: f.origen, interes: f.interes, comentario } });
+    onListo(co.cliente, r.vendedor);
+  });
+  return (
+    <div className="coincide">
+      <p><b>⚠ {co.cliente.nombre}</b> ({co.cliente.telefono}) ya es cliente de <b>{co.vendedor?.nombre || 'nadie'}</b> · <Pill>{co.cliente.estado}</Pill></p>
+      <p className="muted">No se carga de nuevo. Pasalo como &quot;volvió a consultar&quot;: entra en los Leads nuevos del vendedor que elijas.</p>
+      <div className="grid g2">
+        <Campo label="Dárselo a">
+          <select value={vendedorId} onChange={(e) => setVendedorId(e.target.value)} aria-label="Dárselo a">
+            {co.vendedores.map((v) => <option key={v.id} value={v.id}>{v.nombre}{v.id === co.vendedor?.id ? ' (lo tiene)' : ''}</option>)}
+          </select>
+        </Campo>
+        <Campo label="Comentario (opcional)"><input value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Ej.: vino con la esposa a ver la Tracker" maxLength={500} /></Campo>
+      </div>
+      {co.vendedor && String(co.vendedor.id) !== vendedorId && <p className="muted">Se lo sacás a {co.vendedor.nombre}: queda en el historial y Gerencia recibe el aviso.</p>}
+      <ErrorMsg error={pasar.error} />
+      <div className="acciones">
+        <Link to={`/clientes/${co.cliente.id}`} className="btn ghost">Ver el cliente</Link>
+        <button type="button" className="btn" disabled={pasar.enviando || !vendedorId} onClick={() => pasar.ejecutar()}>Pasar a Leads nuevos</button>
+      </div>
+    </div>
+  );
+}
+
+function NuevoCliente({ onCerrar, onCreado, onReconsulta, opciones, vendedores, puedeElegirVendedor }) {
   const [f, setF] = useState({ nombre: '', telefono: '', email: '', origen: 'Salón', interes: '', tieneUsado: null, usadoPatente: '', usadoModelo: '', vendedorId: '' });
+  const [co, setCo] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  // Apenas carga el celular, avisa si ya es cliente de alguien.
+  const revisar = async () => {
+    if (String(f.telefono).replace(/\D/g, '').length < 8) { setCo(null); return; }
+    try { setCo((await api(`/api/clientes/coincidencia?telefono=${encodeURIComponent(f.telefono)}`)).coincidencia); } catch { /* lo revisa igual al guardar */ }
+  };
   const crear = useAccion(async () => {
     if (f.tieneUsado === null) throw new Error('Respondé si entrega un usado.');
     const body = { ...f, vendedorId: f.vendedorId ? Number(f.vendedorId) : undefined };
-    const r = await api('/api/clientes', { method: 'POST', body });
-    onCreado(r.cliente);
+    try {
+      const r = await api('/api/clientes', { method: 'POST', body });
+      onCreado(r.cliente);
+    } catch (e) {
+      if (e.datos?.coincidencia) { setCo(e.datos.coincidencia); return; }
+      throw e;
+    }
   });
   return (
     <Modal titulo="Nuevo cliente" onCerrar={onCerrar}>
       <form onSubmit={(e) => { e.preventDefault(); crear.ejecutar(); }}>
-        <Campo label="Nombre y apellido"><input value={f.nombre} onChange={set('nombre')} required /></Campo>
         <div className="grid g2">
-          <Campo label="Celular" ayuda="Con código de área, ej. 291 412 3456"><input value={f.telefono} onChange={set('telefono')} inputMode="tel" required /></Campo>
-          <Campo label="Mail (opcional)"><input type="email" value={f.email} onChange={set('email')} /></Campo>
+          <Campo label="Celular" ayuda="Con código de área, ej. 291 412 3456"><input value={f.telefono} onChange={(e) => { set('telefono')(e); setCo(null); }} onBlur={revisar} inputMode="tel" required autoFocus /></Campo>
+          <Campo label="Nombre y apellido"><input value={f.nombre} onChange={set('nombre')} required={!co} /></Campo>
         </div>
         <div className="grid g2">
           <Campo label="Origen">
@@ -29,29 +69,33 @@ function NuevoCliente({ onCerrar, onCreado, opciones, vendedores, puedeElegirVen
           </Campo>
           <Campo label="Le interesa"><input value={f.interes} onChange={set('interes')} placeholder="Modelo, versión…" /></Campo>
         </div>
-        <Campo label="¿Entrega un usado?">
-          <div className="opciones" role="radiogroup">
-            <label><input type="radio" name="usado" checked={f.tieneUsado === true} onChange={() => setF({ ...f, tieneUsado: true })} />Sí</label>
-            <label><input type="radio" name="usado" checked={f.tieneUsado === false} onChange={() => setF({ ...f, tieneUsado: false })} />No</label>
-          </div>
-        </Campo>
-        {f.tieneUsado && (
-          <div className="grid g2">
-            <Campo label="Patente del usado"><input value={f.usadoPatente} onChange={set('usadoPatente')} placeholder="AB 123 CD" required /></Campo>
-            <Campo label="Modelo y año"><input value={f.usadoModelo} onChange={set('usadoModelo')} required /></Campo>
-          </div>
+        {co ? <VolvioAConsultar co={co} f={f} onListo={onReconsulta} /> : (
+          <>
+            <Campo label="Mail (opcional)"><input type="email" value={f.email} onChange={set('email')} /></Campo>
+            <Campo label="¿Entrega un usado?">
+              <div className="opciones" role="radiogroup">
+                <label><input type="radio" name="usado" checked={f.tieneUsado === true} onChange={() => setF({ ...f, tieneUsado: true })} />Sí</label>
+                <label><input type="radio" name="usado" checked={f.tieneUsado === false} onChange={() => setF({ ...f, tieneUsado: false })} />No</label>
+              </div>
+            </Campo>
+            {f.tieneUsado && (
+              <div className="grid g2">
+                <Campo label="Patente del usado"><input value={f.usadoPatente} onChange={set('usadoPatente')} placeholder="AB 123 CD" required /></Campo>
+                <Campo label="Modelo y año"><input value={f.usadoModelo} onChange={set('usadoModelo')} required /></Campo>
+              </div>
+            )}
+            {puedeElegirVendedor && (
+              <Campo label="Vendedor" ayuda="Si lo dejás vacío, se asigna por turno.">
+                <select value={f.vendedorId} onChange={set('vendedorId')}>
+                  <option value="">Por turno</option>
+                  {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
+                </select>
+              </Campo>
+            )}
+            <ErrorMsg error={crear.error} />
+            <div className="acciones"><button className="btn" disabled={crear.enviando}>Cargar y asignar</button></div>
+          </>
         )}
-        {puedeElegirVendedor && (
-          <Campo label="Vendedor" ayuda="Si lo dejás vacío, se asigna por turno.">
-            <select value={f.vendedorId} onChange={set('vendedorId')}>
-              <option value="">Por turno</option>
-              {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
-            </select>
-          </Campo>
-        )}
-        <ErrorMsg error={crear.error} />
-        {crear.error?.datos?.clienteId && <Link to={`/clientes/${crear.error.datos.clienteId}`}>Ver el cliente existente</Link>}
-        <div className="acciones"><button className="btn" disabled={crear.enviando}>Cargar y asignar</button></div>
       </form>
     </Modal>
   );
@@ -115,6 +159,7 @@ export default function Clientes() {
           vendedores={(usuarios.datos?.usuarios || []).filter((u) => u.rol === 'vendedor' && u.activo)}
           onCerrar={() => setNuevo(false)}
           onCreado={(c) => { setNuevo(false); avisar(`${c.nombre} quedó asignado a ${c.vendedor?.nombre}.`); recargar(); }}
+          onReconsulta={(c, v) => { setNuevo(false); avisar(`${c.nombre} volvió a consultar: pasó a Leads nuevos de ${v.nombre}.`); recargar(); }}
         />
       )}
     </>

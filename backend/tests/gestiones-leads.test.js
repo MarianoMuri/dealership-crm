@@ -81,19 +81,53 @@ describe('leads de formularios', () => {
 });
 
 describe('historial: queda quién hizo cada paso', () => {
-  test('el alta dice quién lo recibió, y si vuelve a consultar queda anotado aunque no se reasigne', async () => {
+  test('el alta dice quién lo recibió; si vuelve a consultar no se duplica: Recepción ve quién lo tiene y elige a quién dárselo', async () => {
     const recepcion = await crearUsuario('recepcion', 'Paula Vega');
-    const alta = (b) => post(recepcion, '/api/clientes', { nombre: 'Ana Pereyra', telefono: '291 432-1100', tieneUsado: false, ...b });
+    const alta = (b) => post(recepcion, '/api/clientes', { nombre: 'Jorge López', telefono: '291 432-1100', tieneUsado: false, ...b });
     const r = await alta({ origen: 'Salón' });
     expect(r.status).toBe(201);
-    const otra = await alta({ origen: 'Teléfono', interes: 'Tracker' });
-    expect(otra.status).toBe(409);
-    expect(otra.body.error).toMatch(/Quedó anotado en su historial/);
-    const evs = await Evento.findAll({ where: { clienteId: r.body.cliente.id }, order: [['id', 'ASC']] });
-    expect(evs.map((e) => [e.autor, e.detalle])).toEqual([
-      ['Paula Vega', expect.stringMatching(/^Alta \(Salón\)\. Lo recibió Paula Vega y se asignó a /)],
-      ['Paula Vega', expect.stringMatching(/^Volvió a consultar \(Teléfono\)\. Lo recibió Paula Vega; sigue con .*Pregunta por Tracker\./)],
-    ]);
+    const id = r.body.cliente.id;
+    const duenoOriginal = (await Cliente.findByPk(id)).vendedorId;
+    const otro = [lucas, sofia].find((v) => v.u.id !== duenoOriginal);
+
+    // Recepción carga el celular y el sistema le avisa quién lo tiene
+    const co = await get(recepcion, '/api/clientes/coincidencia?telefono=2914321100');
+    expect(co.body.coincidencia).toMatchObject({ cliente: { id, nombre: 'Jorge López' }, vendedor: { id: duenoOriginal } });
+    expect(co.body.coincidencia.vendedores.map((v) => v.nombre).sort()).toEqual(['Lucas Gómez', 'Sofía Díaz']);
+    expect((await get(lucas, '/api/clientes/coincidencia?telefono=2914321100')).status).toBe(403);
+    const dup = await alta({ origen: 'Teléfono' });
+    expect(dup.status).toBe(409);
+    expect(dup.body.coincidencia.cliente.id).toBe(id);
+    expect(await Cliente.count()).toBe(1);
+
+    // Lo atiende, y después vuelve: entra otra vez en "Leads nuevos" del mismo vendedor
+    const dueno = [lucas, sofia].find((v) => v.u.id === duenoOriginal);
+    await post(dueno, `/api/clientes/${id}/seguimientos`, { tipo: 'LLAMADO', detalle: 'Lo llamé, viene el sábado.', proximoContacto: new Date(Date.now() + 86400000).toISOString() });
+    let t = await get(dueno, '/api/tablero');
+    expect(t.body.leadsNuevos.cantidad).toBe(0);
+    expect((await post(recepcion, `/api/clientes/${id}/reconsulta`, { origen: 'Teléfono', interes: 'Tracker' })).status).toBe(200);
+    t = await get(dueno, '/api/tablero');
+    expect(t.body.leadsNuevos.cantidad).toBe(1);
+    expect(t.body.leadsNuevos.derivadosRecientemente.clientes[0]).toMatchObject({ id, reconsulta: true });
+    expect(t.body.enSeguimiento.cantidad).toBe(0); // no aparece dos veces
+
+    // Vuelve otra vez y Recepción se lo da a otro vendedor: aviso a Gerencia
+    const r2 = await post(recepcion, `/api/clientes/${id}/reconsulta`, { origen: 'Salón', vendedorId: otro.u.id });
+    expect(r2.body).toMatchObject({ cambio: true, vendedor: { id: otro.u.id } });
+    expect((await get(otro, '/api/tablero')).body.leadsNuevos.cantidad).toBe(1);
+    expect((await get(dueno, '/api/tablero')).body.leadsNuevos.cantidad).toBe(0);
+    expect(await Alerta.count({ where: { tipo: 'Cliente pasado a otro vendedor' } })).toBe(1);
+
+    // Al atenderlo sale de "Leads nuevos"
+    await post(otro, `/api/clientes/${id}/seguimientos`, { tipo: 'LLAMADO', detalle: 'Le pasé precio de la Tracker.', proximoContacto: new Date(Date.now() + 86400000).toISOString() });
+    expect((await get(otro, '/api/tablero')).body.leadsNuevos.cantidad).toBe(0);
+
+    const evs = await Evento.findAll({ where: { clienteId: id }, order: [['id', 'ASC']] });
+    expect(evs.map((e) => e.detalle)).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^Alta \(Salón\)\. Lo recibió Paula Vega y se asignó a /),
+      expect.stringMatching(/^Volvió a consultar \(Teléfono\)\. Lo recibió Paula Vega y se lo dio de nuevo a .*Pregunta por Tracker\./),
+      expect.stringMatching(new RegExp(`^Volvió a consultar \\(Salón\\)\\. Lo recibió Paula Vega y se lo dio a ${otro.u.nombre} \\(antes lo tenía `)),
+    ]));
   });
 });
 
