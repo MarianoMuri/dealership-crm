@@ -26,36 +26,54 @@ export function ConsultaWeb({ consulta }) {
   );
 }
 
-/** Abre una ventana lista para imprimir o guardar como PDF. */
-export function imprimirPresupuesto(p, cliente) {
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fila = (k, v, fuerte) => `<tr><td>${k}</td><td style="text-align:right">${fuerte ? `<b>${v}</b>` : v}</td></tr>`;
-  const w = window.open('', '_blank', 'width=800,height=900');
+const descUsado = (u) => (u ? `${[u.marca, u.modelo, u.anio].filter(Boolean).join(' ')}${u.dominio ? ` (${u.dominio})` : ''}${u.km != null ? ` · ${Number(u.km).toLocaleString('es-AR')} km` : ''}` : '');
+
+/** Escribe el presupuesto en una ventana lista para imprimir o guardar como PDF. */
+export function imprimirPresupuesto(p, cliente, ventana = null) {
+  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const w = ventana || window.open('', '_blank', 'width=900,height=900');
   if (!w) return;
+  const filas = p.items.map((i) => `<tr><td>${esc(i.unidad)}</td><td>${esc(pesos(i.precio))}</td><td>${i.bonificacion ? `− ${esc(pesos(i.bonificacion))}` : '—'}</td>${p.tomaUsado ? `<td>− ${esc(pesos(p.tomaUsado))}</td>` : ''}<td><b>${esc(pesos(i.aPagar))}</b></td>${p.anticipo ? `<td>${esc(pesos(i.saldo))}</td>` : ''}</tr>`).join('');
   w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Presupuesto ${esc(p.numero)}</title>
-  <style>body{font-family:system-ui,sans-serif;margin:40px;color:#111}h1{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:18px 0}td{padding:8px;border-bottom:1px solid #ddd}.m{color:#666}</style></head><body>
+  <style>body{font-family:system-ui,sans-serif;margin:40px;color:#111}h1{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left}th{background:#f3f3f3}.m{color:#666}.c{white-space:pre-wrap}</style></head><body>
   <h1>Presupuesto ${esc(p.numero)}</h1><div class="m">${esc(fecha(p.createdAt))} · Válido hasta ${esc(fecha(`${p.validoHasta}T12:00:00`))} · Vendedor: ${esc(p.autor)}</div>
   <p><b>Cliente:</b> ${esc(cliente.nombre)} · ${esc(cliente.telefono || '')}${cliente.email ? ` · ${esc(cliente.email)}` : ''}</p>
-  <p><b>Unidad:</b> ${esc(p.unidad)} (${esc(p.unidadTipo)})</p>
-  <table>${fila('Precio', esc(pesos(p.precio)))}${p.bonificacion ? fila('Bonificación', `− ${esc(pesos(p.bonificacion))}`) : ''}${p.tomaUsado ? fila('Toma de su usado', `− ${esc(pesos(p.tomaUsado))}`) : ''}
-  ${fila('Total', esc(pesos(p.total)), true)}${p.anticipo ? fila('Anticipo', esc(pesos(p.anticipo))) + fila('Saldo', esc(pesos(p.saldo)), true) : ''}</table>
-  ${p.formaPago ? `<p><b>Forma de pago:</b> ${esc(p.formaPago)}</p>` : ''}${p.observaciones ? `<p><b>Observaciones:</b> ${esc(p.observaciones)}</p>` : ''}
-  <p class="m">Precios sujetos a disponibilidad de la unidad. La toma del usado queda sujeta a la revisión final del vehículo.</p>
+  <p><b>Tipo:</b> ${esc(p.unidadTipo)}${p.formaPago ? ` · <b>Operación:</b> ${esc(p.formaPago)}` : ''}</p>
+  <table><tr><th>Unidad</th><th>Precio</th><th>Bonificación</th>${p.tomaUsado ? '<th>Toma de su usado</th>' : ''}<th>A pagar</th>${p.anticipo ? `<th>Saldo (anticipo ${esc(pesos(p.anticipo))})</th>` : ''}</tr>${filas}</table>
+  ${p.usadoCliente ? `<p><b>Unidad actual:</b> ${esc(descUsado(p.usadoCliente))} · ${p.usadoCliente.permuta ? 'Permuta' : 'No permuta'}${p.usadoCliente.otros ? ` · ${esc(p.usadoCliente.otros)}` : ''}</p>` : ''}
+  ${p.observaciones ? `<p><b>Condiciones comerciales:</b></p><div class="c">${esc(p.observaciones)}</div>` : ''}
+  <p class="m">Precios sujetos a disponibilidad de la unidad.${p.tomaUsado ? ' La toma del usado queda sujeta a la revisión final del vehículo.' : ''}</p>
   <script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
 }
 
 /** Listas de solo lectura (las usa también "Ver cliente"). */
-export function ListaGestiones({ presupuestos = [], pruebas = [], adjuntos = [], cliente, onCerrarPrueba }) {
+export function ListaGestiones({ presupuestos = [], pruebas = [], adjuntos = [], cliente, onCerrarPrueba, onEnviar }) {
   if (!presupuestos.length && !pruebas.length && !adjuntos.length) return <p className="muted">Sin presupuestos, pruebas de manejo ni archivos.</p>;
   return (
     <div className="gestiones">
       {presupuestos.length > 0 && <h4>Presupuestos</h4>}
       {presupuestos.map((p) => (
         <div key={p.id} className="gestion">
-          <div><b>{p.numero}</b> · {p.unidad} · total <b>{pesos(p.total)}</b>{p.bonificacion ? ` (bonif. ${pesos(p.bonificacion)})` : ''}{p.tomaUsado ? ` · toma ${pesos(p.tomaUsado)}` : ''}</div>
-          <div className="muted">{fechaHora(p.createdAt)} · {p.autor} · válido hasta {fecha(`${p.validoHasta}T12:00:00`)}{p.formaPago ? ` · ${p.formaPago}` : ''}</div>
-          {cliente && <button type="button" className="btn sm ghost" onClick={() => imprimirPresupuesto(p, cliente)}>Imprimir / PDF</button>}
+          <div><b>{p.numero}</b> · {p.unidadTipo} · {p.items.length} unidad{p.items.length === 1 ? '' : 'es'}{p.formaPago ? ` · ${p.formaPago}` : ''}</div>
+          <ul className="presu-items">
+            {p.items.map((i) => (
+              <li key={`${i.unidadId}-${i.unidad}`}>{i.unidad}: {pesos(i.precio)}{i.bonificacion ? ` − bonif. ${pesos(i.bonificacion)}` : ''}{p.tomaUsado ? ` − toma ${pesos(p.tomaUsado)}` : ''} = <b>{pesos(i.aPagar)}</b></li>
+            ))}
+          </ul>
+          <div className="muted">
+            {fechaHora(p.createdAt)} · {p.autor} · válido hasta {fecha(`${p.validoHasta}T12:00:00`)}
+            {p.anticipo ? ` · anticipo ${pesos(p.anticipo)}` : ''}
+            {p.usadoCliente ? ` · unidad actual: ${descUsado(p.usadoCliente)} (${p.usadoCliente.permuta ? 'permuta' : 'no permuta'})` : ''}
+          </div>
+          {p.observaciones && <div className="muted presu-cond">{p.observaciones}</div>}
+          {cliente && (
+            <div className="acciones-chicas">
+              <button type="button" className="btn sm ghost" onClick={() => imprimirPresupuesto(p, cliente)}>Imprimir / PDF</button>
+              {onEnviar && <button type="button" className="btn sm ghost" onClick={() => onEnviar(p, 'whatsapp')}>WhatsApp</button>}
+              {onEnviar && <button type="button" className="btn sm ghost" onClick={() => onEnviar(p, 'email')}>Email</button>}
+            </div>
+          )}
         </div>
       ))}
       {pruebas.length > 0 && <h4>Pruebas de manejo</h4>}
@@ -77,10 +95,10 @@ export function ListaGestiones({ presupuestos = [], pruebas = [], adjuntos = [],
   );
 }
 
-function Formulario({ titulo, boton, onCerrar, onListo, enviar, children }) {
-  const accion = useAccion(async () => { await enviar(); onListo(); });
+function Formulario({ titulo, boton, onCerrar, onListo, enviar, children, ancho }) {
+  const accion = useAccion(async () => { const r = await enviar(); onListo(r); });
   return (
-    <Modal titulo={titulo} onCerrar={onCerrar}>
+    <Modal titulo={titulo} onCerrar={onCerrar} ancho={ancho}>
       <form onSubmit={(e) => { e.preventDefault(); accion.ejecutar(); }}>
         {children}
         <ErrorMsg error={accion.error} />
@@ -90,53 +108,167 @@ function Formulario({ titulo, boton, onCerrar, onListo, enviar, children }) {
   );
 }
 
-function NuevoPresupuesto({ cliente, onCerrar, onListo }) {
-  const [tipo, setTipo] = useState(cliente.interesTipo === 'Usado' ? 'Usado' : '0km');
-  const [f, setF] = useState({ unidadId: '', unidad: '', precio: '', bonificacion: '', tomaUsado: '', anticipo: '', formaPago: '', observaciones: '', validoHasta: paraInputFecha(new Date(Date.now() + 7 * 86400000)).slice(0, 10) });
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const q = tipo === '0km' ? { tipo: '0km', estado: 'Disponible' } : { tipo: 'usados', estado: 'En stock' };
-  const stock = useDatos('/api/stock', q);
-  const unidades = stock.datos?.unidades || [];
-  const elegida = unidades.find((u) => String(u.id) === f.unidadId);
-  const precio = elegida ? n(elegida.precio) : n(f.precio);
-  const total = precio - n(f.bonificacion) - n(f.tomaUsado);
+const MARCAS = ['Chevrolet', 'Fiat', 'Ford', 'Peugeot', 'Renault', 'Toyota', 'Volkswagen', 'Citroën', 'Nissan', 'Honda', 'Jeep', 'Otra'];
+const OPERACIONES = ['Contado', 'Financiado', 'Contado y financiado', 'Leasing'];
+
+/** Elegir varias unidades del stock (con tilde) y agregar las que no están en stock. */
+function ElegirUnidades({ tipo, items, setItems }) {
+  const q = tipo === '0km' ? { tipo: '0km', estado: 'Disponible' } : tipo === 'Usado' ? { tipo: 'usados', estado: 'En stock' } : null;
+  const stock = useDatos(q ? '/api/stock' : null, q || undefined);
+  const [filtro, setFiltro] = useState('');
+  const unidades = (stock.datos?.unidades || []).filter((u) => describirUnidad(u).toLowerCase().includes(filtro.toLowerCase()));
+  const elegida = (id) => items.find((i) => i.unidadId === id);
+  const alternar = (u) => setItems(elegida(u.id) ? items.filter((i) => i.unidadId !== u.id) : [...items, { unidadId: u.id, unidad: describirUnidad(u), precio: Number(u.precio), bonificacion: '' }]);
+  const cambiar = (idx, k, v) => setItems(items.map((it, i) => (i === idx ? { ...it, [k]: v } : it)));
   return (
-    <Formulario titulo="Nuevo presupuesto" boton="Guardar presupuesto" onCerrar={onCerrar} onListo={onListo}
-      enviar={() => api(`/api/clientes/${cliente.id}/presupuestos`, {
+    <div className="presu-unidades">
+      {q && (
+        <>
+          <input placeholder="Buscar en el stock…" value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Buscar unidad" />
+          <div className="presu-stock">
+            {stock.cargando && <p className="muted">Cargando stock…</p>}
+            {!stock.cargando && !unidades.length && <p className="muted">No hay unidades {tipo === '0km' ? 'disponibles' : 'en stock'}.</p>}
+            {unidades.map((u) => (
+              <label key={u.id} className={elegida(u.id) ? 'sel' : ''}>
+                <input type="checkbox" checked={Boolean(elegida(u.id))} onChange={() => alternar(u)} /> {describirUnidad(u)} <span className="muted">— {pesos(u.precio)}</span>
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+      {items.length === 0 && <div className="presu-vacio">Seleccioná al menos una unidad para presupuestar</div>}
+      {items.length > 0 && (
+        <table className="presu-tabla">
+          <thead><tr><th>Unidad</th><th>Precio</th><th>Bonificación</th><th aria-label="Quitar" /></tr></thead>
+          <tbody>
+            {items.map((it, idx) => (
+              <tr key={it.unidadId || `m${idx}`}>
+                <td>{it.unidadId ? it.unidad : <input value={it.unidad} onChange={(e) => cambiar(idx, 'unidad', e.target.value)} placeholder={tipo === 'Plan de Ahorro' ? 'Plan y modelo' : 'Modelo, versión, año'} required aria-label="Unidad" />}</td>
+                <td>{it.unidadId ? pesos(it.precio) : <input type="number" min="1" value={it.precio} onChange={(e) => cambiar(idx, 'precio', e.target.value)} required aria-label="Precio" />}</td>
+                <td><input type="number" min="0" value={it.bonificacion} onChange={(e) => cambiar(idx, 'bonificacion', e.target.value)} aria-label={`Bonificación ${it.unidad}`} /></td>
+                <td><button type="button" className="btn sm ghost" onClick={() => setItems(items.filter((_, i) => i !== idx))} aria-label="Quitar">✕</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <button type="button" className="btn sm ghost" onClick={() => setItems([...items, { unidadId: null, unidad: '', precio: '', bonificacion: '' }])}>
+        + {tipo === 'Plan de Ahorro' ? 'Agregar plan' : 'Agregar una que no está en stock'}
+      </button>
+      {items.some((i) => n(i.bonificacion)) && <p className="muted">Con bonificación, Gerencia recibe un aviso.</p>}
+      <ErrorMsg error={stock.error} />
+    </div>
+  );
+}
+
+function NuevoPresupuesto({ cliente, onCerrar, onListo }) {
+  const [tipo, setTipo] = useState('');
+  const [items, setItems] = useState([]);
+  const [f, setF] = useState({ tipoOperacion: '', condiciones: '', anticipo: '', validoHasta: paraInputFecha(new Date(Date.now() + 7 * 86400000)).slice(0, 10) });
+  const [sinUsado, setSinUsado] = useState(!cliente.tieneUsado);
+  const [u, setU] = useState({ marca: '', modelo: cliente.usadoModelo || '', anio: '', km: '', dominio: cliente.usadoPatente || '', permuta: Boolean(cliente.tieneUsado), otros: '', toma: '' });
+  const [enviarPor, setEnviarPor] = useState({ whatsapp: false, email: false, imprimir: false });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const setUs = (k) => (e) => setU({ ...u, [k]: e.target.value });
+  const toma = !sinUsado && u.permuta ? n(u.toma) : 0;
+  const elegirTipo = (t) => { setTipo(t); setItems([]); };
+
+  const enviar = async () => {
+    if (!tipo) throw new Error('Seleccioná un tipo de unidad: 0km, usado o plan de ahorro.');
+    if (enviarPor.email && !cliente.email) throw new Error('El cliente no tiene mail cargado: destildá "Email" o cargale el mail.');
+    // Las ventanas se abren ahora (con el clic); si no, el navegador las bloquea.
+    const vImprimir = enviarPor.imprimir ? window.open('', '_blank', 'width=900,height=900') : null;
+    const vWhatsApp = enviarPor.whatsapp ? window.open('', '_blank') : null;
+    try {
+      const { presupuesto } = await api(`/api/clientes/${cliente.id}/presupuestos`, {
         method: 'POST',
         body: {
-          unidadTipo: tipo, unidadId: f.unidadId && f.unidadId !== 'otro' ? Number(f.unidadId) : undefined, unidad: f.unidad, precio: f.precio,
-          bonificacion: f.bonificacion, tomaUsado: f.tomaUsado, anticipo: f.anticipo, formaPago: f.formaPago, observaciones: f.observaciones, validoHasta: f.validoHasta,
+          unidadTipo: tipo, tipoOperacion: f.tipoOperacion || undefined, condiciones: f.condiciones, anticipo: f.anticipo, validoHasta: f.validoHasta,
+          items: items.map((i) => ({ unidadId: i.unidadId || undefined, unidad: i.unidad, precio: i.precio, bonificacion: i.bonificacion })),
+          usadoCliente: sinUsado ? null : { marca: u.marca, modelo: u.modelo, anio: u.anio || null, km: u.km === '' ? null : u.km, dominio: u.dominio, permuta: u.permuta, otros: u.otros },
+          tomaUsado: toma,
         },
-      })}>
-      <Campo label="Tipo">
-        <div className="opciones" role="radiogroup" aria-label="Tipo">
-          {['0km', 'Usado'].map((t) => <label key={t}><input type="radio" name="tipoP" checked={tipo === t} onChange={() => { setTipo(t); setF({ ...f, unidadId: '' }); }} /> {t}</label>)}
+      });
+      const avisos = [];
+      if (vImprimir) { imprimirPresupuesto(presupuesto, cliente, vImprimir); await api(`/api/clientes/${cliente.id}/presupuestos/${presupuesto.id}/enviar`, { method: 'POST', body: { canal: 'imprimir' } }); }
+      if (vWhatsApp) { const r = await api(`/api/clientes/${cliente.id}/presupuestos/${presupuesto.id}/enviar`, { method: 'POST', body: { canal: 'whatsapp' } }); vWhatsApp.location.href = r.link; }
+      if (enviarPor.email) { await api(`/api/clientes/${cliente.id}/presupuestos/${presupuesto.id}/enviar`, { method: 'POST', body: { canal: 'email' } }); avisos.push(`mail enviado a ${cliente.email}`); }
+      return { presupuesto, avisos };
+    } catch (e) {
+      vImprimir?.close(); vWhatsApp?.close();
+      throw e;
+    }
+  };
+
+  return (
+    <Formulario titulo="Nuevo presupuesto" boton="Guardar" onCerrar={onCerrar} onListo={onListo} enviar={enviar} ancho={1100}>
+      <div className="presu-hd">
+        <h3>Datos de la relación comercial</h3>
+        <div className="opciones" role="radiogroup" aria-label="Tipo de unidad">
+          {['0km', 'Usado', 'Plan de Ahorro'].map((t) => <label key={t}><input type="radio" name="tipoUnidad" checked={tipo === t} onChange={() => elegirTipo(t)} /> {t}</label>)}
         </div>
-      </Campo>
-      <Campo label="Unidad">
-        <select value={f.unidadId} onChange={set('unidadId')} required aria-label="Unidad del presupuesto">
-          <option value="">{stock.cargando ? 'Cargando stock…' : 'Elegí la unidad'}</option>
-          <option value="otro">Otro (no está en stock)</option>
-          {unidades.map((u) => <option key={u.id} value={u.id}>{describirUnidad(u)} — {pesos(u.precio)}</option>)}
-        </select>
-      </Campo>
-      {f.unidadId === 'otro' && (
-        <div className="grid g2">
-          <Campo label="¿Cuál?"><input value={f.unidad} onChange={set('unidad')} required placeholder="Modelo, versión, año" /></Campo>
-          <Campo label="Precio"><input type="number" min="1" value={f.precio} onChange={set('precio')} required /></Campo>
+      </div>
+      {!tipo && <p className="presu-falta">*Seleccioná un tipo de unidad</p>}
+      <div className="presu-grid">
+        <div>
+          <Campo label="Tipo de operación">
+            <select value={f.tipoOperacion} onChange={set('tipoOperacion')}>
+              <option value="">Elegí</option>
+              {OPERACIONES.map((o) => <option key={o}>{o}</option>)}
+            </select>
+          </Campo>
+          {tipo ? <ElegirUnidades key={tipo} tipo={tipo} items={items} setItems={setItems} /> : <div className="presu-vacio">Seleccioná al menos una unidad para presupuestar</div>}
+          <div className="grid g2">
+            <Campo label="Anticipo"><input type="number" min="0" value={f.anticipo} onChange={set('anticipo')} /></Campo>
+            <Campo label="Válido hasta"><input type="date" value={f.validoHasta} min={paraInputFecha().slice(0, 10)} onChange={set('validoHasta')} required /></Campo>
+          </div>
+        </div>
+        <Campo label="Condiciones comerciales">
+          <textarea className="presu-condiciones" value={f.condiciones} onChange={set('condiciones')} placeholder="Indicá las condiciones comerciales" maxLength={4000} />
+        </Campo>
+      </div>
+
+      <div className="presu-hd">
+        <h3>Datos de la unidad actual del cliente</h3>
+        <label className="check"><input type="checkbox" checked={sinUsado} onChange={(e) => setSinUsado(e.target.checked)} /> No tiene unidad actual</label>
+      </div>
+      {!sinUsado && (
+        <>
+          <div className="grid g4">
+            <Campo label="Marca"><select value={u.marca} onChange={setUs('marca')}><option value="">Marca</option>{MARCAS.map((m) => <option key={m}>{m}</option>)}</select></Campo>
+            <Campo label="Modelo"><input value={u.modelo} onChange={setUs('modelo')} /></Campo>
+            <Campo label="Año"><input type="number" min="1950" max={new Date().getFullYear() + 1} value={u.anio} onChange={setUs('anio')} /></Campo>
+            <Campo label="Kilómetros"><input type="number" min="0" value={u.km} onChange={setUs('km')} /></Campo>
+            <Campo label="Valor toma" ayuda="Hasta la que cotizó Gerencia en el peritaje.">
+              <input type="number" min="0" value={u.toma} onChange={setUs('toma')} disabled={!u.permuta} />
+            </Campo>
+            <Campo label="Dominio"><input value={u.dominio} onChange={setUs('dominio')} maxLength={12} /></Campo>
+            <Campo label="¿Permuta?">
+              <div className="segmentado" role="radiogroup" aria-label="Permuta">
+                <button type="button" className={u.permuta ? 'on' : ''} aria-pressed={u.permuta} onClick={() => setU({ ...u, permuta: true })}>Permuta</button>
+                <button type="button" className={!u.permuta ? 'on' : ''} aria-pressed={!u.permuta} onClick={() => setU({ ...u, permuta: false, toma: '' })}>No permuta</button>
+              </div>
+            </Campo>
+          </div>
+          <Campo label="Otros datos"><input value={u.otros} onChange={setUs('otros')} maxLength={300} /></Campo>
+        </>
+      )}
+
+      {items.length > 0 && (
+        <div className="total-presupuesto">
+          {items.map((i, idx) => {
+            const aPagar = n(i.precio) - n(i.bonificacion) - toma;
+            return <div key={i.unidadId || `t${idx}`}>{i.unidad || 'Unidad'}: a pagar <b>{pesos(aPagar)}</b>{n(f.anticipo) ? <> · saldo <b>{pesos(aPagar - n(f.anticipo))}</b></> : null}</div>;
+          })}
         </div>
       )}
-      <div className="grid g2">
-        <Campo label="Bonificación" ayuda="Si ponés bonificación, Gerencia recibe un aviso."><input type="number" min="0" value={f.bonificacion} onChange={set('bonificacion')} /></Campo>
-        {cliente.tieneUsado && <Campo label="Toma de su usado" ayuda="Hasta la toma que cotizó Gerencia en el peritaje."><input type="number" min="0" value={f.tomaUsado} onChange={set('tomaUsado')} /></Campo>}
-        <Campo label="Anticipo"><input type="number" min="0" value={f.anticipo} onChange={set('anticipo')} /></Campo>
-        <Campo label="Válido hasta"><input type="date" value={f.validoHasta} min={paraInputFecha().slice(0, 10)} onChange={set('validoHasta')} required /></Campo>
+
+      <div className="presu-enviar">
+        <span>Enviar presupuesto por</span>
+        {[['whatsapp', 'WhatsApp'], ['email', 'Email'], ['imprimir', 'Imprimir']].map(([k, l]) => (
+          <label key={k} className="check"><input type="checkbox" checked={enviarPor[k]} onChange={(e) => setEnviarPor({ ...enviarPor, [k]: e.target.checked })} /> {l}</label>
+        ))}
       </div>
-      <Campo label="Forma de pago"><input value={f.formaPago} onChange={set('formaPago')} placeholder="Contado, crédito prendario, plan…" maxLength={200} /></Campo>
-      <Campo label="Observaciones"><textarea value={f.observaciones} onChange={set('observaciones')} maxLength={1990} /></Campo>
-      {precio > 0 && <p className="total-presupuesto">Total: <b>{pesos(total)}</b>{n(f.anticipo) ? <> · Saldo: <b>{pesos(total - n(f.anticipo))}</b></> : null}</p>}
-      <ErrorMsg error={stock.error} />
     </Formulario>
   );
 }
@@ -195,12 +327,20 @@ function Adjuntar({ cliente, onCerrar, onListo }) {
 export default function GestionesCliente({ cliente, puedeCargar, avisar, onCambio }) {
   const { datos, error, recargar } = useDatos(`/api/clientes/${cliente.id}/gestiones`);
   const [modal, setModal] = useState(null);
-  const listo = (t) => () => { setModal(null); avisar(t); recargar(); onCambio?.(); };
+  const listo = (t) => (r) => { setModal(null); avisar(r?.avisos?.length ? `${t} ${r.avisos.join(' · ')}.` : t); recargar(); onCambio?.(); };
+  const enviarPres = async (p, canal) => {
+    const v = canal === 'whatsapp' ? window.open('', '_blank') : null;
+    try {
+      const r = await api(`/api/clientes/${cliente.id}/presupuestos/${p.id}/enviar`, { method: 'POST', body: { canal } });
+      if (v) v.location.href = r.link; else avisar(`Presupuesto ${p.numero} enviado por mail.`);
+      recargar(); onCambio?.();
+    } catch (e) { v?.close(); avisar(e.message); }
+  };
   return (
     <div className="card">
       <h3>Presupuestos, pruebas y archivos</h3>
       <ErrorMsg error={error} />
-      {datos && <ListaGestiones {...datos} cliente={cliente} onCerrarPrueba={puedeCargar ? (p) => setModal({ prueba: p }) : null} />}
+      {datos && <ListaGestiones {...datos} cliente={cliente} onCerrarPrueba={puedeCargar ? (p) => setModal({ prueba: p }) : null} onEnviar={puedeCargar ? enviarPres : null} />}
       {puedeCargar && (
         <div className="acciones">
           <button type="button" className="btn ghost" onClick={() => setModal('presupuesto')}>Presupuesto</button>

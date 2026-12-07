@@ -26,6 +26,7 @@ function Evento({ e }) {
         <div><span className="muted">{e.tipo === 'SISTEMA' ? 'Sistema' : e.tipo}</span> · {texto}</div>
         {resto.map((l) => {
           const [titulo, ...cuerpo] = l.split(': ');
+          if (!/^(Replanificación|Planificación|Consulta|Condiciones)$/.test(titulo)) return <div key={l}>{l}</div>;
           return cuerpo.length ? <div key={l} className="ev-agenda"><u><b>{titulo}:</b></u> {cuerpo.join(': ')}</div> : <div key={l}>{l}</div>;
         })}
       </div>
