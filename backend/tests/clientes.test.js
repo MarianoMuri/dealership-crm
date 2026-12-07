@@ -220,10 +220,20 @@ describe('tablero del vendedor', () => {
     expect(t.enSeguimiento.proximosDias.clientes.map((c) => c.nombre)).toEqual(['Más tarde']);
     expect(t).toMatchObject({ vendidos: 1, noCompraron: 1, posicion: 2 });
     expect(t.ranking[0]).toMatchObject({ nombre: 'Sofía Díaz', ventas: 2 });
+
+    // Recepción (y Gerencia sin elegir vendedor) ve la suma de todos los vendedores
+    await Cliente.create({ nombre: 'Lead de Sofía', telefono: '291 400-0003', telefonoNormalizado: '5492914000003', vendedorId: sofia.u.id, estado: 'Lead nuevo', asignadoEn: new Date() });
+    const tt = (await api().get('/api/tablero').set('Authorization', recepcion.auth)).body;
+    expect(tt).toMatchObject({ todos: true, vendidos: 3, noCompraron: 1 });
+    expect(tt.ranking).toBeUndefined(); // Recepción no ve el ranking
+    expect(tt.leadsNuevos.cantidad).toBe(3);
+    expect(tt.leadsNuevos.derivadosRecientemente.clientes.map((c) => [c.nombre, c.vendedor.nombre]).sort()).toEqual([['Lead de Sofía', 'Sofía Díaz'], ['Reciente', 'Lucas Gómez']]);
+    expect(tt.enSeguimiento.cantidad).toBe(2);
+    expect((await api().get('/api/tablero').set('Authorization', gerente.auth)).body.leadsNuevos.cantidad).toBe(3);
   });
 
   test('el Gerente elige de qué vendedor ver el tablero; Caja no tiene tablero', async () => {
-    expect((await api().get('/api/tablero').set('Authorization', gerente.auth)).status).toBe(400);
+    expect((await api().get('/api/tablero?vendedorId=99999').set('Authorization', gerente.auth)).status).toBe(400);
     expect((await api().get(`/api/tablero?vendedorId=${sofia.u.id}`).set('Authorization', gerente.auth)).status).toBe(200);
     expect((await api().get('/api/tablero').set('Authorization', caja.auth)).status).toBe(403);
     // Un vendedor no puede pedir el tablero de otro: se ignora el parámetro

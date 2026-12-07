@@ -1,7 +1,7 @@
 /** Qué secciones ve cada rol. El backend vuelve a controlar cada acción: esto solo ordena la pantalla. */
 export const SECCIONES = [
   { ruta: '/panel', titulo: 'Panel', roles: ['duenio', 'gerente'] },
-  { ruta: '/tablero', titulo: 'Tablero', roles: ['vendedor', 'gerente', 'duenio'] },
+  { ruta: '/tablero', titulo: 'Tablero', roles: ['recepcion', 'vendedor', 'gerente', 'duenio'] },
   { ruta: '/calendario', titulo: 'Calendario', roles: ['vendedor', 'gerente', 'duenio'] },
   { ruta: '/clientes', titulo: 'Clientes', roles: ['vendedor', 'recepcion', 'gerente', 'duenio', 'caja', 'admin', 'usados'] },
   { ruta: '/stock', titulo: 'Stock', roles: ['vendedor', 'recepcion', 'gerente', 'duenio', 'caja', 'admin', 'usados'] },
