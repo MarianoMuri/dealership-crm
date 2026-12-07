@@ -339,9 +339,12 @@ async function informarVenta(id, datos, actor) {
 }
 
 /** Tablero del vendedor: los mismos grupos que el prototipo. */
+/** Tablero de un vendedor. Sin vendedor (null): la suma de todos, para Recepción y Gerencia. */
 async function tablero(vendedorId) {
+  const todos = vendedorId == null;
   const clientes = await Cliente.findAll({
-    where: { vendedorId }, order: [['proximoContacto', 'ASC'], ['asignadoEn', 'ASC']],
+    where: todos ? { vendedorId: { [Op.ne]: null } } : { vendedorId }, order: [['proximoContacto', 'ASC'], ['asignadoEn', 'ASC']],
+    include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }],
     attributes: ['id', 'nombre', 'telefono', 'telefonoNormalizado', 'email', 'origen', 'estado', 'tieneUsado', 'usadoPatente', 'usadoModelo', 'asignadoEn', 'reconsultaEn', 'proximoContacto', 'proximaAccion', 'interes', 'interesTipo'],
   });
   const ahora = Date.now();
@@ -357,12 +360,17 @@ async function tablero(vendedorId) {
   const leads = leadsBase.map((c) => {
     const j = c.toJSON();
     delete j.telefonoNormalizado;
+    j.vendedor = c.vendedor ? { id: c.vendedor.id, nombre: c.vendedor.nombre } : null;
     j.gestionesAnteriores = previos.filter((x) => x.telefonoNormalizado === c.telefonoNormalizado && x.id !== c.id).length;
     j.reconsulta = Boolean(c.reconsultaEn);
     j.desde = c.reconsultaEn || c.asignadoEn; // la demora se cuenta desde que volvió a consultar
     return j;
   });
-  const seg = clientes.filter((c) => ['En seguimiento', 'Próximo a vender'].includes(c.estado) && !c.reconsultaEn).map((c) => { const j = c.toJSON(); delete j.telefonoNormalizado; return j; });
+  const seg = clientes.filter((c) => ['En seguimiento', 'Próximo a vender'].includes(c.estado) && !c.reconsultaEn).map((c) => {
+    const j = c.toJSON(); delete j.telefonoNormalizado;
+    j.vendedor = c.vendedor ? { id: c.vendedor.id, nombre: c.vendedor.nombre } : null;
+    return j;
+  });
   const grupo = (lista) => ({ cantidad: lista.length, clientes: lista });
 
   const ventas = await Cliente.findAll({
@@ -375,7 +383,7 @@ async function tablero(vendedorId) {
     .sort((a, b) => b.ventas - a.ventas || a.nombre.localeCompare(b.nombre));
 
   // Datos derivados: clientes que tenía y pasaron a otro vendedor (últimos 30 días). Los puede mirar, no trabajar.
-  const derivs = await Derivacion.findAll({
+  const derivs = todos ? [] : await Derivacion.findAll({
     where: { deVendedorId: vendedorId, createdAt: { [Op.gt]: new Date(ahora - 30 * 86400000) } },
     include: [{ model: Cliente, attributes: ['id', 'nombre', 'vendedorId'], include: [{ model: Usuario, as: 'vendedor', attributes: ['nombre'] }] }],
     order: [['createdAt', 'DESC']],
@@ -385,6 +393,7 @@ async function tablero(vendedorId) {
     .map((d) => ({ id: d.Cliente.id, nombre: d.Cliente.nombre, a: d.Cliente.vendedor?.nombre || null, en: d.createdAt, motivo: d.motivo }));
 
   return {
+    todos,
     datosDerivados,
     leadsNuevos: {
       cantidad: leads.length,
@@ -401,7 +410,7 @@ async function tablero(vendedorId) {
     vendidos: clientes.filter((c) => ['Vendido', 'Entregado'].includes(c.estado)).length,
     noCompraron: clientes.filter((c) => c.estado === 'No compró').length,
     ranking,
-    posicion: ranking.findIndex((r) => r.vendedorId === vendedorId) + 1,
+    posicion: todos ? 0 : ranking.findIndex((r) => r.vendedorId === vendedorId) + 1,
   };
 }
 

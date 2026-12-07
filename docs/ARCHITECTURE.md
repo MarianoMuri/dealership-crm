@@ -404,3 +404,6 @@ Al cargar el celular, Recepción ve si ya es cliente de un vendedor (se busca po
 
 ### 57. Dato derivado: el vendedor anterior mira, no trabaja
 Cuando un cliente pasa de un vendedor a otro (volvió a consultar y Recepción se lo dio a otro, o lo reasignó Gerencia), queda registrado de quién a quién. El vendedor que lo tenía lo ve como "Dato derivado": en su lista de clientes y en una tarjeta del tablero (últimos 30 días), y puede abrir "Ver cliente" con todo el historial, pero no puede cargar nada (seguimientos, presupuestos, envíos, archivos) ni abrir la ficha. Lo trabaja solo el vendedor actual.
+
+### 58. Recepción arranca en el tablero con la suma de todos los vendedores
+Recepción entra al mismo tablero que el vendedor, pero con la suma de todos: leads nuevos (demorados y recientes), oportunidades en seguimiento, atrasados, próximos a vender, vendidos y no vendidos, con el nombre del vendedor en cada cliente. Puede ver coincidencias y el perfil, pero no atender. El ranking de ventas lo ven solo vendedores, Gerencia y el Dueño: Recepción, Caja, Administración y Usados no. Gerencia y el Dueño también pueden ver "Todos los vendedores" en el tablero.

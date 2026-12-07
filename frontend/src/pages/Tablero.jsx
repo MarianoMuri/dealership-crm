@@ -11,7 +11,7 @@ import PerfilCliente from '../components/PerfilCliente';
  * Antes de atender, el vendedor ve si el cliente ya tuvo gestiones (mismo celular), aunque las haya
  * atendido otro vendedor. Desde acá entra a atenderlo.
  */
-function Coincidencia({ c, onCerrar }) {
+function Coincidencia({ c, onCerrar, puedeAtender }) {
   const navegar = useNavigate();
   const { datos, error, cargando } = useDatos(`/api/clientes/${c.id}`);
   const previos = datos?.procesosAnteriores || [];
@@ -33,13 +33,13 @@ function Coincidencia({ c, onCerrar }) {
       ) : (
         <div className="card" style={{ textAlign: 'center', fontSize: 22, fontWeight: 600, padding: 28 }}>No se han encontrado gestiones</div>
       ))}
-      <div className="acciones"><button type="button" className="btn" onClick={() => navegar(`/clientes/${c.id}?atender=1`)} disabled={!datos}>Atender</button></div>
+      {puedeAtender && <div className="acciones"><button type="button" className="btn" onClick={() => navegar(`/clientes/${c.id}?atender=1`)} disabled={!datos}>Atender</button></div>}
     </Modal>
   );
 }
 
 /** Lead nuevo: se despliega con sus datos y "Ver coincidencia", que muestra las gestiones anteriores y lleva a atenderlo. */
-function Lead({ c }) {
+function Lead({ c, conVendedor, puedeAtender }) {
   const [abierto, setAbierto] = useState(false);
   const [coincidencia, setCoincidencia] = useState(false);
   const [perfil, setPerfil] = useState(false);
@@ -51,6 +51,7 @@ function Lead({ c }) {
           {c.gestionesAnteriores > 0 && <span title="Ya tuvo gestiones anteriores: mirá la coincidencia" style={{ color: 'var(--bad)' }}> ⚠</span>}
           {c.reconsulta && <> <span className="pill-reconsulta" title="Ya era tu cliente y volvió a consultar">Volvió a consultar</span></>}
           {c.tieneUsado && <> <Pill clase="p-warn">Usado {c.usadoPatente}</Pill></>}
+          {conVendedor && <span className="muted"> · {c.vendedor?.nombre || 'sin vendedor'}</span>}
         </span>
         <span className="meta">{haceCuanto(c.desde || c.asignadoEn)} {abierto ? '▾' : '▸'}</span>
       </button>
@@ -71,7 +72,7 @@ function Lead({ c }) {
           </div>
         </div>
       )}
-      {coincidencia && <Coincidencia c={c} onCerrar={() => setCoincidencia(false)} />}
+      {coincidencia && <Coincidencia c={c} onCerrar={() => setCoincidencia(false)} puedeAtender={puedeAtender} />}
       {perfil && <PerfilCliente clienteId={c.id} onCerrar={() => setPerfil(false)} />}
     </li>
   );
@@ -84,18 +85,19 @@ const haceCuanto = (d) => {
   return h < 48 ? `Hace ${h} h` : `Hace ${Math.round(h / 24)} días`;
 };
 
-function Grupo({ titulo, grupo, vacio, conFecha, leads, alerta }) {
+function Grupo({ titulo, grupo, vacio, conFecha, leads, alerta, conVendedor, puedeAtender = true }) {
   const [perfil, setPerfil] = useState(null);
   return (
     <div className="card">
       <h3 style={alerta && grupo.cantidad ? { color: 'var(--bad)' } : undefined}>{alerta && grupo.cantidad ? '⚠ ' : ''}{titulo} <span className="muted">({grupo.cantidad})</span></h3>
       {!grupo.cantidad ? <p className="muted">{vacio}</p> : (
         <ul className="lista-c">
-          {grupo.clientes.map((c) => (leads ? <Lead key={c.id} c={c} /> : (
+          {grupo.clientes.map((c) => (leads ? <Lead key={c.id} c={c} conVendedor={conVendedor} puedeAtender={puedeAtender} /> : (
             <li key={c.id}>
               <Link to={`/clientes/${c.id}`}><b>{c.nombre}</b></Link> <Pill>{c.estado}</Pill>
               {' '}<button type="button" className="btn sm ghost" onClick={() => setPerfil(c.id)}>Ver cliente</button>
               {c.tieneUsado && <> <Pill clase="p-warn">Usado {c.usadoPatente}</Pill></>}
+              {conVendedor && <span className="muted"> · {c.vendedor?.nombre || 'sin vendedor'}</span>}
               <div className="meta">
                 {conFecha ? `${fechaHora(c.proximoContacto)} · ${c.proximaAccion || ''}` : `${c.origen} · asignado ${fechaHora(c.asignadoEn)}`}
                 {c.interes ? ` · ${c.interes}` : ''}
@@ -133,54 +135,62 @@ function DatosDerivados({ lista }) {
 export default function Tablero() {
   const { usuario } = useSesion();
   const vendedor = usuario.rol === 'vendedor';
-  const [vendedorId, setVendedorId] = useState('');
-  const usuarios = useDatos(vendedor ? null : '/api/usuarios');
+  const recepcion = usuario.rol === 'recepcion';
+  const [vendedorId, setVendedorId] = useState('todos');
+  const usuarios = useDatos(vendedor || recepcion ? null : '/api/usuarios');
   const vendedores = (usuarios.datos?.usuarios || []).filter((u) => u.rol === 'vendedor' && u.activo);
-  const elegido = vendedor || vendedorId;
-  const { datos, error, cargando } = useDatos(elegido ? '/api/tablero' : null, vendedor ? undefined : { vendedorId });
+  const { datos, error, cargando } = useDatos('/api/tablero', vendedor || recepcion ? undefined : { vendedorId });
+  const todos = Boolean(datos?.todos);
+  const puedeAtender = !recepcion && !todos;
 
   return (
     <>
       <div className="barra" style={{ justifyContent: 'space-between' }}>
-        <div><h2 style={{ margin: 0 }}>Tablero</h2><p className="lead" style={{ margin: 0 }}>Leads para atender y seguimientos del día.</p></div>
-        <Link className="btn ghost" to="/calendario">📅 Calendario</Link>
+        <div>
+          <h2 style={{ margin: 0 }}>Tablero{todos ? ' · todos los vendedores' : ''}</h2>
+          <p className="lead" style={{ margin: 0 }}>{todos ? 'La suma de los leads y seguimientos de todos los vendedores.' : 'Leads para atender y seguimientos del día.'}</p>
+        </div>
+        {!recepcion && <Link className="btn ghost" to="/calendario">📅 Calendario</Link>}
       </div>
-      {!vendedor && (
+      {!vendedor && !recepcion && (
         <div className="barra">
           <Campo label="Vendedor">
             <select value={vendedorId} onChange={(e) => setVendedorId(e.target.value)}>
-              <option value="">Elegí un vendedor</option>
+              <option value="todos">Todos los vendedores</option>
               {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
             </select>
           </Campo>
         </div>
       )}
       <ErrorMsg error={error} />
-      {elegido && cargando && !datos && <Cargando />}
-      {datos && elegido && (
+      {cargando && !datos && <Cargando />}
+      {datos && (
         <>
           <div className="grid g4">
             <Kpi valor={datos.leadsNuevos.cantidad} label="Leads nuevos" clase={datos.leadsNuevos.demorados.cantidad ? 'bad' : ''} />
+            <Kpi valor={datos.enSeguimiento.cantidad} label="Oportunidades en seguimiento" />
             <Kpi valor={datos.enSeguimiento.atrasados.cantidad} label="Seguimientos atrasados" clase={datos.enSeguimiento.atrasados.cantidad ? 'bad' : ''} />
             <Kpi valor={datos.proximosAVender} label="Próximos a vender" />
-            <Kpi valor={datos.posicion ? `#${datos.posicion}` : '—'} label={`Ranking (${datos.vendidos} vendidos)`} />
+            <Kpi valor={datos.vendidos} label="Vendidos" />
+            <Kpi valor={datos.noCompraron} label="No vendidos" />
+            {!todos && <Kpi valor={datos.posicion ? `#${datos.posicion}` : '—'} label="Ranking" />}
           </div>
           <div className="grid g2">
             <div>
-              <Grupo titulo="Demorados en la atención (más de 1 hora)" grupo={datos.leadsNuevos.demorados} vacio="Ninguno demorado." leads alerta />
-              <Grupo titulo="Derivados recientemente" grupo={datos.leadsNuevos.derivadosRecientemente} vacio="Sin leads nuevos." leads />
+              <Grupo titulo="Demorados en la atención (más de 1 hora)" grupo={datos.leadsNuevos.demorados} vacio="Ninguno demorado." leads alerta conVendedor={todos} puedeAtender={puedeAtender} />
+              <Grupo titulo="Derivados recientemente" grupo={datos.leadsNuevos.derivadosRecientemente} vacio="Sin leads nuevos." leads conVendedor={todos} puedeAtender={puedeAtender} />
             </div>
             <div>
-              <Grupo titulo="Atrasados" grupo={datos.enSeguimiento.atrasados} vacio="Nada atrasado." conFecha />
-              <Grupo titulo="Para hoy" grupo={datos.enSeguimiento.paraHoy} vacio="Nada para hoy." conFecha />
-              <Grupo titulo="Próximos días" grupo={datos.enSeguimiento.proximosDias} vacio="Sin seguimientos agendados." conFecha />
+              <Grupo titulo="Atrasados" grupo={datos.enSeguimiento.atrasados} vacio="Nada atrasado." conFecha conVendedor={todos} />
+              <Grupo titulo="Para hoy" grupo={datos.enSeguimiento.paraHoy} vacio="Nada para hoy." conFecha conVendedor={todos} />
+              <Grupo titulo="Próximos días" grupo={datos.enSeguimiento.proximosDias} vacio="Sin seguimientos agendados." conFecha conVendedor={todos} />
             </div>
           </div>
           {datos.datosDerivados?.length > 0 && <DatosDerivados lista={datos.datosDerivados} />}
-          <div className="card">
+          {datos.ranking && <div className="card">
             <h3>Ranking de ventas</h3>
             <ol>{datos.ranking.map((r) => <li key={r.vendedorId}>{r.nombre} — {r.ventas}</li>)}</ol>
-          </div>
+          </div>}
         </>
       )}
     </>
