@@ -87,7 +87,12 @@ describe('asistente de ventas por WhatsApp', () => {
 
   test('varios mensajes seguidos se contestan con una sola respuesta', async () => {
     guion = [texto('¡Hola! ¿Qué estás buscando?')];
-    await webhook([msg('Hola'), msg('quería consultar'), msg('por un auto')]);
+    // Espera más larga que el resto de los tests: en CI, guardar tres mensajes puede tardar más de 15 ms
+    // y la respuesta saldría antes del tercero.
+    config.ia.esperaMs = 500;
+    try {
+      await webhook([msg('Hola'), msg('quería consultar'), msg('por un auto')]);
+    } finally { config.ia.esperaMs = 15; }
     expect(pedidosClaude).toHaveLength(1);
     expect(JSON.stringify(pedidosClaude[0].messages)).toContain('por un auto');
   });
