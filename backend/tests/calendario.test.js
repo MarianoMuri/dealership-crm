@@ -78,6 +78,17 @@ describe('historial de procesos anteriores', () => {
     expect((await get(otro, `/api/clientes/${viejo.id}`)).status).toBe(404);
   });
 
+  test('en el tablero, el lead que ya tuvo gestiones cerradas viene marcado', async () => {
+    await cliente('Víctor Guardiola', sofia, { telefonoNormalizado: '5492916423853', estado: 'No compró' });
+    await cliente('Víctor Guardiola', lucas, { telefonoNormalizado: '5492916423853', estado: 'Lead nuevo', asignadoEn: new Date() });
+    await cliente('Lead sin historia', lucas, { estado: 'Lead nuevo', asignadoEn: new Date() });
+    const t = (await get(lucas, '/api/tablero')).body;
+    const leads = t.leadsNuevos.derivadosRecientemente.clientes;
+    expect(leads.find((c) => c.nombre === 'Víctor Guardiola').gestionesAnteriores).toBe(1);
+    expect(leads.find((c) => c.nombre === 'Lead sin historia').gestionesAnteriores).toBe(0);
+    expect(leads[0]).not.toHaveProperty('telefonoNormalizado');
+  });
+
   test('a un vendedor no se le muestra un proceso abierto de otro vendedor', async () => {
     await cliente('Ana Gómez', sofia, { telefonoNormalizado: '5492914001111' });
     const mio = await cliente('Ana Gómez', lucas, { telefonoNormalizado: '5492914001111', estado: 'Lead nuevo' });

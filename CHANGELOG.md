@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ### Agregado
 - Calendario con las próximas acciones que agendó cada vendedor: vista de mes, semana y día; en rojo las atrasadas y en celeste las pendientes. El vendedor ve solo sus clientes; Gerencia y el Dueño ven todos o filtran por vendedor.
 - "Atender" un lead nuevo: en el tablero se despliega con sus datos y el botón Atender abre la atención. Ahí el vendedor marca si le interesa un 0km, un usado o sin definir, y elige la unidad del stock vigente (o "Otro" y la escribe); queda en el historial. Al guardar, pregunta si ir al tablero o ver el perfil del cliente.
+- "Ver coincidencia" en cada lead nuevo: antes de atenderlo, el vendedor ve si el cliente ya tuvo gestiones (mismo celular, aunque las haya llevado otro vendedor) o "No se han encontrado gestiones", y desde ahí entra a Atender. Los leads con gestiones anteriores se marcan con ⚠.
 - Ficha rápida desde el calendario y procesos anteriores en la ficha del cliente: si el cliente ya había consultado y otro vendedor lo cerró, quien lo atiende ahora ve todo ese historial.
 
 ### Cambiado

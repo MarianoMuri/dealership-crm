@@ -12,7 +12,7 @@ function Eventos({ eventos }) {
   ));
 }
 
-function ProcesoAnterior({ p }) {
+export function ProcesoAnterior({ p }) {
   const [abierto, setAbierto] = useState(false);
   const cerrado = !['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'].includes(p.estado);
   return (
