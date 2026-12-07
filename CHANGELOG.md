@@ -12,6 +12,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Cambiado
 - Demo: el tablero del vendedor ya no repite el stock (está en su pestaña) y suma el Calendario.
+- "No compró": además del motivo, un campo de observaciones (opcional) que queda en el historial. También en la demo.
 - Leads nuevos: solo "Demorados en la atención" (más de una hora asignado sin atender) y "Derivados recientemente"; se quitó el grupo "Recepción".
 
 ## [1.1.0] - 2026-12-05
