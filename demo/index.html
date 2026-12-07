@@ -393,12 +393,21 @@ function guardarSeg(id){const c=cli(id);const com=$('#sgC').value.trim(),f=$('#s
  if(!f||f<'2026-11-13T22:00'){toast('La próxima acción tiene que ser en el futuro.');return;}
  const tipo=document.querySelector('input[name=sgT]:checked').value;
  const us=$('#ncUs');if(us&&us.value==='si'){const p=$('#ncPat').value.trim();if(!p){toast('Si entrega usado, la patente es obligatoria.');return;}c.usado=true;c.patente=p;c.modeloUsado=$('#ncUM').value;S.tasaciones.push({id:'T'+(S.tasaciones.length+1),cliente:id,patente:p,modelo:c.modeloUsado,tasado:null,mercado:12000000,tasador:'',fecha:'2026-11-13',resultado:'Pendiente'});}
+ const eraLead=c.estado==='Lead nuevo';
  c.interesTipo=inT;if(inV){c.interes=inV;c.tipo=inT;}
  evs(c).push({fecha:'13/11/2026 22:00',desc:tipo+' – '+com+' · Interesado en: '+inT+(inV?' · '+inV:''),quien:c.vendedor});
  if(c.estado==='Lead nuevo')c.estado='Consulta';
  c.prox=f.slice(0,10);c.proxHora=f.slice(11);c.proxDetalle=$('#sgA').value+': '+$('#sgD').value;
  if($('#sgProx').checked){c.estado='Reservado'===c.estado?c.estado:'Próximo';}
- cerrarModal();detAbierto=null;toast('Seguimiento guardado. Próxima acción: '+fmtF(c.prox)+' '+c.proxHora+(us&&us.value==='si'?' · Usado enviado a Tasación.':''));render();}
+ cerrarModal();detAbierto=null;toast((eraLead?'Atención guardada':'Seguimiento guardado')+'. Próxima acción: '+fmtF(c.prox)+' '+c.proxHora+(us&&us.value==='si'?' · Usado enviado a Tasación.':''));render();
+ if(eraLead)despuesDeAtender(id);}
+// Después de atender un lead: elegir si volver al tablero o entrar al cliente.
+function despuesDeAtender(id){
+ $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:560px"><div style="padding:22px;display:flex;flex-direction:column;gap:14px">
+  <button class="btn" style="margin:0;padding:16px;font-size:17px;background:#3f72b5" onclick="cerrarModal();go('tablero')">Ir al Tablero del Vendedor</button>
+  <button class="btn" style="margin:0;padding:16px;font-size:17px;background:#5cb85c" onclick="verCliCal('${id}')">Ver Perfil del Cliente</button>
+ </div></div></div>`;
+}
 function chatDe(c){if(!c.chat)c.chat=c.id==='C11'?[{de:'v',t:'Hola Gabriel, ¿pudiste ver la cotización del Cronos?',h:'05/11 10:12'},{de:'c',t:'Sí, me interesa pero quiero ver si me aprueban el crédito',h:'05/11 18:40'}]:[];return c.chat;}
 function burbujas(c){return chatDe(c).map(m=>`<div style="display:flex;justify-content:${m.de==='v'?'flex-end':'flex-start'};margin:4px 0"><div style="max-width:75%;background:${m.de==='v'?'#d9fdd3':'#fff'};padding:7px 10px;border-radius:8px;box-shadow:0 1px 1px rgba(0,0,0,.08);font-size:13.5px">${esc(m.t)}<div style="font-size:10.5px;color:#667;text-align:right;margin-top:2px">${m.h}${m.de==='v'?' ✓✓':''}</div></div></div>`).join('')||'<div class="hint" style="text-align:center">Todavía no hay mensajes.</div>';}
 function abrirWa(id){const c=cli(id);detModo=null;render();

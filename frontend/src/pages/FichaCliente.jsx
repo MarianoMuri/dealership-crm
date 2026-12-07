@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAccion, useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
@@ -234,6 +234,7 @@ export default function FichaCliente() {
   const opciones = useDatos('/api/clientes/opciones');
   const ia = useDatos('/api/ia/estado');
   const [busqueda, setBusqueda] = useSearchParams();
+  const navegar = useNavigate();
   const [modal, setModal] = useState(busqueda.get('atender') ? 'seguimiento' : null);
   const [version, setVersion] = useState(0);
   const jefe = esJefe(usuario);
@@ -299,7 +300,23 @@ export default function FichaCliente() {
 
       {modal === 'seguimiento' && atiende && abierto && (
         <Seguimiento cliente={cliente} onCerrar={() => { setModal(null); if (busqueda.get('atender')) setBusqueda({}, { replace: true }); }}
-          onListo={() => { if (busqueda.get('atender')) setBusqueda({}, { replace: true }); listo('Seguimiento registrado.')(); }} />
+          onListo={() => {
+            const vinoDeAtender = busqueda.get('atender') || cliente.estado === 'Lead nuevo';
+            if (busqueda.get('atender')) setBusqueda({}, { replace: true });
+            listo(vinoDeAtender ? 'Atención registrada.' : 'Seguimiento registrado.')();
+            if (vinoDeAtender) setModal('despues');
+          }} />
+      )}
+      {modal === 'despues' && (
+        <Modal titulo="Atención guardada" onCerrar={() => setModal(null)}>
+          <p className="muted">¿A dónde querés ir?</p>
+          <div className="despues">
+            <button type="button" className="btn" onClick={() => navegar(usuario.rol === 'vendedor' ? '/tablero' : '/clientes')}>
+              {usuario.rol === 'vendedor' ? 'Ir al Tablero del Vendedor' : 'Ir a Clientes'}
+            </button>
+            <button type="button" className="btn ok" onClick={() => setModal(null)}>Ver perfil del cliente</button>
+          </div>
+        </Modal>
       )}
       {modal === 'nocompro' && opciones.datos && <NoCompro cliente={cliente} motivos={opciones.datos.motivosNoCompra} onCerrar={() => setModal(null)} onListo={listo('Cliente cerrado como "no compró".')} />}
       {modal === 'venta' && <InformarVenta cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Venta informada. Falta la seña en Caja.')} />}
