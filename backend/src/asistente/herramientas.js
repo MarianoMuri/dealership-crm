@@ -223,7 +223,7 @@ const EJECUTAR = {
   async cerrar_lead({ motivo, detalle, no_contactar: noContactar }, { cliente }) {
     await sequelize.transaction(async (transaction) => {
       await cliente.update({
-        estado: 'No compró', motivoNoCompra: MOTIVOS_NO_COMPRA.includes(motivo) ? motivo : 'Otro',
+        estado: 'No compró', motivoNoCompra: MOTIVOS_NO_COMPRA.includes(motivo) ? motivo : 'Otro', cerradoEn: new Date(),
         noContactar: !!noContactar, proximoSeguimientoIA: null,
       }, { transaction });
       await evento(cliente, `Cerrado por el asistente: ${motivo}${detalle ? ` (${detalle})` : ''}.${noContactar ? ' Pidió que no le escriban más.' : ''}`, transaction);

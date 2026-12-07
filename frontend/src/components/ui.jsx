@@ -46,8 +46,10 @@ export function Campo({ label, children, ayuda }) {
   );
 }
 
-export function Kpi({ valor, label, clase }) {
-  return <div className={`card kpi-card ${clase || ''}`}><div className="kpi">{valor}</div><div className="kpi-l">{label}</div></div>;
+export function Kpi({ valor, label, clase, onClick, activo }) {
+  const cuerpo = <><div className="kpi">{valor}</div><div className="kpi-l">{label}{onClick ? <span className="kpi-ver"> {activo ? '▴' : '▾'}</span> : null}</div></>;
+  if (!onClick) return <div className={`card kpi-card ${clase || ''}`}>{cuerpo}</div>;
+  return <button type="button" className={`card kpi-card kpi-boton ${clase || ''}${activo ? ' activo' : ''}`} onClick={onClick} aria-expanded={Boolean(activo)}>{cuerpo}</button>;
 }
 
 const ContextoAviso = createContext(() => {});

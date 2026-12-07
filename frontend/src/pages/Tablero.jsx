@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { api } from '../lib/api';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSesion } from '../lib/sesion';
 import { useDatos } from '../lib/hooks';
-import { fechaHora } from '../lib/formato';
+import { fecha, fechaHora } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Kpi, Modal, Pill } from '../components/ui';
 import { ProcesoAnterior } from '../components/HistorialCliente';
 import PerfilCliente from '../components/PerfilCliente';
@@ -112,6 +113,86 @@ function Grupo({ titulo, grupo, vacio, conFecha, leads, alerta, conVendedor, pue
 }
 
 /** Tablero del vendedor. Gerente y Dueño eligen de qué vendedor verlo. */
+/** Un "no vendido": se despliega con sus datos, el motivo y el último evento (como en Tecnom). */
+function NoVendido({ c, conVendedor }) {
+  const [abierto, setAbierto] = useState(false);
+  const [perfil, setPerfil] = useState(false);
+  return (
+    <li>
+      <button type="button" className="lead-hd" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
+        <span><b>{fecha(c.cerradoEn)}</b> 👤 <b>{c.nombre}</b>{conVendedor && <span className="muted"> · {c.vendedor?.nombre || '—'}</span>}</span>
+        <span><span className="pill-cierre">Finalizado - {c.motivo || 'No compró'}</span> {abierto ? '▾' : '▸'}</span>
+      </button>
+      {abierto && (
+        <div className="nv-bd">
+          <div className="nv-sec">
+            <div className="nv-tit">Cliente <button type="button" className="btn sm ghost" onClick={() => setPerfil(true)}>Ver cliente</button></div>
+            <div>— <b>Descripción:</b> {c.nombre}</div>
+            <div>— <b>Celular:</b> <a href={`tel:${c.telefono}`}>{c.telefono}</a></div>
+            {c.email && <div>— <b>Email:</b> <a href={`mailto:${c.email}`}>{c.email}</a></div>}
+          </div>
+          <div className="nv-sec"><div className="nv-tit">Origen</div><div>— {c.origen}</div></div>
+          <div className="nv-sec"><div className="nv-tit">Próxima acción</div><div>— <b>Detalle:</b> Finalizado - {c.motivo || 'No compró'}</div></div>
+          {c.ultimoEvento && (
+            <div className="nv-sec">
+              <div className="nv-tit">Último evento</div>
+              <div>— <b>Fecha:</b> {fecha(c.ultimoEvento.fecha)}</div>
+              <div className="nv-desc">— <b>Descripción:</b> {c.ultimoEvento.detalle}</div>
+            </div>
+          )}
+          <button type="button" className="link" onClick={() => setPerfil(true)}>➕ Ver historial completo de acciones</button>
+        </div>
+      )}
+      {perfil && <PerfilCliente clienteId={c.id} onCerrar={() => setPerfil(false)} />}
+    </li>
+  );
+}
+
+function MesNoVendidos({ m, conVendedor }) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <div className="nv-mes">
+      <button type="button" className="nv-fila" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
+        <span>$ <b>{m.nombre}</b></span><span className="nv-num">{m.cantidad}</span>
+      </button>
+      {abierto && <ul className="lista-c">{m.clientes.map((c) => <NoVendido key={c.id} c={c} conVendedor={conVendedor} />)}</ul>}
+    </div>
+  );
+}
+
+/** Panel de "No vendidos": por mes, y "Cálculo entre fechas". */
+function PanelNoVendidos({ datos, conVendedor, vendedorId }) {
+  const hoy = new Date().toISOString().slice(0, 10);
+  const [rango, setRango] = useState({ desde: '', hasta: hoy });
+  const [calc, setCalc] = useState(null);
+  const [verRango, setVerRango] = useState(false);
+  const [err, setErr] = useState(null);
+  const calcular = async () => {
+    setErr(null);
+    try { setCalc(await api('/api/tablero/no-vendidos', { query: { ...rango, vendedorId } })); } catch (e) { setErr(e); }
+  };
+  const meses = calc ? calc.meses : datos.meses;
+  return (
+    <div className="card nv">
+      <div className="nv-hd">No vendidos{calc ? ` · del ${fecha(`${rango.desde}T12:00:00`)} al ${fecha(`${rango.hasta}T12:00:00`)} (${calc.cantidad})` : ''}</div>
+      {!meses.length && <p className="muted" style={{ padding: '10px 16px' }}>No hay no vendidos en este período.</p>}
+      {meses.map((m) => <MesNoVendidos key={m.mes} m={m} conVendedor={conVendedor} />)}
+      <div className="nv-mes">
+        <button type="button" className="nv-fila" onClick={() => setVerRango(!verRango)} aria-expanded={verRango}><span>📅 Cálculo entre fechas</span></button>
+        {verRango && (
+          <div className="barra" style={{ padding: '8px 16px' }}>
+            <Campo label="Desde"><input type="date" value={rango.desde} max={rango.hasta} onChange={(e) => setRango({ ...rango, desde: e.target.value })} /></Campo>
+            <Campo label="Hasta"><input type="date" value={rango.hasta} max={hoy} onChange={(e) => setRango({ ...rango, hasta: e.target.value })} /></Campo>
+            <button type="button" className="btn" disabled={!rango.desde} onClick={calcular}>Calcular</button>
+            {calc && <button type="button" className="btn ghost" onClick={() => setCalc(null)}>Volver a los últimos meses</button>}
+          </div>
+        )}
+        <ErrorMsg error={err} />
+      </div>
+    </div>
+  );
+}
+
 /** Clientes que tenía y pasaron a otro vendedor: los puede mirar, no trabajar. */
 function DatosDerivados({ lista }) {
   const [perfil, setPerfil] = useState(null);
@@ -142,6 +223,7 @@ export default function Tablero() {
   const { datos, error, cargando } = useDatos('/api/tablero', vendedor || recepcion ? undefined : { vendedorId });
   const todos = Boolean(datos?.todos);
   const puedeAtender = !recepcion && !todos;
+  const [panel, setPanel] = useState(null);
 
   return (
     <>
@@ -172,9 +254,10 @@ export default function Tablero() {
             <Kpi valor={datos.enSeguimiento.atrasados.cantidad} label="Seguimientos atrasados" clase={datos.enSeguimiento.atrasados.cantidad ? 'bad' : ''} />
             <Kpi valor={datos.proximosAVender} label="Próximos a vender" />
             <Kpi valor={datos.vendidos} label="Vendidos" />
-            <Kpi valor={datos.noCompraron} label="No vendidos" />
+            <Kpi valor={datos.noVendidos?.cantidad ?? datos.noCompraron} label="No vendidos" clase="bad" onClick={() => setPanel(panel === 'nv' ? null : 'nv')} activo={panel === 'nv'} />
             {!todos && <Kpi valor={datos.posicion ? `#${datos.posicion}` : '—'} label="Ranking" />}
           </div>
+          {panel === 'nv' && <PanelNoVendidos datos={datos.noVendidos} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} />}
           <div className="grid g2">
             <div>
               <Grupo titulo="Demorados en la atención (más de 1 hora)" grupo={datos.leadsNuevos.demorados} vacio="Ninguno demorado." leads alerta conVendedor={todos} puedeAtender={puedeAtender} />

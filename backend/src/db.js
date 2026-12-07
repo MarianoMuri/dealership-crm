@@ -40,7 +40,8 @@ const Cliente = sequelize.define('Cliente', {
   noContactar: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }, // pidió que no le escriban más
   asignadoEn: { type: DataTypes.DATE },
   primerContactoEn: { type: DataTypes.DATE },
-  reconsultaEn: { type: DataTypes.DATE }, // volvió a consultar: vuelve a "Leads nuevos" de su vendedor hasta que lo atienda
+  reconsultaEn: { type: DataTypes.DATE },
+  cerradoEn: { type: DataTypes.DATE }, // cuándo se cerró como "No compró" // volvió a consultar: vuelve a "Leads nuevos" de su vendedor hasta que lo atienda
   proximoContacto: { type: DataTypes.DATE },
   proximaAccion: { type: DataTypes.STRING },
   cargadoPor: { type: DataTypes.STRING },

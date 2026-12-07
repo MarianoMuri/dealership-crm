@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- "No vendidos" en el tablero, como en Tecnom: al tocarlo se despliega por mes; cada cliente muestra sus datos, el motivo, el último evento y el historial completo. Con "Cálculo entre fechas". Para Recepción y Gerencia, la suma de todos los vendedores.
 - Recepción arranca en el tablero con la suma de todos los vendedores (leads nuevos, en seguimiento, atrasados, próximos a vender, vendidos, no vendidos), sin el ranking. Gerencia y el Dueño también pueden elegir "Todos los vendedores".
 - Dato derivado: si un cliente pasa a otro vendedor, el que lo tenía lo sigue viendo marcado como "Dato derivado" (en su lista y en el tablero) con todo el historial, pero sin poder cargar nada.
 - Cliente que vuelve a consultar: no se duplica. Recepción ve a qué vendedor pertenece apenas carga el celular, se lo da al mismo o a otro, y vuelve a ser un lead nuevo, con el mismo tratamiento (Ver coincidencia, Atender, demora de la atención) y la marca "Volvió a consultar". Si cambia de vendedor, Gerencia recibe el aviso.
