@@ -598,7 +598,29 @@ function noCompro(id){const c=cli(id);const m=$('#ncMot').value;if(!m){toast('El
   const obs=($('#ncObs')?.value||'').trim();
   c.estado='Perdido';c.motivo=m;c.cierre='2026-11-13';evs(c).push({fecha:'13/11/2026 22:00',desc:'No compró – '+m+(obs?' · '+obs:''),quien:c.vendedor});detAbierto=null;detModo=null;
   toast(c.usado||m.includes('usado')?'Marcado como no vendido. ⚠ Tenía usado declarado: se genera alerta para llamarlo.':'Marcado como no vendido. Queda en la lista de llamados de calidad.');render();}
-let panAbierto={leads:false,seg:false},subAbierto=null,pagAbierto=null;
+let panAbierto={leads:false,seg:false,nv:false},subAbierto=null,pagAbierto=null,nvMes=null,nvCli=null,nvRango=null;
+// "No vendidos" del tablero: por mes, cada cliente con sus datos, el motivo y el último evento (como en Tecnom).
+const MESES_ES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+function panelNoVendidos(mis,todos){
+  let lista=mis.filter(c=>c.estado==='Perdido').map(c=>({c,f:c.cierre||c.fecha})).sort((a,b)=>b.f.localeCompare(a.f));
+  if(nvRango)lista=lista.filter(x=>x.f>=nvRango.d&&x.f<=nvRango.h);
+  const meses={};lista.forEach(x=>{(meses[x.f.slice(0,7)]=meses[x.f.slice(0,7)]||[]).push(x);});
+  const fila='display:flex;justify-content:space-between;align-items:center;padding:12px 16px;cursor:pointer;border-top:1px solid var(--line)';
+  const bad=n=>`<span style="background:#6b7385;color:#fff;border-radius:12px;padding:1px 9px;font-size:13px">${n}</span>`;
+  const sec=(t,h)=>`<div style="border-left:3px solid var(--line);padding-left:10px;margin:8px 0"><div style="font-size:16px;margin-bottom:4px">${t}</div>${h}</div>`;
+  const det=c=>{const e=evs(c).slice(-1)[0];return `<div style="background:#fafbfc;padding:8px 16px">
+    ${sec(`<span style="display:flex;justify-content:space-between">Cliente <button class="btn sm ghost" onclick="verCliCal('${c.id}')">Ver cliente</button></span>`,`<div>— <b>Descripción:</b> ${esc(c.nombre)}</div><div>— <b>Celular:</b> ${esc(c.tel)}</div>${c.email?`<div>— <b>Email:</b> ${esc(c.email)}</div>`:''}`)}
+    ${sec('Origen',`<div>— ${esc(c.origen)}</div>`)}${sec('Próxima acción',`<div>— <b>Detalle:</b> Finalizado - ${esc(c.motivo||'No vendido')}</div>`)}
+    ${e?sec('Último evento',`<div>— <b>Fecha:</b> ${esc(e.fecha.slice(0,10))}</div><div style="white-space:pre-line">— <b>Descripción:</b> ${esc(e.desc)}</div>`):''}
+    <span style="color:var(--brand);cursor:pointer" onclick="verCliCal('${c.id}')">➕ Ver historial completo de acciones</span></div>`;};
+  return `<div class="card" style="padding:0;margin-top:12px;overflow:hidden"><div style="background:#e8513b;color:#fff;padding:12px 16px;font-size:15px;font-weight:600">No vendidos${nvRango?` · del ${fmtF(nvRango.d)} al ${fmtF(nvRango.h)} (${lista.length})`:''}</div>
+   ${Object.keys(meses).length?'':'<div class="hint" style="padding:10px 16px">No hay no vendidos en este período.</div>'}
+   ${Object.entries(meses).map(([k,l])=>`<div style="${fila}" onclick="nvMes=nvMes==='${k}'?null:'${k}';nvCli=null;render()"><span>$ <b>${MESES_ES[+k.slice(5)-1]}${k.slice(0,4)!=='2026'?' '+k.slice(0,4):''}</b></span>${bad(l.length)}</div>
+     ${nvMes===k?l.map(({c,f})=>`<div style="border-top:1px dashed var(--line)"><div style="display:flex;justify-content:space-between;align-items:center;padding:8px 16px;cursor:pointer" onclick="nvCli=nvCli==='${c.id}'?null:'${c.id}';render()"><span><b>${fmtF(f)}</b> 👤 <b>${esc(c.nombre)}</b>${todos?` <span style="color:var(--muted)">· ${esc(c.vendedor)}</span>`:''}</span><span style="background:#5bc0de;color:#fff;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600">Finalizado - ${esc(c.motivo||'No vendido')}</span></div>${nvCli===c.id?det(c):''}</div>`).join(''):''}`).join('')}
+   <div style="${fila}" onclick="nvMes=nvMes==='rango'?null:'rango';render()"><span>📅 Cálculo entre fechas</span></div>
+   ${nvMes==='rango'?`<div style="padding:8px 16px;display:flex;gap:8px;align-items:end;flex-wrap:wrap"><div><label>Desde</label><input class="f" type="date" id="nvD" value="${nvRango?nvRango.d:'2026-01-01'}"></div><div><label>Hasta</label><input class="f" type="date" id="nvH" value="${nvRango?nvRango.h:'2026-11-13'}"></div><button class="btn" onclick="nvRango={d:$('#nvD').value,h:$('#nvH').value};nvMes=null;render()">Calcular</button>${nvRango?'<button class="btn ghost" onclick="nvRango=null;render()">Ver todos</button>':''}</div>`:''}
+  </div>`;
+}
 const V={
 inicio(){
   if(role()==='recepcion')return V.tablero(); // Recepción arranca en el tablero con la suma de todos los vendedores
@@ -676,7 +698,7 @@ tablero(){
    </div>
    ${tile('🌡',n(['Reservado','Venta informada','Próximo']),'Próximos a ser vendidos','#f4f4f4','#1c2230','pagos')}
    ${tile('$',n(['Vendido','Entregado']),'Vendidos','#a8d672','#fff','')}
-   ${tile('👎',n(['Perdido']),'No vendidos','#e8513b','#fff','clientes')}
+   <div>${tile('👎',n(['Perdido']),'No vendidos','#e8513b','#fff','',"panAbierto.nv=!panAbierto.nv;nvMes=null;nvCli=null;render()")}${panAbierto.nv?panelNoVendidos(mis,todos):''}</div>
    ${tile('📞',llamados,'Llamados post entrega','#f4f4f4','#1c2230',esV?'':'postventa')}
    ${(()=>{const dd=S.clientes.filter(c=>c.vendedor!==v&&(c.derivadoDe||[]).some(d=>d.de===v));return dd.length?`<div class="card"><h3 style="margin-top:0">Datos derivados (${dd.length})</h3><div class="hint">Clientes que tenías y ahora atiende otro vendedor. Podés ver su historial, pero no cargar nada.</div>${dd.map(c=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><span style="background:#ede3f6;color:#5b2d82;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600">Dato derivado</span> <b>${esc(c.nombre)}</b> → ${esc(c.vendedor)} <button class="btn sm ghost" onclick="verCliCal('${c.id}')">Ver cliente</button></div>`).join('')}</div>`:'';})()}
    ${esR?'':`<div class="card" style="background:#3a4a45;color:#fff;border:0">

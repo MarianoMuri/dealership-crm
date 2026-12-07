@@ -291,7 +291,7 @@ async function noCompro(id, datos, actor) {
   if (datos.motivo === 'Otro' && comentario.length < 10) throw new ErrorCliente('Si el motivo es "Otro", explicá qué pasó.');
 
   await sequelize.transaction(async (transaction) => {
-    await c.update({ estado: 'No compró', motivoNoCompra: datos.motivo, proximoContacto: null, reconsultaEn: null }, { transaction });
+    await c.update({ estado: 'No compró', motivoNoCompra: datos.motivo, proximoContacto: null, reconsultaEn: null, cerradoEn: new Date() }, { transaction });
     await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `No compró · ${datos.motivo}${comentario ? ` · ${comentario}` : ''}` }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Marcado como no compró', detalle: `${c.nombre} · ${datos.motivo}` }, { transaction });
     const sospechoso = c.tieneUsado || datos.motivo === 'Vendió su usado por su cuenta';
@@ -339,6 +339,40 @@ async function informarVenta(id, datos, actor) {
 }
 
 /** Tablero del vendedor: los mismos grupos que el prototipo. */
+/**
+ * No vendidos agrupados por mes (como en Tecnom): cada cliente con sus datos, el motivo y el último evento.
+ * Sin vendedor (null): los de todos. Sin fechas: el mes actual y el anterior.
+ */
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+async function noVendidos(vendedorId, { desde, hasta } = {}) {
+  const ahora = new Date();
+  const ini = desde ? new Date(`${desde}T00:00:00-03:00`) : new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth() - 1, 1, 3));
+  const fin = hasta ? new Date(new Date(`${hasta}T00:00:00-03:00`).getTime() + 86400000) : new Date(ahora.getTime() + 60000);
+  if (Number.isNaN(ini.getTime()) || Number.isNaN(fin.getTime()) || fin <= ini) throw new ErrorCliente('Elegí un rango de fechas válido.');
+  const where = { estado: 'No compró', cerradoEn: { [Op.gte]: ini, [Op.lt]: fin } };
+  if (vendedorId != null) where.vendedorId = vendedorId; else where.vendedorId = { [Op.ne]: null };
+  const filas = await Cliente.findAll({
+    where, order: [['cerradoEn', 'DESC']], limit: 1000,
+    attributes: ['id', 'nombre', 'telefono', 'email', 'origen', 'motivoNoCompra', 'cerradoEn', 'interes'],
+    include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }],
+  });
+  const ult = filas.length ? await Evento.findAll({ where: { clienteId: filas.map((c) => c.id) }, order: [['createdAt', 'DESC'], ['id', 'DESC']], attributes: ['clienteId', 'detalle', 'createdAt'] }) : [];
+  const meses = new Map();
+  for (const c of filas) {
+    const d = new Date(new Date(c.cerradoEn).getTime() - 3 * 3600000); // hora de Argentina
+    const clave = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    if (!meses.has(clave)) meses.set(clave, { mes: clave, nombre: `${MESES[d.getUTCMonth()]}${d.getUTCFullYear() !== ahora.getUTCFullYear() ? ` ${d.getUTCFullYear()}` : ''}`, clientes: [] });
+    const e = ult.find((x) => x.clienteId === c.id);
+    meses.get(clave).clientes.push({
+      id: c.id, nombre: c.nombre, telefono: c.telefono, email: c.email, origen: c.origen, interes: c.interes,
+      motivo: c.motivoNoCompra, cerradoEn: c.cerradoEn, vendedor: c.vendedor ? { id: c.vendedor.id, nombre: c.vendedor.nombre } : null,
+      ultimoEvento: e ? { fecha: e.createdAt, detalle: e.detalle } : null,
+    });
+  }
+  const lista = [...meses.values()].map((m) => ({ ...m, cantidad: m.clientes.length }));
+  return { desde: ini, hasta: fin, cantidad: filas.length, meses: lista };
+}
+
 /** Tablero de un vendedor. Sin vendedor (null): la suma de todos, para Recepción y Gerencia. */
 async function tablero(vendedorId) {
   const todos = vendedorId == null;
@@ -394,6 +428,7 @@ async function tablero(vendedorId) {
 
   return {
     todos,
+    noVendidos: await noVendidos(todos ? null : vendedorId),
     datosDerivados,
     leadsNuevos: {
       cantidad: leads.length,
@@ -530,4 +565,4 @@ async function perfil(id, actor) {
   };
 }
 
-module.exports = { derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
+module.exports = { noVendidos, derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };

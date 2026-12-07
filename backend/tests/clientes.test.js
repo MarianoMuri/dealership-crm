@@ -230,6 +230,21 @@ describe('tablero del vendedor', () => {
     expect(tt.leadsNuevos.derivadosRecientemente.clientes.map((c) => [c.nombre, c.vendedor.nombre]).sort()).toEqual([['Lead de Sofía', 'Sofía Díaz'], ['Reciente', 'Lucas Gómez']]);
     expect(tt.enSeguimiento.cantidad).toBe(2);
     expect((await api().get('/api/tablero').set('Authorization', gerente.auth)).body.leadsNuevos.cantidad).toBe(3);
+
+    // No vendidos: agrupados por mes, con datos del cliente, motivo y último evento
+    await Cliente.create({ nombre: 'No compró hoy', telefono: '291 400-0004', telefonoNormalizado: '5492914000004', vendedorId: lucas.u.id, estado: 'No compró', motivoNoCompra: 'Precio', cerradoEn: new Date(), email: 'a@b.com' });
+    await Cliente.create({ nombre: 'No compró hace 3 meses', telefono: '291 400-0005', telefonoNormalizado: '5492914000005', vendedorId: lucas.u.id, estado: 'No compró', motivoNoCompra: 'Otro', cerradoEn: new Date(Date.now() - 95 * 86400000) });
+    const nv = (await api().get('/api/tablero').set('Authorization', lucas.auth)).body.noVendidos;
+    expect(nv.cantidad).toBe(1);
+    expect(nv.meses[0].clientes[0]).toMatchObject({ nombre: 'No compró hoy', motivo: 'Precio', email: 'a@b.com', vendedor: { nombre: 'Lucas Gómez' } });
+    const desde = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+    const hasta = new Date().toISOString().slice(0, 10);
+    const rango = (await api().get(`/api/tablero/no-vendidos?desde=${desde}&hasta=${hasta}`).set('Authorization', lucas.auth)).body;
+    expect(rango.cantidad).toBe(2);
+    expect(rango.meses.length).toBe(2);
+    expect((await api().get(`/api/tablero/no-vendidos?desde=${hasta}&hasta=${desde}`).set('Authorization', lucas.auth)).status).toBe(400);
+    expect((await api().get('/api/tablero/no-vendidos').set('Authorization', caja.auth)).status).toBe(403);
+    expect((await api().get('/api/tablero/no-vendidos').set('Authorization', sofia.auth)).body.cantidad).toBe(0); // solo los suyos
   });
 
   test('el Gerente elige de qué vendedor ver el tablero; Caja no tiene tablero', async () => {
