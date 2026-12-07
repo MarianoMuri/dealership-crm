@@ -145,6 +145,7 @@ async function editar(id, datos, actor) {
 }
 
 const TIPOS = ['LLAMADO', 'WHATSAPP', 'MAIL', 'VISITA', 'GENERAL'];
+const INTERES_TIPOS = ['0km', 'Usado', 'Sin definir'];
 const soloSuVendedor = (actor, c) => {
   if (actor.rol === 'vendedor' && c.vendedorId !== actor.id) throw new ErrorCliente('Cliente inexistente.', 404);
   if (!['vendedor', 'gerente', 'duenio'].includes(actor.rol)) throw new ErrorCliente('Tu rol no puede registrar seguimientos.', 403);
@@ -167,12 +168,22 @@ async function seguimiento(id, datos, actor) {
     proximaAccion: String(datos.proximaAccion || 'Realizar seguimiento').trim().slice(0, 120),
     primerContactoEn: c.primerContactoEn || new Date(),
   };
+  // Qué le interesa: una unidad del stock vigente o "Otro" (lo escribe el vendedor).
+  let interesTexto = '';
+  if (datos.interesTipo !== undefined && datos.interesTipo !== null && datos.interesTipo !== '') {
+    if (!INTERES_TIPOS.includes(datos.interesTipo)) throw new ErrorCliente('Elegí si le interesa un 0km, un usado o sin definir.');
+    const interes = String(datos.interes || '').trim().slice(0, 160);
+    if (datos.interesTipo !== 'Sin definir' && !interes) throw new ErrorCliente(`Elegí la unidad ${datos.interesTipo === '0km' ? '0km' : 'usada'} que le interesa, o "Otro" y escribila.`);
+    cambios.interesTipo = datos.interesTipo;
+    cambios.interes = datos.interesTipo === 'Sin definir' ? (interes || c.interes) : interes;
+    if (cambios.interes !== c.interes || cambios.interesTipo !== c.interesTipo) interesTexto = ` · Interesado en: ${datos.interesTipo}${cambios.interes ? ` · ${cambios.interes}` : ''}`;
+  }
   if (c.estado === 'Lead nuevo') cambios.estado = 'En seguimiento';
   if (datos.proximoAVender === true && ['Lead nuevo', 'En seguimiento'].includes(c.estado)) cambios.estado = 'Próximo a vender';
 
   await sequelize.transaction(async (transaction) => {
     await c.update(cambios, { transaction });
-    await Evento.create({ clienteId: c.id, tipo, autor: actor.nombre, detalle }, { transaction });
+    await Evento.create({ clienteId: c.id, tipo, autor: actor.nombre, detalle: `${detalle}${interesTexto}` }, { transaction });
   });
   return c;
 }
@@ -218,7 +229,7 @@ async function informarVenta(id, datos, actor) {
 async function tablero(vendedorId) {
   const clientes = await Cliente.findAll({
     where: { vendedorId }, order: [['proximoContacto', 'ASC'], ['asignadoEn', 'ASC']],
-    attributes: ['id', 'nombre', 'telefono', 'origen', 'estado', 'tieneUsado', 'usadoPatente', 'asignadoEn', 'proximoContacto', 'proximaAccion', 'interes'],
+    attributes: ['id', 'nombre', 'telefono', 'email', 'origen', 'estado', 'tieneUsado', 'usadoPatente', 'usadoModelo', 'asignadoEn', 'proximoContacto', 'proximaAccion', 'interes', 'interesTipo'],
   });
   const ahora = Date.now();
   const hoy = diaLocal();
@@ -240,7 +251,6 @@ async function tablero(vendedorId) {
       cantidad: leads.length,
       demorados: grupo(leads.filter((c) => ahora - new Date(c.asignadoEn) > 3600 * 1000)),
       derivadosRecientemente: grupo(leads.filter((c) => ahora - new Date(c.asignadoEn) <= 3600 * 1000)),
-      recepcion: grupo(leads.filter((c) => c.origen === 'Salón')),
     },
     enSeguimiento: {
       cantidad: seg.length,

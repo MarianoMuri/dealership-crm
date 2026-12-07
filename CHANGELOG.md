@@ -6,10 +6,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Agregado
 - Calendario con las próximas acciones que agendó cada vendedor: vista de mes, semana y día; en rojo las atrasadas y en celeste las pendientes. El vendedor ve solo sus clientes; Gerencia y el Dueño ven todos o filtran por vendedor.
+- "Atender" un lead nuevo: en el tablero se despliega con sus datos y el botón Atender abre la atención. Ahí el vendedor marca si le interesa un 0km, un usado o sin definir, y elige la unidad del stock vigente (o "Otro" y la escribe); queda en el historial.
 - Ficha rápida desde el calendario y procesos anteriores en la ficha del cliente: si el cliente ya había consultado y otro vendedor lo cerró, quien lo atiende ahora ve todo ese historial.
 
 ### Cambiado
 - Demo: el tablero del vendedor ya no repite el stock (está en su pestaña) y suma el Calendario.
+- Leads nuevos: solo "Demorados en la atención" (más de una hora asignado sin atender) y "Derivados recientemente"; se quitó el grupo "Recepción".
 
 ## [1.1.0] - 2026-12-05
 

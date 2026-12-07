@@ -144,6 +144,19 @@ describe('seguimiento, no compró y venta informada', () => {
     expect(ok.body.cliente.primerContactoEn).toBeTruthy();
   });
 
+  test('al atenderlo, el vendedor marca qué le interesa: una unidad del stock o "Otro"', async () => {
+    const base = { tipo: 'LLAMADO', detalle: 'Lo llamé, quiere ver opciones', proximoContacto: enUnaHora() };
+    expect((await seguir({ ...base, interesTipo: 'Moto' })).status).toBe(400);
+    expect((await seguir({ ...base, interesTipo: '0km' })).body.error).toMatch(/Elegí la unidad 0km/);
+    const ok = await seguir({ ...base, interesTipo: 'Usado', interes: 'Etios 2019 · AE 774 ZX' });
+    expect(ok.body.cliente).toMatchObject({ interesTipo: 'Usado', interes: 'Etios 2019 · AE 774 ZX' });
+    const ev = (await api().get(`/api/clientes/${c.id}`).set('Authorization', lucas.auth)).body.eventos[0];
+    expect(ev.detalle).toMatch(/Interesado en: Usado · Etios 2019/);
+    // "Sin definir" no borra lo que ya había
+    const sd = await seguir({ ...base, interesTipo: 'Sin definir' });
+    expect(sd.body.cliente).toMatchObject({ interesTipo: 'Sin definir', interes: 'Etios 2019 · AE 774 ZX' });
+  });
+
   test('otro vendedor no puede registrar seguimientos de un cliente ajeno', async () => {
     expect((await seguir({ tipo: 'LLAMADO', detalle: 'Intento de seguimiento ajeno', proximoContacto: enUnaHora() }, sofia)).status).toBe(404);
   });
@@ -189,7 +202,7 @@ describe('tablero del vendedor', () => {
     expect(t.leadsNuevos.cantidad).toBe(2);
     expect(t.leadsNuevos.demorados.clientes.map((c) => c.nombre)).toEqual(['Demorado']);
     expect(t.leadsNuevos.derivadosRecientemente.clientes.map((c) => c.nombre)).toEqual(['Reciente']);
-    expect(t.leadsNuevos.recepcion.cantidad).toBe(1);
+    expect(t.leadsNuevos.recepcion).toBeUndefined();
     expect(t.enSeguimiento.atrasados.clientes.map((c) => c.nombre)).toEqual(['Atrasado']);
     expect(t.enSeguimiento.proximosDias.clientes.map((c) => c.nombre)).toEqual(['Más tarde']);
     expect(t).toMatchObject({ vendidos: 1, noCompraron: 1, posicion: 2 });

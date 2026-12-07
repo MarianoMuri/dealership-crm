@@ -60,10 +60,17 @@ const USUARIOS = [
     ['AD456FG', 'Sedán 1.8', 2020, 61000, 11900000, 14700000, 'Otro (tercero)', 'Carlos Rivas'],
     ['AE789HJ', 'SUV 1.6', 2021, 45000, 15800000, 19200000, 'Sin 08 todavía', 'Norma Benítez'],
   ];
+  const creados = [];
   for (const [patente, modelo, anio, km, costo, mercado, titular08, titularNombre] of usadosDemo) {
     const p = await peritajes.crear({ patente, modelo, anio, km, vtv: 'Vigente', grabadoAutopartes: true, cubiertas: 'Buenas', llaves: 2, serviceAlDia: true }, u.usados);
     await peritajes.cotizar(p.id, { valorGuia: mercado, fuenteGuia: 'ACARA', toma: costo }, u.gerente);
-    await stock.altaUsado({ peritajeId: p.id, titular08, titularNombre, origen: 'Compra directa' }, u.usados);
+    const usado = await stock.altaUsado({ peritajeId: p.id, titular08, titularNombre, origen: 'Compra directa' }, u.usados);
+    creados.push(usado);
+  }
+  // Los dos primeros ya tienen foto: pasan a "En stock" (el tercero queda pendiente de ingreso).
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  for (const usado of creados.slice(0, 2)) {
+    await stock.subirFotos(usado.id, [{ buffer: png, size: png.length, originalname: 'frente.png' }], u.usados);
   }
 
   // Clientes: Recepción carga; se asignan por turno entre los vendedores.
@@ -98,6 +105,8 @@ const USUARIOS = [
   await clientes.seguimiento(d2.id, { tipo: 'WHATSAPP', detalle: 'Volvió a consultar, ahora por la SUV. Le mando fotos y precio.', proximaAccion: 'Realizar seguimiento', proximoContacto: manana }, await vend(d2));
   // Un seguimiento que quedó vencido, para ver los atrasados en el calendario.
   await Cliente.update({ proximoContacto: new Date(Date.now() - 3 * 24 * 3600 * 1000) }, { where: { id: d2.id } });
+  // Un lead que lleva más de una hora sin atender: aparece en "Demorados en la atención".
+  await Cliente.update({ asignadoEn: new Date(Date.now() - 2 * 3600 * 1000) }, { where: { nombre: 'Ramiro Díaz' } });
 
   // Financiación (la actualiza Gerencia) y dos conversaciones de ejemplo del asistente de WhatsApp.
   await LineaFinanciacion.bulkCreate([

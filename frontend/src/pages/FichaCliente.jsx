@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAccion, useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
@@ -28,13 +28,57 @@ function Accion({ titulo, boton, onCerrar, onListo, enviar, children }) {
   );
 }
 
+/** Describe una unidad del stock para elegirla como interés del cliente. */
+const describirUnidad = (u) => (u.tipo === '0km'
+  ? `${u.modelo}${u.version ? ` ${u.version}` : ''}${u.color ? ` ${u.color}` : ''}`
+  : `${u.modelo}${u.anio ? ` ${u.anio}` : ''} · ${u.patente}`);
+
+/** "Está interesado en": 0km o usado del stock vigente (arriba de todo, "Otro"), o sin definir. */
+function InteresadoEn({ valor, onCambio }) {
+  const { tipo, interes, otro } = valor;
+  const consulta = tipo === '0km' ? { tipo: '0km', estado: 'Disponible' } : tipo === 'Usado' ? { tipo: 'usados', estado: 'En stock' } : null;
+  const stock = useDatos(consulta ? '/api/stock' : null, consulta || undefined);
+  const unidades = stock.datos?.unidades || [];
+  const opciones = unidades.map((u) => `${describirUnidad(u)} — ${pesos(u.precio)}`);
+  const elegida = otro ? '__otro' : interes;
+  return (
+    <>
+      <Campo label="Está interesado en">
+        <div className="opciones" role="radiogroup" aria-label="Está interesado en">
+          {['0km', 'Usado', 'Sin definir'].map((t) => (
+            <label key={t}><input type="radio" name="interesTipo" checked={tipo === t} onChange={() => onCambio({ tipo: t, interes: '', otro: false })} /> {t}</label>
+          ))}
+        </div>
+      </Campo>
+      {(tipo === '0km' || tipo === 'Usado') && (
+        <Campo label={tipo === '0km' ? 'Unidad 0km' : 'Usado'}>
+          <select value={elegida} onChange={(e) => onCambio(e.target.value === '__otro' ? { tipo, interes: '', otro: true } : { tipo, interes: e.target.value, otro: false })} required aria-label="Unidad que le interesa">
+            <option value="">{stock.cargando ? 'Cargando stock…' : `Elegí ${tipo === '0km' ? 'el 0km' : 'el usado'}`}</option>
+            <option value="__otro">Otro</option>
+            {opciones.map((o) => <option key={o} value={o}>{o}</option>)}
+            {interes && !otro && !opciones.includes(interes) && <option value={interes}>{interes}</option>}
+          </select>
+          {otro && <input style={{ marginTop: 6 }} value={interes} onChange={(e) => onCambio({ tipo, interes: e.target.value, otro: true })} placeholder="Escribí modelo, versión o año" required aria-label="Otro modelo" />}
+        </Campo>
+      )}
+      <ErrorMsg error={stock.error} />
+    </>
+  );
+}
+
 function Seguimiento({ cliente, onCerrar, onListo }) {
   const manana = new Date(Date.now() + 24 * 3600 * 1000);
   const [f, setF] = useState({ tipo: 'LLAMADO', detalle: '', proximaAccion: '', proximoContacto: paraInputFecha(manana), proximoAVender: false });
+  const [interes, setInteres] = useState({ tipo: cliente.interesTipo || 'Sin definir', interes: cliente.interesTipo && cliente.interesTipo !== 'Sin definir' ? (cliente.interes || '') : '', otro: false });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <Accion titulo="Registrar seguimiento" boton="Guardar" onCerrar={onCerrar} onListo={onListo}
-      enviar={() => api(`/api/clientes/${cliente.id}/seguimientos`, { method: 'POST', body: { ...f, proximoContacto: desdeInputFecha(f.proximoContacto) } })}>
+    <Accion titulo={cliente.estado === 'Lead nuevo' ? 'Atender' : 'Registrar seguimiento'} boton="Guardar" onCerrar={onCerrar} onListo={onListo}
+      enviar={() => api(`/api/clientes/${cliente.id}/seguimientos`, {
+        method: 'POST',
+        body: { ...f, proximoContacto: desdeInputFecha(f.proximoContacto), interesTipo: interes.tipo, interes: interes.interes },
+      })}>
+      {cliente.interes && <p className="muted">Consulta: {cliente.interes}</p>}
+      <InteresadoEn valor={interes} onCambio={setInteres} />
       <Campo label="Tipo de contacto">
         <select value={f.tipo} onChange={set('tipo')}>{TIPOS_CONTACTO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
       </Campo>
@@ -189,7 +233,8 @@ export default function FichaCliente() {
   const { datos, error, cargando, recargar } = useDatos(`/api/clientes/${id}`);
   const opciones = useDatos('/api/clientes/opciones');
   const ia = useDatos('/api/ia/estado');
-  const [modal, setModal] = useState(null);
+  const [busqueda, setBusqueda] = useSearchParams();
+  const [modal, setModal] = useState(busqueda.get('atender') ? 'seguimiento' : null);
   const [version, setVersion] = useState(0);
   const jefe = esJefe(usuario);
   const entregar = useAccion(async () => {
@@ -252,7 +297,10 @@ export default function FichaCliente() {
         </div>
       </div>
 
-      {modal === 'seguimiento' && <Seguimiento cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Seguimiento registrado.')} />}
+      {modal === 'seguimiento' && atiende && abierto && (
+        <Seguimiento cliente={cliente} onCerrar={() => { setModal(null); if (busqueda.get('atender')) setBusqueda({}, { replace: true }); }}
+          onListo={() => { if (busqueda.get('atender')) setBusqueda({}, { replace: true }); listo('Seguimiento registrado.')(); }} />
+      )}
       {modal === 'nocompro' && opciones.datos && <NoCompro cliente={cliente} motivos={opciones.datos.motivosNoCompra} onCerrar={() => setModal(null)} onListo={listo('Cliente cerrado como "no compró".')} />}
       {modal === 'venta' && <InformarVenta cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Venta informada. Falta la seña en Caja.')} />}
       {modal === 'descuento' && <PedirDescuento cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Descuento pedido. Lo aprueba Gerencia.')} />}
