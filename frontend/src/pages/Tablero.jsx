@@ -1,17 +1,52 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useSesion } from '../lib/sesion';
 import { useDatos } from '../lib/hooks';
 import { fechaHora } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Kpi, Pill } from '../components/ui';
 
-function Grupo({ titulo, grupo, vacio, conFecha }) {
+/** Lead nuevo: se despliega con sus datos y el botón "Atender", que abre la ficha para registrar la atención. */
+function Lead({ c }) {
+  const [abierto, setAbierto] = useState(false);
+  const navegar = useNavigate();
+  return (
+    <li>
+      <button type="button" className="lead-hd" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
+        <span>👤 <b>{c.nombre}</b>{c.tieneUsado && <> <Pill clase="p-warn">Usado {c.usadoPatente}</Pill></>}</span>
+        <span className="meta">{haceCuanto(c.asignadoEn)} {abierto ? '▾' : '▸'}</span>
+      </button>
+      {abierto && (
+        <div className="lead-bd">
+          <div>
+            <dl className="dl">
+              <dt>Teléfono</dt><dd><a href={`tel:${c.telefono}`}>{c.telefono}</a></dd>
+              {c.email && <><dt>Email</dt><dd><a href={`mailto:${c.email}`}>{c.email}</a></dd></>}
+              <dt>Origen</dt><dd>{c.origen}</dd>
+              <dt>Consulta</dt><dd>{c.interes || '—'}</dd>
+              {c.tieneUsado && <><dt>Usado</dt><dd>{c.usadoModelo} ({c.usadoPatente})</dd></>}
+            </dl>
+          </div>
+          <button type="button" className="btn" onClick={() => navegar(`/clientes/${c.id}?atender=1`)}>Atender</button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+const haceCuanto = (d) => {
+  const min = Math.max(0, Math.round((Date.now() - new Date(d)) / 60000));
+  if (min < 60) return `Hace ${min} min`;
+  const h = Math.round(min / 60);
+  return h < 48 ? `Hace ${h} h` : `Hace ${Math.round(h / 24)} días`;
+};
+
+function Grupo({ titulo, grupo, vacio, conFecha, leads, alerta }) {
   return (
     <div className="card">
-      <h3>{titulo} <span className="muted">({grupo.cantidad})</span></h3>
+      <h3 style={alerta && grupo.cantidad ? { color: 'var(--bad)' } : undefined}>{alerta && grupo.cantidad ? '⚠ ' : ''}{titulo} <span className="muted">({grupo.cantidad})</span></h3>
       {!grupo.cantidad ? <p className="muted">{vacio}</p> : (
         <ul className="lista-c">
-          {grupo.clientes.map((c) => (
+          {grupo.clientes.map((c) => (leads ? <Lead key={c.id} c={c} /> : (
             <li key={c.id}>
               <Link to={`/clientes/${c.id}`}><b>{c.nombre}</b></Link> <Pill>{c.estado}</Pill>
               {c.tieneUsado && <> <Pill clase="p-warn">Usado {c.usadoPatente}</Pill></>}
@@ -20,7 +55,7 @@ function Grupo({ titulo, grupo, vacio, conFecha }) {
                 {c.interes ? ` · ${c.interes}` : ''}
               </div>
             </li>
-          ))}
+          )))}
         </ul>
       )}
     </div>
@@ -65,8 +100,8 @@ export default function Tablero() {
           </div>
           <div className="grid g2">
             <div>
-              <Grupo titulo="Leads demorados (más de 1 hora)" grupo={datos.leadsNuevos.demorados} vacio="Ninguno demorado." />
-              <Grupo titulo="Leads recientes" grupo={datos.leadsNuevos.derivadosRecientemente} vacio="Sin leads nuevos." />
+              <Grupo titulo="Demorados en la atención (más de 1 hora)" grupo={datos.leadsNuevos.demorados} vacio="Ninguno demorado." leads alerta />
+              <Grupo titulo="Derivados recientemente" grupo={datos.leadsNuevos.derivadosRecientemente} vacio="Sin leads nuevos." leads />
             </div>
             <div>
               <Grupo titulo="Atrasados" grupo={datos.enSeguimiento.atrasados} vacio="Nada atrasado." conFecha />

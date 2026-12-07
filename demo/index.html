@@ -308,7 +308,6 @@ function subgrupos(mis){
     leads:[
       {k:'dem',ic:'⚠',l:'Demorados en la atención',color:'var(--bad)',lista:leads.filter(c=>hsDesde(c.asignado||c.fecha)>1),badge:'#e8513b'},
       {k:'der',ic:'🕒',l:'Derivados recientemente',color:'var(--ink)',lista:leads.filter(c=>hsDesde(c.asignado||c.fecha)<=1),badge:'#6b7385'},
-      {k:'rec',ic:'＋',l:'Recepción',color:'var(--ok)',lista:leads.filter(c=>c.origen==='Salón'),badge:'#8cc152'},
     ],
     seg:[
       {k:'atr',ic:'⏰',l:'Atrasados',color:'var(--bad)',lista:seg.filter(c=>c.prox&&c.prox<'2026-11-13'),badge:'#e8513b'},
@@ -338,11 +337,11 @@ function detalleOpp(c){
      ${sec('Tipo','— <b>'+(c.tipo||'0km')+'</b>')}
     </div>
     <div style="width:200px;display:flex;flex-direction:column;gap:8px">
-     <div style="position:relative"><button class="btn sm" style="padding:9px;width:100%" onclick="detModo=detModo==='menu'?null:'menu';render()" ${esV?'':'disabled'}>📋 Atender ▾</button>
+     ${c.estado==='Lead nuevo'?`<button class="btn sm" style="padding:9px;width:100%" onclick="abrirSeg('${c.id}')" ${esV?'':'disabled'}>📋 Atender</button>`:`<div style="position:relative"><button class="btn sm" style="padding:9px;width:100%" onclick="detModo=detModo==='menu'?null:'menu';render()" ${esV?'':'disabled'}>📋 Atender ▾</button>
       ${detModo==='menu'?`<div style="margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.12)">
        <div class="mi" onclick="abrirSeg('${c.id}')">Realizar seguimiento</div>
        <div class="mi" onclick="abrirWa('${c.id}')">💬 Usar mi WhatsApp</div>
-       <div class="mi" onclick="abrirResp('${c.id}')">📝 Cargar respuesta</div></div>`:''}</div>
+       <div class="mi" onclick="abrirResp('${c.id}')">📝 Cargar respuesta</div></div>`:''}</div>`}
      <button class="btn sm ghost" style="padding:9px" onclick="go('clientes')">Ver cliente</button>
      <button class="btn sm" style="padding:9px;background:#5cb85c" onclick="informarVenta('${c.id}')" ${esV?'':'disabled'}>✔ Vendido</button>
      <button class="btn sm red" style="padding:9px" onclick="detModo=detModo==='nc'?null:'nc';render()" ${esV?'':'disabled'}>✖ No compró</button>
@@ -360,8 +359,20 @@ function atender(id){const c=cli(id);const acc=$('#atAcc').value,com=$('#atCom')
 
 function cerrarModal(){fichaKey=null;$('#modal').innerHTML='';}
 function fechaRapida(v){const m={hoy:'2026-11-13T18:00',mm:'2026-11-14T11:00',mt:'2026-11-14T17:00',d3:'2026-11-16T11:00',sem:'2026-11-20T11:00'}[v];if(m)$('#sgF').value=m;}
+// "Está interesado en": 0km o usado del stock vigente, con "Otro" arriba de todo.
+function opcionesInteres(t){
+  const l=t==='0km'?S.unidades.filter(u=>u.estado==='Disponible').map(u=>u.modelo+' '+u.color+' — '+money(u.precio))
+    :t==='Usado'?S.usados.filter(u=>u.estado==='En stock').map(u=>u.modelo+' · '+u.patente+' — '+money(u.precio||u.lista||u.mercado)):[];
+  return `<option value="">Elegí ${t==='0km'?'el 0km':'el usado'}</option><option value="__otro">Otro</option>${l.map(o=>`<option>${esc(o)}</option>`).join('')}`;
+}
+function cambiarInteres(t){const b=$('#inBox');b.style.display=t==='Sin definir'?'none':'block';$('#inSel').innerHTML=opcionesInteres(t);$('#inOtro').style.display='none';$('#inOtro').value='';}
 function abrirSeg(id){const c=cli(id);detModo=null;render();
- $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md"><div class="hd">Realizar seguimiento · ${esc(c.nombre)}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
+ const t0=c.interesTipo||'0km';
+ $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md"><div class="hd">${c.estado==='Lead nuevo'?'Atender':'Realizar seguimiento'} · ${esc(c.nombre)}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
+ <div class="bx"><h4>ESTÁ INTERESADO EN</h4>${c.interes?`<div class="hint" style="margin-bottom:6px">Consulta: ${esc(c.interes)}</div>`:''}
+  <div class="rad" style="margin:6px 0">${['0km','Usado','Sin definir'].map(t=>`<label><input type="radio" name="inT" value="${t}" ${t===t0?'checked':''} onchange="cambiarInteres(this.value)">${t}</label>`).join('')}</div>
+  <div id="inBox" style="display:${t0==='Sin definir'?'none':'block'}"><select class="f" id="inSel" onchange="const o=document.getElementById('inOtro');o.style.display=this.value==='__otro'?'block':'none';if(this.value==='__otro')o.focus()">${opcionesInteres(t0)}</select>
+  <input id="inOtro" style="display:none;margin-top:6px" placeholder="Escribí modelo, versión o año"></div></div>
  <div class="bx"><h4>DETALLAR ACCIÓN REALIZADA</h4><b>Comentario</b>
   <div class="rad" style="margin:8px 0">${['GENERAL','LLAMADO','MAIL','SMS','VISITA','WHATSAPP'].map((t,i)=>`<label><input type="radio" name="sgT" value="${t}" ${i?'':'checked'}>${t}</label>`).join('')}</div>
   <textarea id="sgC" maxlength="1990" placeholder="Qué hablaste con el cliente (obligatorio)" oninput="document.getElementById('sgN').textContent=this.value.length"></textarea><div class="hint" style="text-align:right"><span id="sgN">0</span> / 1990</div></div>
@@ -371,16 +382,19 @@ function abrirSeg(id){const c=cli(id);detModo=null;render();
   <label style="display:flex;gap:8px;align-items:center;margin-top:14px;color:var(--ink)"><input type="checkbox" id="sgCal" style="width:auto">Agendar en mi calendario</label>
   <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="sgProx" style="width:auto">Este caso está próximo a ser vendido</label></div>
  <div style="margin:0 18px"><a href="#" onclick="event.preventDefault();const n=document.getElementById('nec');n.style.display=n.style.display==='none'?'block':'none'" style="color:var(--brand)">Ingresar necesidades del cliente</a>
-  <div id="nec" style="display:none" class="bx"><label>Modelo de interés</label><input id="ncMod" value="${esc(c.interes||'')}"><label>Forma de pago</label><select class="f" id="ncPago"><option>Contado</option><option>Financiado</option><option>Plan de ahorro</option></select>
+  <div id="nec" style="display:none" class="bx"><label>Forma de pago</label><select class="f" id="ncPago"><option>Contado</option><option>Financiado</option><option>Plan de ahorro</option></select>
    <label>¿Entrega usado?</label>${c.usado?`<div style="font-size:13px">Sí — ${esc(c.modeloUsado)} (${esc(c.patente)}) <small style="color:var(--muted)">· ya declarado, no se puede quitar</small></div>`:`<select class="f" id="ncUs" onchange="document.getElementById('ncUB').style.display=this.value==='si'?'block':'none'"><option value="no">No</option><option value="si">Sí</option></select><div id="ncUB" style="display:none"><label>Patente (obligatoria)</label><input id="ncPat"><label>Modelo y año</label><input id="ncUM"></div>`}</div></div>
  <div class="ft"><button class="btn" style="background:#5cb85c;margin:0" onclick="guardarSeg('${c.id}')">Guardar</button></div></div></div>`;}
 function guardarSeg(id){const c=cli(id);const com=$('#sgC').value.trim(),f=$('#sgF').value;
+ const inT=document.querySelector('input[name=inT]:checked').value,inS=$('#inSel').value,inO=$('#inOtro').value.trim();
+ const inV=inT==='Sin definir'?'':(inS==='__otro'?inO:inS);
+ if(inT!=='Sin definir'&&!inV){toast(inS==='__otro'?'Escribí qué modelo le interesa.':'Elegí la unidad que le interesa, o "Otro".');return;}
  if(com.length<10){toast('Detallá lo que hiciste (mínimo 10 caracteres).');return;}
  if(!f||f<'2026-11-13T22:00'){toast('La próxima acción tiene que ser en el futuro.');return;}
  const tipo=document.querySelector('input[name=sgT]:checked').value;
  const us=$('#ncUs');if(us&&us.value==='si'){const p=$('#ncPat').value.trim();if(!p){toast('Si entrega usado, la patente es obligatoria.');return;}c.usado=true;c.patente=p;c.modeloUsado=$('#ncUM').value;S.tasaciones.push({id:'T'+(S.tasaciones.length+1),cliente:id,patente:p,modelo:c.modeloUsado,tasado:null,mercado:12000000,tasador:'',fecha:'2026-11-13',resultado:'Pendiente'});}
- if($('#ncMod')&&$('#ncMod').value)c.interes=$('#ncMod').value;
- evs(c).push({fecha:'13/11/2026 22:00',desc:tipo+' – '+com,quien:c.vendedor});
+ c.interesTipo=inT;if(inV){c.interes=inV;c.tipo=inT;}
+ evs(c).push({fecha:'13/11/2026 22:00',desc:tipo+' – '+com+' · Interesado en: '+inT+(inV?' · '+inV:''),quien:c.vendedor});
  if(c.estado==='Lead nuevo')c.estado='Consulta';
  c.prox=f.slice(0,10);c.proxHora=f.slice(11);c.proxDetalle=$('#sgA').value+': '+$('#sgD').value;
  if($('#sgProx').checked){c.estado='Reservado'===c.estado?c.estado:'Próximo';}
