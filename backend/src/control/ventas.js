@@ -77,6 +77,10 @@ async function marcarDocumento(clienteId, clave, datos, actor) {
       usuario: actor.nombre, area: 'Documentación', accion: completo ? 'Documento completado' : 'Documento desmarcado',
       detalle: `${doc.cliente.nombre} · ${item.nombre}${valor ? ` · ${valor}` : ''}`,
     }, { transaction });
+    await Evento.create({
+      clienteId: doc.cliente.id, tipo: 'SISTEMA', autor: actor.nombre,
+      detalle: completo ? `Documentación: ${item.nombre} completo${valor ? ` (${valor})` : ''}.` : `Documentación: desmarcó ${item.nombre}.`,
+    }, { transaction });
     if (!completo && item.completo) {
       await Alerta.create({ tipo: 'Documento desmarcado', detalle: `${actor.nombre} desmarcó "${item.nombre}" de ${doc.cliente.nombre} (${doc.unidad.descripcion}).` }, { transaction });
     }

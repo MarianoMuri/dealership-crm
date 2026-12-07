@@ -164,3 +164,6 @@ textarea{min-height:70px;resize:vertical}
 .presu-items{margin:4px 0;padding-left:18px}.presu-cond{white-space:pre-wrap}
 .acciones-chicas{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .evento{white-space:pre-line}
+.coincide{background:#fff6e0;border:1px solid #f0c36d;border-radius:8px;padding:12px 14px;margin:8px 0}
+.coincide p{margin:0 0 6px}
+.pill-reconsulta{background:#fff3cd;color:#7a5a00;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600}

@@ -260,6 +260,7 @@ export default function FichaCliente() {
   const esSuyo = usuario.rol !== 'vendedor' || cliente.vendedorId === usuario.id;
   const atiende = jefe || (usuario.rol === 'vendedor' && esSuyo);
   const abierto = ABIERTOS.includes(cliente.estado);
+  const seguible = abierto || Boolean(cliente.reconsultaEn); // si volvió a consultar, se lo atiende aunque esté reservado
   const conUnidad = CON_UNIDAD.includes(cliente.estado);
   const listo = (texto) => () => { setModal(null); avisar(texto); recargar(); setVersion((v) => v + 1); };
 
@@ -286,7 +287,7 @@ export default function FichaCliente() {
               {cliente.encuestaRespuesta && <><dt>Encuesta postventa</dt><dd><Pill clase={cliente.encuestaRespuesta === 'Muy bien' ? 'p-ok' : 'p-bad'}>{cliente.encuestaRespuesta}</Pill></dd></>}
             </dl>
             <div className="acciones">
-              {atiende && abierto && cliente.estado !== 'Venta informada' && <button type="button" className="btn" onClick={() => setModal('seguimiento')}>Registrar seguimiento</button>}
+              {atiende && seguible && cliente.estado !== 'Venta informada' && <button type="button" className="btn" onClick={() => setModal('seguimiento')}>Registrar seguimiento</button>}
               {atiende && ['Lead nuevo', 'En seguimiento', 'Próximo a vender'].includes(cliente.estado) && <button type="button" className="btn ok" onClick={() => setModal('venta')}>✔ Vendido</button>}
               {atiende && (abierto || cliente.estado === 'Reservado') && <button type="button" className="btn ghost" onClick={() => setModal('descuento')}>Pedir descuento</button>}
               {(atiende || ['admin', 'caja'].includes(usuario.rol)) && !['Entregado', 'No compró'].includes(cliente.estado) && <button type="button" className="btn ghost" onClick={() => setModal('financiacion')}>Pedir financiación</button>}
@@ -316,7 +317,7 @@ export default function FichaCliente() {
         </div>
       </div>
 
-      {modal === 'seguimiento' && atiende && abierto && (
+      {modal === 'seguimiento' && atiende && seguible && (
         <Seguimiento cliente={cliente} onCerrar={() => { setModal(null); if (busqueda.get('atender')) setBusqueda({}, { replace: true }); }}
           onListo={() => {
             const vinoDeAtender = busqueda.get('atender') || cliente.estado === 'Lead nuevo';

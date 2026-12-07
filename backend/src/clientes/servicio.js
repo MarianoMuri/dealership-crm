@@ -9,6 +9,8 @@ class ErrorCliente extends Error {
 
 const VER_TODOS = ['duenio', 'gerente', 'recepcion', 'admin', 'caja', 'usados'];
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
+// Con estos estados el cliente sigue siendo de su vendedor: si vuelve a consultar no se crea otro.
+const VIGENTES = [...ABIERTOS, 'Reservado'];
 
 const { normalizarPatente } = require('../util/patente');
 
@@ -57,10 +59,16 @@ async function crear(datos, actor) {
     if (!String(datos.usadoModelo || '').trim()) throw new ErrorCliente('Si entrega usado, cargá modelo y año.');
   }
 
+  // Cliente repetido: no se crea otro. Recepción ve quién lo tiene y lo pasa con "volvió a consultar" (reconsulta).
+  const repetido = await Cliente.findOne({ where: { telefonoNormalizado, estado: VIGENTES }, include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }] });
+  if (repetido) {
+    throw new ErrorCliente(`${repetido.nombre} ya es cliente de ${repetido.vendedor?.nombre || 'otro vendedor'}.`, 409, { clienteId: repetido.id, coincidencia: await vistaCoincidencia(repetido) });
+  }
+
   return sequelize.transaction(async (transaction) => {
-    // Cliente repetido: no se vuelve a asignar. Evita que un vendedor "recupere" un cliente ajeno haciéndolo cargar de nuevo.
+    // Por si dos personas lo cargan al mismo tiempo.
     const existente = await Cliente.findOne({
-      where: { telefonoNormalizado, estado: ABIERTOS }, include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }], transaction,
+      where: { telefonoNormalizado, estado: VIGENTES }, include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }], transaction,
     });
     if (existente) {
       throw new ErrorCliente(`Ese cliente ya existe y lo atiende ${existente.vendedor?.nombre || 'otro vendedor'}.`, 409, { clienteId: existente.id });
@@ -82,7 +90,7 @@ async function crear(datos, actor) {
       estado: 'Lead nuevo', vendedorId: vendedor.id, asignadoEn: new Date(), cargadoPor: actor.nombre,
     }, { transaction });
 
-    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Alta (${origen}). Asignado a ${vendedor.nombre}.${c.tieneUsado ? ` Declara usado: ${c.usadoModelo} (${c.usadoPatente}).` : ' Sin usado.'}` }, { transaction });
+    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Alta (${origen}). Lo recibió ${actor.nombre} y se asignó a ${vendedor.nombre}.${c.tieneUsado ? ` Declara usado: ${c.usadoModelo} (${c.usadoPatente}).` : ' Sin usado.'}` }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Alta de cliente', detalle: `${nombre} · ${origen} · asignado a ${vendedor.nombre}${c.tieneUsado ? ` · usado ${c.usadoPatente}` : ''}` }, { transaction });
     c.vendedor = vendedor;
     return c;
@@ -90,6 +98,70 @@ async function crear(datos, actor) {
 }
 
 /** Edición de datos. El teléfono y el usado declarado no los toca el vendedor. */
+const vendedoresActivos = () => Usuario.findAll({ where: { rol: 'vendedor', activo: true }, attributes: ['id', 'nombre'], order: [['nombre', 'ASC']] });
+async function vistaCoincidencia(c) {
+  return {
+    cliente: { id: c.id, nombre: c.nombre, telefono: c.telefono, estado: c.estado, interes: c.interes },
+    vendedor: c.vendedor ? { id: c.vendedor.id, nombre: c.vendedor.nombre } : null,
+    vendedores: (await vendedoresActivos()).map((v) => ({ id: v.id, nombre: v.nombre })),
+  };
+}
+
+/**
+ * El cliente que vuelve a consultar recibe el mismo tratamiento que un lead nuevo:
+ * vuelve a "Lead nuevo", sin próxima acción, y la demora de la atención se cuenta de nuevo.
+ * Si ya está reservado o con la venta informada no se toca el estado (hay plata o una unidad de por medio).
+ */
+const A_LEAD = ['Lead nuevo', 'En seguimiento', 'Próximo a vender'];
+function cambiosDeLeadNuevo(c) {
+  const ahora = new Date();
+  const base = { reconsultaEn: ahora, asignadoEn: ahora, primerContactoEn: null };
+  return A_LEAD.includes(c.estado) ? { ...base, estado: 'Lead nuevo', proximoContacto: null, proximaAccion: null } : base;
+}
+
+const RECIBEN = ['recepcion', 'gerente', 'duenio'];
+/** Al cargar un celular, Recepción ve si ya es cliente de alguien. */
+async function coincidencia(telefono, actor) {
+  if (!RECIBEN.includes(actor.rol)) throw new ErrorCliente('Tu rol no carga clientes.', 403);
+  const tel = normalizarCelularAR(telefono);
+  if (!tel) return { coincidencia: null };
+  const c = await Cliente.findOne({ where: { telefonoNormalizado: tel, estado: VIGENTES }, include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }], order: [['createdAt', 'DESC']] });
+  return { coincidencia: c ? await vistaCoincidencia(c) : null };
+}
+
+/**
+ * Volvió a consultar un cliente que ya tiene vendedor: no se duplica.
+ * Recepción se lo da al mismo vendedor o elige otro, y el cliente entra otra vez en "Leads nuevos".
+ * Si cambia de vendedor, queda en el historial y Gerencia recibe un aviso.
+ */
+async function reconsulta(id, datos, actor) {
+  if (!RECIBEN.includes(actor.rol)) throw new ErrorCliente('Tu rol no carga clientes.', 403);
+  const c = await Cliente.findByPk(id, { include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }] });
+  if (!c || !VIGENTES.includes(c.estado)) throw new ErrorCliente('Cliente inexistente o cerrado: cargalo como cliente nuevo.', 404);
+  const origen = datos.origen || 'Salón';
+  if (!ORIGENES.includes(origen)) throw new ErrorCliente('Origen inválido.');
+  const nuevo = await Usuario.findOne({ where: { id: datos.vendedorId || c.vendedorId, rol: 'vendedor', activo: true } });
+  if (!nuevo) throw new ErrorCliente('Elegí un vendedor activo.');
+  const anterior = c.vendedor;
+  const cambia = nuevo.id !== c.vendedorId;
+  const interes = String(datos.interes || '').trim().slice(0, 160);
+  const comentario = String(datos.comentario || '').trim().replace(/\.+$/, '').slice(0, 500);
+  return sequelize.transaction(async (transaction) => {
+    const estadoAntes = c.estado;
+    await c.update({ ...cambiosDeLeadNuevo(c), vendedorId: nuevo.id, ...(interes ? { interes } : {}) }, { transaction });
+    const quien = cambia ? `se lo dio a ${nuevo.nombre} (antes lo tenía ${anterior?.nombre || 'nadie'})` : `se lo dio de nuevo a ${nuevo.nombre}`;
+    await Evento.create({
+      clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre,
+      detalle: `Volvió a consultar (${origen}). Lo recibió ${actor.nombre} y ${quien}.${interes ? ` Pregunta por ${interes}.` : ''}${comentario ? ` ${comentario}.` : ''} ${c.estado === 'Lead nuevo' && estadoAntes !== 'Lead nuevo' ? `Vuelve a Lead nuevo (estaba ${estadoAntes}).` : 'Vuelve a Leads nuevos.'}`,
+    }, { transaction });
+    await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Volvió a consultar', detalle: `${c.nombre} · ${origen} · ${cambia ? `${anterior?.nombre || '—'} → ${nuevo.nombre}` : `sigue con ${nuevo.nombre}`}` }, { transaction });
+    if (cambia) {
+      await Alerta.create({ tipo: 'Cliente pasado a otro vendedor', detalle: `${c.nombre} volvió a consultar y ${actor.nombre} se lo dio a ${nuevo.nombre}. Lo tenía ${anterior?.nombre || 'nadie'} (${c.estado}).` }, { transaction });
+    }
+    return { cliente: c, vendedor: { id: nuevo.id, nombre: nuevo.nombre }, cambio: cambia };
+  });
+}
+
 async function editar(id, datos, actor) {
   const c = await buscarVisible(actor, id);
   const esJefe = ['duenio', 'gerente'].includes(actor.rol);
@@ -155,7 +227,7 @@ const soloSuVendedor = (actor, c) => {
 async function seguimiento(id, datos, actor) {
   const c = await buscarVisible(actor, id);
   soloSuVendedor(actor, c);
-  if (!ABIERTOS.includes(c.estado)) throw new ErrorCliente(`El cliente está "${c.estado}": no admite seguimientos.`);
+  if (!ABIERTOS.includes(c.estado) && !(c.estado === 'Reservado' && c.reconsultaEn)) throw new ErrorCliente(`El cliente está "${c.estado}": no admite seguimientos.`);
   const tipo = datos.tipo || 'GENERAL';
   if (!TIPOS.includes(tipo)) throw new ErrorCliente('Tipo de contacto inválido.');
   const detalle = String(datos.detalle || '').trim();
@@ -167,6 +239,7 @@ async function seguimiento(id, datos, actor) {
     proximoContacto: prox,
     proximaAccion: String(datos.proximaAccion || 'Realizar seguimiento').trim().slice(0, 120),
     primerContactoEn: c.primerContactoEn || new Date(),
+    reconsultaEn: null, // ya lo atendió
   };
   // Qué le interesa: una unidad del stock vigente o "Otro" (lo escribe el vendedor).
   let interesTexto = '';
@@ -204,7 +277,7 @@ async function noCompro(id, datos, actor) {
   if (datos.motivo === 'Otro' && comentario.length < 10) throw new ErrorCliente('Si el motivo es "Otro", explicá qué pasó.');
 
   await sequelize.transaction(async (transaction) => {
-    await c.update({ estado: 'No compró', motivoNoCompra: datos.motivo, proximoContacto: null }, { transaction });
+    await c.update({ estado: 'No compró', motivoNoCompra: datos.motivo, proximoContacto: null, reconsultaEn: null }, { transaction });
     await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `No compró · ${datos.motivo}${comentario ? ` · ${comentario}` : ''}` }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Marcado como no compró', detalle: `${c.nombre} · ${datos.motivo}` }, { transaction });
     const sospechoso = c.tieneUsado || datos.motivo === 'Vendió su usado por su cuenta';
@@ -241,7 +314,7 @@ async function informarVenta(id, datos, actor) {
   const observaciones = String(datos.observaciones || '').trim().slice(0, 1990).replace(/[.\s]+$/, '');
   const cuando = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' }).format(fecha);
   await sequelize.transaction(async (transaction) => {
-    await c.update({ estado: 'Venta informada', proximoContacto: null, interes: unidad, ...(tipo ? { interesTipo: tipo } : {}) }, { transaction });
+    await c.update({ estado: 'Venta informada', proximoContacto: null, reconsultaEn: null, interes: unidad, ...(tipo ? { interesTipo: tipo } : {}) }, { transaction });
     await Evento.create({
       clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre,
       detalle: `Vendido${tipo ? ` (${tipo})` : ''} · ${unidad} · fecha de venta ${cuando}${observaciones ? ` · ${observaciones}` : ''}. Pendiente de seña en Caja.`,
@@ -255,12 +328,13 @@ async function informarVenta(id, datos, actor) {
 async function tablero(vendedorId) {
   const clientes = await Cliente.findAll({
     where: { vendedorId }, order: [['proximoContacto', 'ASC'], ['asignadoEn', 'ASC']],
-    attributes: ['id', 'nombre', 'telefono', 'telefonoNormalizado', 'email', 'origen', 'estado', 'tieneUsado', 'usadoPatente', 'usadoModelo', 'asignadoEn', 'proximoContacto', 'proximaAccion', 'interes', 'interesTipo'],
+    attributes: ['id', 'nombre', 'telefono', 'telefonoNormalizado', 'email', 'origen', 'estado', 'tieneUsado', 'usadoPatente', 'usadoModelo', 'asignadoEn', 'reconsultaEn', 'proximoContacto', 'proximaAccion', 'interes', 'interesTipo'],
   });
   const ahora = Date.now();
   const hoy = diaLocal();
   // Los leads que ya tuvieron gestiones cerradas con el mismo celular se marcan (las ve con "Ver coincidencia").
-  const leadsBase = clientes.filter((c) => c.estado === 'Lead nuevo');
+  // También vuelven acá los que volvieron a consultar, hasta que el vendedor los atienda (no se duplican).
+  const leadsBase = clientes.filter((c) => c.estado === 'Lead nuevo' || (c.reconsultaEn && VIGENTES.includes(c.estado)));
   const tels = leadsBase.map((c) => c.telefonoNormalizado).filter(Boolean);
   const previos = tels.length ? await Cliente.findAll({
     where: { telefonoNormalizado: tels, estado: { [Op.notIn]: ABIERTOS } },
@@ -270,9 +344,11 @@ async function tablero(vendedorId) {
     const j = c.toJSON();
     delete j.telefonoNormalizado;
     j.gestionesAnteriores = previos.filter((x) => x.telefonoNormalizado === c.telefonoNormalizado && x.id !== c.id).length;
+    j.reconsulta = Boolean(c.reconsultaEn);
+    j.desde = c.reconsultaEn || c.asignadoEn; // la demora se cuenta desde que volvió a consultar
     return j;
   });
-  const seg = clientes.filter((c) => ['En seguimiento', 'Próximo a vender'].includes(c.estado)).map((c) => { const j = c.toJSON(); delete j.telefonoNormalizado; return j; });
+  const seg = clientes.filter((c) => ['En seguimiento', 'Próximo a vender'].includes(c.estado) && !c.reconsultaEn).map((c) => { const j = c.toJSON(); delete j.telefonoNormalizado; return j; });
   const grupo = (lista) => ({ cantidad: lista.length, clientes: lista });
 
   const ventas = await Cliente.findAll({
@@ -287,8 +363,8 @@ async function tablero(vendedorId) {
   return {
     leadsNuevos: {
       cantidad: leads.length,
-      demorados: grupo(leads.filter((c) => ahora - new Date(c.asignadoEn) > 3600 * 1000)),
-      derivadosRecientemente: grupo(leads.filter((c) => ahora - new Date(c.asignadoEn) <= 3600 * 1000)),
+      demorados: grupo(leads.filter((c) => ahora - new Date(c.desde) > 3600 * 1000)),
+      derivadosRecientemente: grupo(leads.filter((c) => ahora - new Date(c.desde) <= 3600 * 1000)),
     },
     enSeguimiento: {
       cantidad: seg.length,
@@ -409,4 +485,4 @@ async function perfil(id, actor) {
   };
 }
 
-module.exports = { proximoVendedor, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
+module.exports = { proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };

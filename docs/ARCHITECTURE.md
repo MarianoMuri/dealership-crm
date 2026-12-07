@@ -395,3 +395,9 @@ El precio sale del stock (si la unidad no está en stock, se carga a mano y qued
 
 ### 54. Prueba de manejo con registro verificado, y archivos con link firmado
 La prueba agendada va al calendario del vendedor; para darla por realizada hay que marcar que se verificó el registro de conducir. Los archivos del cliente solo pueden ser PDF o imágenes (se revisan los primeros bytes, no la extensión) y se abren con links firmados que vencen solos, igual que las fotos.
+
+### 55. Todo paso queda en el historial del cliente, con quién lo hizo
+Cada acción sobre un cliente deja un evento con su autor, desde quien lo recibe (Recepción, el formulario de la web, Instagram/Facebook o el asistente de WhatsApp) hasta la entrega: seguimientos, presupuestos y sus envíos, pruebas de manejo, archivos, peritaje y sus fotos, cotización, señas y pagos, descuentos, financiación, factura, documentación, entrega y encuesta. Los mensajes de WhatsApp quedan completos en la conversación; en el historial queda cuando el cliente vuelve a escribir, cuando el vendedor le escribe desde el CRM y si un mensaje no se pudo entregar. Los eventos no se pueden modificar ni borrar.
+
+### 56. El cliente que vuelve a consultar no se duplica
+Al cargar el celular, Recepción ve si ya es cliente de un vendedor (se busca por celular, entre los clientes abiertos o reservados). No se crea otro: lo pasa como "volvió a consultar" al mismo vendedor o a otro que elija, y el cliente recibe el mismo tratamiento que un lead nuevo: vuelve a "Lead nuevo", sin próxima acción, y la demora de la atención se cuenta de nuevo (si está reservado o con la venta informada, el estado no se toca porque hay plata o una unidad de por medio). Si cambia de vendedor, queda en el historial con quién lo hizo y Gerencia recibe una alerta. Lo mismo pasa cuando vuelve a llegar por el formulario de la web o de Instagram/Facebook: vuelve a "Leads nuevos" de su vendedor.

@@ -197,6 +197,9 @@ const EJECUTAR = {
     }
     cambios.calificacion = cal;
     if (cal.busca) cambios.interes = cal.busca.slice(0, 250);
+    if (cambios.puntaje !== cliente.puntaje) {
+      await evento(cliente, `Calificación del asistente: ${cambios.puntaje}/100${cambios.puntajeMotivo ? ` · ${cambios.puntajeMotivo}` : ''}${cal.busca ? ` · busca ${cal.busca}` : ''}.`);
+    }
     await cliente.update(cambios);
     return { ok: true, puntaje: cambios.puntaje };
   },

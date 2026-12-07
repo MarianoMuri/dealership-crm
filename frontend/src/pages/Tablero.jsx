@@ -49,9 +49,10 @@ function Lead({ c }) {
         <span>
           👤 <b>{c.nombre}</b>
           {c.gestionesAnteriores > 0 && <span title="Ya tuvo gestiones anteriores: mirá la coincidencia" style={{ color: 'var(--bad)' }}> ⚠</span>}
+          {c.reconsulta && <> <span className="pill-reconsulta" title="Ya era tu cliente y volvió a consultar">Volvió a consultar</span></>}
           {c.tieneUsado && <> <Pill clase="p-warn">Usado {c.usadoPatente}</Pill></>}
         </span>
-        <span className="meta">{haceCuanto(c.asignadoEn)} {abierto ? '▾' : '▸'}</span>
+        <span className="meta">{haceCuanto(c.desde || c.asignadoEn)} {abierto ? '▾' : '▸'}</span>
       </button>
       {abierto && (
         <div className="lead-bd">

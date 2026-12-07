@@ -116,6 +116,7 @@ router.post('/clientes/:id/whatsapp', conErrores(async (req, res) => {
   if (!agente.ventanaAbierta(c)) throw error('Pasaron más de 24 horas desde el último mensaje del cliente: WhatsApp solo permite mensajes aprobados. Llamalo o esperá que escriba.', 409);
   if (c.asistente === 'ia') await c.update({ asistente: 'vendedor', proximoSeguimientoIA: null });
   const msg = await agente.enviarLibre(c, { texto }, req.user.nombre).catch((e) => { throw error(`No se pudo enviar: ${e.message}`, 502); });
+  await Evento.create({ clienteId: c.id, tipo: 'WHATSAPP', autor: req.user.nombre, detalle: `Le escribió por WhatsApp desde el CRM: «${texto.slice(0, 300)}${texto.length > 300 ? '…' : ''}»` });
   res.status(201).json({ id: msg.id, estado: msg.estado });
 }));
 

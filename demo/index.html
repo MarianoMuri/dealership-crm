@@ -436,12 +436,13 @@ function render(){renderNav();$('#main').innerHTML=V[tab]();if(fichaKey)$('#moda
 const AHORA=new Date('2026-11-13T22:00');
 const hsDesde=t=>(AHORA-new Date(t))/3600000;
 function subgrupos(mis){
-  const leads=mis.filter(c=>c.estado==='Lead nuevo');
-  const seg=mis.filter(c=>c.estado==='Consulta');
+  // Los que volvieron a consultar vuelven a "Leads nuevos" (sin duplicarse) hasta que los atiendan.
+  const leads=mis.filter(c=>c.estado==='Lead nuevo'||c.reconsulta);
+  const seg=mis.filter(c=>c.estado==='Consulta'&&!c.reconsulta);
   return {
     leads:[
-      {k:'dem',ic:'⚠',l:'Demorados en la atención',color:'var(--bad)',lista:leads.filter(c=>hsDesde(c.asignado||c.fecha)>1),badge:'#e8513b'},
-      {k:'der',ic:'🕒',l:'Derivados recientemente',color:'var(--ink)',lista:leads.filter(c=>hsDesde(c.asignado||c.fecha)<=1),badge:'#6b7385'},
+      {k:'dem',ic:'⚠',l:'Demorados en la atención',color:'var(--bad)',lista:leads.filter(c=>hsDesde(c.reconsulta||c.asignado||c.fecha)>1),badge:'#e8513b'},
+      {k:'der',ic:'🕒',l:'Derivados recientemente',color:'var(--ink)',lista:leads.filter(c=>hsDesde(c.reconsulta||c.asignado||c.fecha)<=1),badge:'#6b7385'},
     ],
     seg:[
       {k:'atr',ic:'⏰',l:'Atrasados',color:'var(--bad)',lista:seg.filter(c=>c.prox&&c.prox<'2026-11-13'),badge:'#e8513b'},
@@ -453,10 +454,14 @@ function panel(tipo,titulo,bg,grupos){
   if(!panAbierto[tipo])return '';
   return `<div class="card" style="padding:0;margin-top:12px;overflow:hidden"><div style="background:${bg};color:#fff;padding:12px 16px;font-size:15px;font-weight:600">${titulo}</div>
   ${grupos.map(g=>`<div style="border-top:1px solid var(--line)"><div onclick="subAbierto=subAbierto==='${g.k}'?null:'${g.k}';render()" style="display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;color:${g.color}"><span style="width:20px">${g.ic}</span><span style="flex:1">${g.l}</span><span style="background:${g.badge};color:#fff;border-radius:12px;min-width:24px;text-align:center;padding:2px 7px;font-size:12px;font-weight:700">${g.lista.length}</span></div>
-   ${subAbierto===g.k?`<div style="background:#fafbfc;padding:4px 16px 10px">${g.lista.length?g.lista.map(c=>`<div style="border-bottom:1px dashed var(--line);padding:7px 0"><div onclick="detAbierto=detAbierto==='${c.id}'?null:'${c.id}';detModo=null;render()" style="display:flex;gap:14px;cursor:pointer;align-items:center"><div style="font-weight:600;font-size:12.5px;white-space:nowrap">${tipo==='leads'?'Asignado hace '+Math.round(hsDesde(c.asignado||c.fecha))+' h':fmtF(c.prox)}</div><div style="flex:1"><b>👤 ${esc(c.nombre.toUpperCase())}</b>${tipo==='leads'&&previas(c).length?' <span title="Ya tuvo gestiones anteriores" style="color:var(--bad)">⚠</span>':''}</div><span style="color:var(--muted)">${detAbierto===c.id?'▴':'▾'}</span></div>${detAbierto===c.id?detalleOpp(c):''}</div>`).join(''):'<div class="hint">Sin casos.</div>'}</div>`:''}</div>`).join('')}</div>`;
+   ${subAbierto===g.k?`<div style="background:#fafbfc;padding:4px 16px 10px">${g.lista.length?g.lista.map(c=>`<div style="border-bottom:1px dashed var(--line);padding:7px 0"><div onclick="detAbierto=detAbierto==='${c.id}'?null:'${c.id}';detModo=null;render()" style="display:flex;gap:14px;cursor:pointer;align-items:center"><div style="font-weight:600;font-size:12.5px;white-space:nowrap">${tipo==='leads'?'Asignado hace '+Math.round(hsDesde(c.asignado||c.fecha))+' h':fmtF(c.prox)}</div><div style="flex:1"><b>👤 ${esc(c.nombre.toUpperCase())}</b>${c.reconsulta?' <span style="background:#fff3cd;color:#7a5a00;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600">Volvió a consultar</span>':''}${tipo==='leads'&&previas(c).length?' <span title="Ya tuvo gestiones anteriores" style="color:var(--bad)">⚠</span>':''}</div><span style="color:var(--muted)">${detAbierto===c.id?'▴':'▾'}</span></div>${detAbierto===c.id?detalleOpp(c):''}</div>`).join(''):'<div class="hint">Sin casos.</div>'}</div>`:''}</div>`).join('')}</div>`;
 }
-function contactar(id){const c=cli(id);if(c.estado==='Lead nuevo'){c.estado='Consulta';c.prox='2026-11-15';toast('Lead pasado a seguimiento. Próximo contacto: 15/11.');}else{c.prox='2026-11-16';toast('Contacto registrado. Próximo: 16/11.');}render();}
+function contactar(id){const c=cli(id);anotar(id,'Contacto registrado desde el tablero.');if(c.estado==='Lead nuevo'){c.estado='Consulta';c.prox='2026-11-15';toast('Lead pasado a seguimiento. Próximo contacto: 15/11.');}else{c.prox='2026-11-16';toast('Contacto registrado. Próximo: 16/11.');}render();}
 let detAbierto=null,detModo=null;
+// Todo queda en el historial del cliente, con quién lo hizo.
+const QUIEN={duenio:'Dueña',gerente:'Gerente',admin:'Administración',recepcion:'Recepción',vendedor:'Lucas Gómez',caja:'Caja',usados:'Usados – Raúl'};
+const quienSoy=()=>QUIEN[role()]||'Sistema';
+function anotar(cid,desc,quien){const c=cli(cid);if(c)evs(c).push({fecha:'13/11/2026 22:00',desc,quien:quien||quienSoy()});}
 function evs(c){if(!c.eventos)c.eventos=[{fecha:fmtF(c.fecha)+' 10:00',desc:'Alta de la oportunidad ('+c.origen+')',quien:c.origen==='Salón'?'Recepción':'Sistema'}];return c.eventos;}
 function detalleOpp(c){
   const e=evs(c),ult=e[e.length-1],esV=role()==='vendedor';
@@ -471,7 +476,7 @@ function detalleOpp(c){
      ${sec('Tipo','— <b>'+(c.tipo||'0km')+'</b>')}
     </div>
     <div style="width:200px;display:flex;flex-direction:column;gap:8px">
-     ${c.estado==='Lead nuevo'?`<button class="btn sm" style="padding:9px;width:100%" onclick="verCoincidencia('${c.id}')" ${esV?'':'disabled'}>🔎 Ver coincidencia</button>`:`<div style="position:relative"><button class="btn sm" style="padding:9px;width:100%" onclick="detModo=detModo==='menu'?null:'menu';render()" ${esV?'':'disabled'}>📋 Atender ▾</button>
+     ${(c.estado==='Lead nuevo'||c.reconsulta)?`<button class="btn sm" style="padding:9px;width:100%" onclick="verCoincidencia('${c.id}')" ${esV?'':'disabled'}>🔎 Ver coincidencia</button>`:`<div style="position:relative"><button class="btn sm" style="padding:9px;width:100%" onclick="detModo=detModo==='menu'?null:'menu';render()" ${esV?'':'disabled'}>📋 Atender ▾</button>
       ${detModo==='menu'?`<div style="margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.12)">
        <div class="mi" onclick="abrirSeg('${c.id}')">Realizar seguimiento</div>
        <div class="mi" onclick="abrirWa('${c.id}')">💬 Usar mi WhatsApp</div>
@@ -530,7 +535,7 @@ function guardarSeg(id){const c=cli(id);const com=$('#sgC').value.trim(),f=$('#s
  if(!f||f<'2026-11-13T22:00'){toast('La próxima acción tiene que ser en el futuro.');return;}
  const tipo=document.querySelector('input[name=sgT]:checked').value;
  const us=$('#ncUs');if(us&&us.value==='si'){const p=$('#ncPat').value.trim();if(!p){toast('Si entrega usado, la patente es obligatoria.');return;}c.usado=true;c.patente=p;c.modeloUsado=$('#ncUM').value;S.tasaciones.push({id:'T'+(S.tasaciones.length+1),cliente:id,patente:p,modelo:c.modeloUsado,tasado:null,mercado:12000000,tasador:'',fecha:'2026-11-13',resultado:'Pendiente'});}
- const eraLead=c.estado==='Lead nuevo';
+ const eraLead=c.estado==='Lead nuevo'||Boolean(c.reconsulta);c.reconsulta=null;
  c.interesTipo=inT;if(inV){c.interes=inV;c.tipo=inT;}
  const agenda=c.prox?'Replanificación: del '+fmtF(c.prox)+' '+(c.proxHora||'')+' al '+fmtF(f.slice(0,10))+' '+f.slice(11)+' · '+$('#sgA').value+': '+$('#sgD').value:'Planificación: '+fmtF(f.slice(0,10))+' '+f.slice(11)+' · '+$('#sgA').value+': '+$('#sgD').value;
  evs(c).push({fecha:'13/11/2026 22:00',desc:tipo+' – '+com+' · Interesado en: '+inT+(inV?' · '+inV:'')+'\n'+agenda,quien:c.vendedor});
@@ -656,8 +661,8 @@ tablero(){
   return `<div style="display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:10px;margin-bottom:16px"><div><h2>Ventas <span style="font-weight:400;color:var(--muted);font-size:16px">Tablero del vendedor</span></h2></div>
    ${esV?`<b>${v}</b>`:`<div><label>Vendedor</label><select class="f" style="width:200px" onchange="tabVend=this.value;render()">${VENDEDORES.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select></div>`}</div>
   <div class="grid tb" style="gap:18px">
-   <div>${tile('➜]',n(['Lead nuevo']),'Leads nuevos','#f4f4f4','#1c2230','',"panAbierto.leads=!panAbierto.leads;subAbierto=null;render()")}${panel('leads','Leads nuevos','#f3c04f',sg.leads)}</div>
-   <div>${tile('📂',n(['Consulta']),'Oportunidades en seguimiento','#6fcff5','#fff','',"panAbierto.seg=!panAbierto.seg;subAbierto=null;render()")}${panel('seg','Oportunidades en seguimiento','#6fcff5',sg.seg)}</div>
+   <div>${tile('➜]',sg.leads.reduce((a,g)=>a+g.lista.length,0),'Leads nuevos','#f4f4f4','#1c2230','',"panAbierto.leads=!panAbierto.leads;subAbierto=null;render()")}${panel('leads','Leads nuevos','#f3c04f',sg.leads)}</div>
+   <div>${tile('📂',mis.filter(c=>c.estado==='Consulta'&&!c.reconsulta).length,'Oportunidades en seguimiento','#6fcff5','#fff','',"panAbierto.seg=!panAbierto.seg;subAbierto=null;render()")}${panel('seg','Oportunidades en seguimiento','#6fcff5',sg.seg)}</div>
    <div class="card" style="grid-row:span 2">
     <button class="btn" style="width:100%;margin:0 0 10px;background:#5cb85c" onclick="go('clientes')">＋ Crear oportunidad</button>
     <button class="btn ghost" style="width:100%;margin:0 0 10px" onclick="go('calendario')">📅 Calendario</button>
@@ -879,20 +884,37 @@ alertas(){
 function pillEstado(e){return {Consulta:'<span class="pill p-info">Consulta</span>',Reservado:'<span class="pill p-warn">Reservado</span>',Vendido:'<span class="pill p-ok">Vendido</span>',Entregado:'<span class="pill p-mute">Entregado</span>',Perdido:'<span class="pill p-bad">No vendido</span>','Venta informada':'<span class="pill p-warn">Venta informada</span>',Próximo:'<span class="pill p-warn">Próximo a vender</span>','Lead nuevo':'<span class="pill p-info">Lead nuevo</span>'}[e]||e;}
 
 // ---------- Acciones ----------
+// El cliente ya es de un vendedor: no se duplica. Recepción se lo da al mismo o a otro y vuelve a "Leads nuevos".
+function avisarReconsulta(id,origen){const c=cli(id);
+  modalForm('Volvió a consultar',`<div style="background:#fff6e0;border:1px solid #f0c36d;border-radius:8px;padding:12px 14px"><b>⚠ ${esc(c.nombre)}</b> (${esc(c.tel)}) ya es cliente de <b>${esc(c.vendedor)}</b> · ${pillEstado(c.estado)}<div class="hint" style="margin-top:6px">No se carga de nuevo. Pasalo como "volvió a consultar": entra en los Leads nuevos del vendedor que elijas.</div></div>
+   <label style="margin-top:10px;display:block">Dárselo a</label><select class="f" id="rcV" onchange="$('#rcAv').style.display=this.value==='${esc(c.vendedor)}'?'none':'block'">${vendActivos().map(v=>`<option ${v===c.vendedor?'selected':''} value="${esc(v)}">${esc(v)}${v===c.vendedor?' (lo tiene)':''}</option>`).join('')}</select>
+   <div id="rcAv" class="hint" style="display:none;margin-top:6px">Se lo sacás a ${esc(c.vendedor)}: queda en el historial y Gerencia recibe el aviso.</div>
+   <label style="margin-top:10px;display:block">Comentario (opcional)</label><input class="f" id="rcC" placeholder="Ej.: vino con la esposa a ver la Tracker">`,'Pasar a Leads nuevos',`confirmarReconsulta('${id}','${esc(origen)}')`);}
+function confirmarReconsulta(id,origen){const c=cli(id),v=$('#rcV').value,antes=c.vendedor,com=$('#rcC').value.trim().replace(/\.+$/,'');
+  // Mismo tratamiento que un lead nuevo (si está reservado o con venta informada, no se toca el estado).
+  const estadoAntes=c.estado;c.reconsulta='2026-11-13T22:00';c.asignado='2026-11-13T22:00';
+  if(['Lead nuevo','Consulta','Próximo'].includes(c.estado)){c.estado='Lead nuevo';c.prox=null;c.proxHora=null;c.proxDetalle=null;}
+  if(v!==antes){c.vendedor=v;c.asignado='2026-11-13T22:00';audit('Cliente','Pasado a otro vendedor',`${c.nombre} volvió a consultar · ${antes} → ${v}`,'',true);}
+  anotar(id,`Volvió a consultar (${origen}). Lo recibió ${quienSoy()} y ${v!==antes?`se lo dio a ${v} (antes lo tenía ${antes})`:`se lo dio de nuevo a ${v}`}.${com?' '+com+'.':''} ${c.estado==='Lead nuevo'&&estadoAntes!=='Lead nuevo'?'Vuelve a Lead nuevo (estaba '+(estadoAntes==='Consulta'?'En seguimiento':estadoAntes)+').':'Vuelve a Leads nuevos.'}`);
+  cerrarModal();toast(`${c.nombre} volvió a consultar: pasó a Leads nuevos de ${v}.`);render();}
 function altaCliente(e){e.preventDefault();if(!puede('altaCliente'))return;
+  const telN=$('#cTel').value.replace(/\D/g,'').slice(-10),rep=S.clientes.find(c=>c.tel.replace(/\D/g,'').slice(-10)===telN&&CAL_ABIERTOS.includes(c.estado));
+  if(rep){avisarReconsulta(rep.id,$('#cOri').value);return;}
   const act=vendActivos();const v=act[rr++%act.length];const id='C'+(S.clientes.length+1);const usado=$('#cUsado').value==='si';
   S.clientes.push({id,nombre:$('#cNom').value,tel:$('#cTel').value,origen:$('#cOri').value,vendedor:v,usado,patente:usado?$('#cPat').value:'',modeloUsado:usado?$('#cMod').value:'',estado:'Consulta',fecha:'2026-11-13'});
+  anotar(id,`Alta (${$('#cOri').value}). Lo recibió ${quienSoy()} y se asignó a ${v}.${usado?` Declara usado: ${$('#cMod').value} (${$('#cPat').value}).`:' Sin usado.'}`);
   if(usado)S.tasaciones.push({id:'T'+(S.tasaciones.length+1),cliente:id,patente:$('#cPat').value,modelo:$('#cMod').value,tasado:null,mercado:12000000,tasador:'',fecha:'2026-11-13',resultado:'Pendiente'});
   enviarMsg(id,`Hola ${$('#cNom').value.split(' ')[0]}, gracias por consultar. Te va a atender ${v}. Recordá: todos los pagos se hacen solo en Caja o por transferencia a la cuenta de la empresa, siempre con recibo oficial.`);
   render();}
 function tasar(id){if(!puede('tasar'))return;const t=S.tasaciones.find(x=>x.id===id);const v=+$('#tv_'+id).value;if(!v){toast('Ingresá un valor');return;}
-  t.tasado=v;t.tasador='Usados – Raúl';t.resultado='No tomado';toast('Tasación guardada. Queda registrada aunque el cliente no entregue el auto.');render();}
+  t.tasado=v;t.tasador='Usados – Raúl';t.resultado='No tomado';anotar(t.cliente,`Tasación de su usado ${t.modelo} (${t.patente}) cargada.`);toast('Tasación guardada. Queda registrada aunque el cliente no entregue el auto.');render();}
 function registrarPago(e){e.preventDefault();if(!puede('pagar'))return;
   const cid=$('#pCli').value,c=cli(cid);const monto=+$('#pMon').value;const ter=$('#pQui').value==='ter';
   if(ter&&!$('#pTer').value.trim()){toast('Si paga un tercero, hay que cargar quién es.');return;}
   let u=uniDe(cid);
   if(!u){const uid=$('#pUni').value;u=uni(uid);if(!u){toast('No hay unidades disponibles');return;}u.estado='Reservada';u.cliente=cid;c.estado='Reservado';}
   const rid='R-'+String(S.pagos.length+1).padStart(4,'0');
+  anotar(cid,`${$('#pCon').value} ${money(monto)} en Caja (recibo ${rid})${ter?' · pagó un tercero: '+$('#pTer').value:''}.`);
   S.pagos.push({id:rid,cliente:cid,monto,concepto:$('#pCon').value,medio:$('#pMed').value,pagador:ter?$('#pTer').value:c.nombre,tercero:ter,fecha:'2026-11-13',obs:($('#pObs')?.value||'').trim()});pagAbierto=cid;
   enviarMsg(cid,`Hola ${c.nombre.split(' ')[0]}, recibimos su ${$('#pCon').value.toLowerCase()} de ${money(monto)} por ${u.modelo} ${u.color}. Recibo ${rid}. Si usted entregó otro monto, avísenos a Administración.`);
   render();}
@@ -911,11 +933,11 @@ function ingresar(id){if(!puede('usados'))return;const u=S.usados.find(x=>x.id==
   if(t8!=='Concesionaria'){u.titular08=t8;toast('🔒 El 08 tiene que estar a nombre de la concesionaria. Queda como alerta y no entra al stock.');render();return;}
   Object.assign(u,{titular08:'Concesionaria',ingreso:'2026-11-13',estado:'En stock',km:+km});toast('Ingreso registrado: el usado ya está en stock.');render();}
 function pedirDesc(e){e.preventDefault();const cid=$('#dCli').value;if(!cli(cid))return;
-  S.descuentos.push({id:'D'+(S.descuentos.length+1),cliente:cid,vendedor:'Lucas Gómez',monto:+$('#dMon').value,motivo:$('#dMot').value,estado:'Pendiente'});toast('Pedido enviado al gerente');render();}
-function aprobar(id,ok){const d=S.descuentos.find(x=>x.id===id);d.estado=ok?'Aprobado':'Rechazado';toast('Descuento '+d.estado.toLowerCase());render();}
-function enviarEC(cid,saldo){if(!puede('entregar'))return;S.estadoCuentaEnviado[cid]=true;const pag=S.pagos.filter(p=>p.cliente===cid);
+  S.descuentos.push({id:'D'+(S.descuentos.length+1),cliente:cid,vendedor:'Lucas Gómez',monto:+$('#dMon').value,motivo:$('#dMot').value,estado:'Pendiente'});anotar(cid,`Pidió descuento de ${money(+$('#dMon').value)} · ${$('#dMot').value}`);toast('Pedido enviado al gerente');render();}
+function aprobar(id,ok){const d=S.descuentos.find(x=>x.id===id);d.estado=ok?'Aprobado':'Rechazado';anotar(d.cliente,`Descuento de ${money(d.monto)} ${d.estado.toLowerCase()}.`);toast('Descuento '+d.estado.toLowerCase());render();}
+function enviarEC(cid,saldo){if(!puede('entregar'))return;S.estadoCuentaEnviado[cid]=true;anotar(cid,`Estado de cuenta enviado por WhatsApp. Saldo ${money(saldo)}.`);const pag=S.pagos.filter(p=>p.cliente===cid);
   enviarMsg(cid,`Estado de cuenta: registramos ${pag.length} pago(s) por un total de ${money(pag.reduce((a,p)=>a+p.monto,0))}. Saldo: ${money(saldo)}. Si entregó algún pago que no figura acá, comuníquese con Administración antes de retirar la unidad.`);render();}
-function entregar(cid){cli(cid).estado='Entregado';toast('Unidad entregada. La encuesta postventa sale en 3 días.');render();}
+function entregar(cid){cli(cid).estado='Entregado';anotar(cid,'Unidad entregada. La encuesta postventa sale en 3 días.');toast('Unidad entregada. La encuesta postventa sale en 3 días.');render();}
 
 // ---------- Alta de stock (manual y Excel) ----------
 const nrm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
@@ -1096,7 +1118,7 @@ function avanzarFin(id){if(!puede('fin'))return;const f=S.financ.find(x=>x.id===
 function rechazarFin(id){if(!puede('fin'))return;const f=S.financ.find(x=>x.id===id);f.estado='Rechazada';audit('Financiación','Financiación rechazada',`${cli(f.cliente).nombre} · ${f.tipo} ${f.entidad} · ${money(f.monto)}`);toast('Financiación marcada como rechazada.');render();}
 
 // Documentación
-function toggleDoc(cid,k,v){if(!puede('docs'))return;(S.docs[cid]=S.docs[cid]||{})[k]=v;audit('Documentación',v?'Documento completado':'Documento desmarcado',`${cli(cid).nombre} · ${DOCS.find(d=>d[0]===k)[1]}`,'',!v);render();}
+function toggleDoc(cid,k,v){if(!puede('docs'))return;(S.docs[cid]=S.docs[cid]||{})[k]=v;anotar(cid,`Documentación: ${v?'':'desmarcó '}${DOCS.find(d=>d[0]===k)[1]}${v?' completo':''}.`);audit('Documentación',v?'Documento completado':'Documento desmarcado',`${cli(cid).nombre} · ${DOCS.find(d=>d[0]===k)[1]}`,'',!v);render();}
 function guardarDominio(cid){if(!puede('docs'))return;const p=fmtPat($('#dom_'+cid).value);if(!p){toast('Patente inválida (AB 123 CD).');return;}(S.docs[cid]=S.docs[cid]||{}).dominio=p;audit('Documentación','Patente asignada',`${cli(cid).nombre} · ${p}`);toast('Patente '+p+' asignada.');render();}
 
 const V2={

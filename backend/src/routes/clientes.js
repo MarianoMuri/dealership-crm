@@ -45,6 +45,12 @@ router.post('/', requiereRol('recepcion', 'gerente', 'duenio'), conErrores(async
   res.status(201).json({ cliente: vista(c) });
 }));
 
+router.get('/coincidencia', conErrores(async (req, res) => res.json(await svc.coincidencia(req.query.telefono, req.user))));
+router.post('/:id/reconsulta', conErrores(async (req, res) => {
+  const r = await svc.reconsulta(req.params.id, req.body || {}, req.user);
+  res.json({ cliente: vista(r.cliente), vendedor: r.vendedor, cambio: r.cambio });
+}));
+
 router.get('/:id/perfil', conErrores(async (req, res) => res.json(await svc.perfil(req.params.id, req.user))));
 
 router.get('/agenda', conErrores(async (req, res) => res.json(await svc.agenda(req.user, req.query))));

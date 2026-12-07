@@ -2,9 +2,9 @@ const { Op } = require('sequelize');
 const config = require('../config');
 const { sequelize, Cliente, Evento, Auditoria, Usuario } = require('../db');
 const { normalizarCelularAR } = require('../whatsapp/telefono');
-const { proximoVendedor } = require('../clientes/servicio');
+const { proximoVendedor, cambiosDeLeadNuevo } = require('../clientes/servicio');
 
-const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada', 'Reservado'];
+const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada', 'Reservado']; // = VIGENTES
 const CAMPOS = ['plataforma', 'campana', 'conjunto', 'anuncio', 'formulario', 'producto', 'mensaje', 'pagina', 'leadId', 'organico'];
 const limpio = (v, max = 300) => (v == null || v === '' ? null : String(v).trim().slice(0, max) || null);
 
@@ -40,7 +40,7 @@ async function ingresarLead({ nombre, telefono, email, origen, consulta = {} }, 
     });
     if (existente) {
       await Evento.create({ clienteId: existente.id, tipo: 'SISTEMA', autor, detalle: `Nueva consulta (${origen})${resumen ? `: ${resumen}` : ''}.` }, { transaction });
-      await existente.update({ consulta: { ...(existente.consulta || {}), ...k } }, { transaction });
+      await existente.update({ consulta: { ...(existente.consulta || {}), ...k }, ...cambiosDeLeadNuevo(existente) }, { transaction }); // mismo tratamiento que un lead nuevo
       await Auditoria.create({ usuario: autor, area: 'Lead', accion: 'Consulta repetida', detalle: `${existente.nombre} · ${origen}${k.leadId ? ` · lead ${k.leadId}` : ''} · sigue con ${existente.vendedor?.nombre || '—'}` }, { transaction });
       return { cliente: existente, nuevo: false };
     }
@@ -53,7 +53,7 @@ async function ingresarLead({ nombre, telefono, email, origen, consulta = {} }, 
     }, { transaction });
     await Evento.create({
       clienteId: c.id, tipo: 'SISTEMA', autor,
-      detalle: `Alta (${origen}). Asignado a ${vendedor.nombre}. Usado: preguntarlo al atender.${resumen ? `\nConsulta: ${resumen}` : ''}`,
+      detalle: `Alta (${origen}). Llegó solo por ${autor === 'Meta Lead Ads' ? `un formulario de ${origen}` : 'el formulario de la web'} y se asignó a ${vendedor.nombre}. Usado: preguntarlo al atender.${resumen ? `\nConsulta: ${resumen}` : ''}`,
     }, { transaction });
     await Auditoria.create({ usuario: autor, area: 'Lead', accion: 'Alta de cliente', detalle: `${c.nombre} · ${origen}${k.leadId ? ` · lead ${k.leadId}` : ''} · asignado a ${vendedor.nombre}` }, { transaction });
     c.vendedor = vendedor;

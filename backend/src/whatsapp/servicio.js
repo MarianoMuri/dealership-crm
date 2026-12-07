@@ -148,6 +148,7 @@ async function aplicarEstado({ id, status, timestamp, errors }) {
     const motivo = (errors || []).map((e) => `${e.title || e.message} (código ${e.code})`).join('; ') || 'sin detalle';
     await msg.update({ estado: 'fallido', error: motivo });
     await Alerta.create(alertaNoEnviado(msg, motivo, true));
+    if (msg.clienteId) await Evento.create({ clienteId: msg.clienteId, tipo: 'SISTEMA', autor: 'Sistema', detalle: `No se pudo entregar un WhatsApp al cliente (${motivo}).` });
     return msg;
   }
 
@@ -223,6 +224,11 @@ async function registrarEntrante(m, opciones = {}) {
     clienteId: cliente?.id || null,
     createdAt: timestamp ? new Date(Number(timestamp) * 1000) : new Date(),
   });
+  // En el historial queda cuando el cliente vuelve a escribir (no cada mensaje: la charla completa está en la conversación).
+  if (cliente) {
+    const reciente = await MensajeWA.count({ where: { clienteId: cliente.id, direccion: 'entrante', id: { [Op.ne]: msg.id }, createdAt: { [Op.gt]: new Date(msg.createdAt.getTime() - 12 * 3600 * 1000) } } });
+    if (!reciente) await Evento.create({ clienteId: cliente.id, tipo: 'WHATSAPP', autor: cliente.nombre, detalle: `El cliente escribió por WhatsApp: «${String(texto || '').slice(0, 300)}»` });
+  }
   const eraEncuesta = await registrarRespuestaEncuesta(cliente, texto);
   if (cliente?.asistente === 'ia') asistente.programar(cliente.id, opciones);
   else if (cliente && !eraEncuesta) await leerEntrante(cliente, texto, opciones); // lo atiende una persona: se lo ordena la IA

@@ -177,6 +177,7 @@ async function subirFotos(id, archivos, actor) {
     }
     await p.update({ fotos: p.fotos + guardadas.length }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Peritaje', accion: 'Fotos del peritaje', detalle: `${describir(p)} · ${guardadas.length} foto(s)` }, { transaction });
+    if (p.clienteId) await Evento.create({ clienteId: p.clienteId, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Subió ${guardadas.length} foto(s) al peritaje de su usado ${describir(p)}.` }, { transaction });
   });
   return ficha(p.id, actor);
 }
