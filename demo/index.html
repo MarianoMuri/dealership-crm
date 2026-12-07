@@ -342,7 +342,7 @@ function detalleOpp(c){
        <div class="mi" onclick="abrirSeg('${c.id}')">Realizar seguimiento</div>
        <div class="mi" onclick="abrirWa('${c.id}')">💬 Usar mi WhatsApp</div>
        <div class="mi" onclick="abrirResp('${c.id}')">📝 Cargar respuesta</div></div>`:''}</div>`}
-     <button class="btn sm ghost" style="padding:9px" onclick="go('clientes')">Ver cliente</button>
+     <button class="btn sm ghost" style="padding:9px" onclick="verCliCal('${c.id}')">Ver cliente</button>
      <button class="btn sm" style="padding:9px;background:#5cb85c" onclick="informarVenta('${c.id}')" ${esV?'':'disabled'}>✔ Vendido</button>
      <button class="btn sm red" style="padding:9px" onclick="detModo=detModo==='nc'?null:'nc';render()" ${esV?'':'disabled'}>✖ No compró</button>
     </div>
@@ -582,9 +582,9 @@ clientes(){
      <div id="usadoBox" style="display:none"><label>Patente</label><input id="cPat" placeholder="AA 123 BB"><label>Modelo y año</label><input id="cMod" placeholder="Ej: Gol 2018"></div>
      <button class="btn" ${puede('altaCliente')?'':'disabled'}>Registrar y asignar vendedor</button>
     </form></div>
-   <div class="card"><h3>${esVend?'Mis clientes':'Clientes'}</h3><div class="sub">${esVend?'El vendedor solo ve los suyos y no puede editar teléfono ni usado.':'Todos los contactos quedan en la empresa.'}</div>
+   <div class="card"><h3>${esVend?'Mis clientes':'Clientes'}</h3><div class="sub">${esVend?'El vendedor solo ve los suyos y no puede editar teléfono ni usado. Tocá un cliente para ver su historial.':'Todos los contactos quedan en la empresa. Tocá un cliente para ver su historial.'}</div>
     <table><tr><th>Cliente</th><th>Vendedor</th><th>Usado</th><th>Estado</th></tr>
-    ${lista.map(c=>`<tr><td><b>${esc(c.nombre)}</b><br><small style="color:var(--muted)">${esc(c.tel)} · ${c.origen}</small></td><td>${c.vendedor}</td><td>${c.usado?`${esc(c.modeloUsado)}<br><small>${esc(c.patente)}</small>`:'<span class="pill p-mute">No</span>'}</td><td>${pillEstado(c.estado)}</td></tr>`).join('')}
+    ${lista.map(c=>`<tr style="cursor:pointer" title="Ver el historial del cliente" onclick="verCliCal('${c.id}')"><td><b style="color:var(--brand)">${esc(c.nombre)}</b><br><small style="color:var(--muted)">${esc(c.tel)} · ${c.origen}</small></td><td>${c.vendedor}</td><td>${c.usado?`${esc(c.modeloUsado)}<br><small>${esc(c.patente)}</small>`:'<span class="pill p-mute">No</span>'}</td><td>${pillEstado(c.estado)}</td></tr>`).join('')}
     </table></div>
   </div>`;
 },
