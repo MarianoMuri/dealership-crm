@@ -5,6 +5,7 @@ import { useAccion, useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
 import { clasePuntaje, esJefe, fecha } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Modal, Pill, Tabla, useAviso } from '../components/ui';
+import PerfilCliente from '../components/PerfilCliente';
 
 /** El cliente ya es de un vendedor: no se duplica. Recepción se lo da al mismo o elige otro, y vuelve a "Leads nuevos". */
 function VolvioAConsultar({ co, f, onListo }) {
@@ -109,6 +110,7 @@ export default function Clientes() {
   const [busqueda, setBusqueda] = useState('');
   const [estado, setEstado] = useState('');
   const [nuevo, setNuevo] = useState(false);
+  const [perfil, setPerfil] = useState(null);
   const opciones = useDatos('/api/clientes/opciones');
   const jefe = esJefe(usuario);
   const usuarios = useDatos(jefe ? '/api/usuarios' : null);
@@ -137,10 +139,10 @@ export default function Clientes() {
             <Tabla
               filas={datos?.clientes}
               vacio="No hay clientes con ese filtro."
-              onFila={(c) => navegar(`/clientes/${c.id}`)}
+              onFila={(c) => (c.derivado ? setPerfil(c.id) : navegar(`/clientes/${c.id}`))}
               columnas={[
                 { titulo: 'Cliente', render: (c) => <><b>{c.nombre}</b><div className="muted">{c.telefono}</div></> },
-                { titulo: 'Estado', render: (c) => <><Pill>{c.estado}</Pill>{c.asistente === 'ia' && <> <Pill clase="p-info">IA</Pill></>}{c.puntaje != null && <> <span className={`puntaje ${clasePuntaje(c.puntaje)}`} title="Puntaje del asistente">{c.puntaje}</span></>}</> },
+                { titulo: 'Estado', render: (c) => <>{c.derivado && <><span className="pill-derivado" title={`Ahora lo atiende ${c.derivado.a || 'otro vendedor'}. Solo lectura.`}>Dato derivado</span> </>}<Pill>{c.estado}</Pill>{c.asistente === 'ia' && <> <Pill clase="p-info">IA</Pill></>}{c.puntaje != null && <> <span className={`puntaje ${clasePuntaje(c.puntaje)}`} title="Puntaje del asistente">{c.puntaje}</span></>}</> },
                 { titulo: 'Usado', render: (c) => (c.tieneUsado ? <Pill clase="p-warn">{c.usadoPatente || 'Sin patente aún'}</Pill> : <span className="muted">No</span>) },
                 { titulo: 'Interés', campo: 'interes' },
                 { titulo: 'Vendedor', render: (c) => c.vendedor?.nombre || '—' },
@@ -152,6 +154,7 @@ export default function Clientes() {
           </>
         )}
       </div>
+      {perfil && <PerfilCliente clienteId={perfil} onCerrar={() => setPerfil(null)} />}
       {nuevo && (
         <NuevoCliente
           opciones={opciones.datos}

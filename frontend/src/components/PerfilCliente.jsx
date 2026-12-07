@@ -77,12 +77,17 @@ export default function PerfilCliente({ clienteId, onCerrar, conFicha = true }) 
   const avisar = useAviso();
   // Nada se modifica acá, pero el presupuesto se puede volver a imprimir o mandar: el vendedor, los de sus clientes; Gerencia, todos.
   const jefe = ['gerente', 'duenio'].includes(usuario?.rol);
-  const puedeEnviar = (p) => jefe || (usuario?.rol === 'vendedor' && p.actual);
+  const puedeEnviar = (p) => !datos?.soloLectura && (jefe || (usuario?.rol === 'vendedor' && p.actual));
   const enviar = (procesoId, pr, canal) => enviarPresupuestoPor(procesoId, pr, canal, avisar, recargar);
   return (
     <Modal titulo="Perfil del cliente" onCerrar={onCerrar} ancho={980}>
       {cargando && !datos && <Cargando />}
       <ErrorMsg error={error} />
+      {datos?.derivado && (
+        <div className="derivado-aviso">
+          <b>Dato derivado</b> · ahora lo atiende {datos.derivado.a || 'otro vendedor'} desde el {fecha(datos.derivado.en)}{datos.derivado.motivo ? ` (${datos.derivado.motivo.toLowerCase()})` : ''}. Podés ver todo el historial, pero no cargar nada.
+        </div>
+      )}
       {datos && (
         <div className="perfil">
           <div>
@@ -95,7 +100,7 @@ export default function PerfilCliente({ clienteId, onCerrar, conFicha = true }) 
             </div>
             <h4>Procesos comerciales</h4>
             {datos.procesos.map((p) => <Proceso key={p.id} p={p} abiertoInicial={p.actual} cliente={datos.cliente} onEnviar={puedeEnviar(p) ? enviar : null} />)}
-            {conFicha && <div className="acciones"><Link className="btn ghost" to={`/clientes/${datos.cliente.id}`}>Abrir la ficha para atenderlo</Link></div>}
+            {conFicha && !datos.soloLectura && <div className="acciones"><Link className="btn ghost" to={`/clientes/${datos.cliente.id}`}>Abrir la ficha para atenderlo</Link></div>}
           </div>
           <aside className="perfil-lado">
             <div className="perfil-lado-hd">Perfil del cliente</div>

@@ -24,6 +24,9 @@ router.get('/opciones', (_req, res) => res.json({ origenes: ORIGENES, estados: E
 
 router.get('/', conErrores(async (req, res) => {
   const where = { ...svc.alcance(req.user) };
+  // El vendedor también ve los "datos derivados" (los que tenía y pasaron a otro), solo para mirar.
+  const derivados = req.user.rol === 'vendedor' ? await svc.derivadosDe(req.user.id) : [];
+  if (derivados.length) { delete where.vendedorId; where[Op.and] = [{ [Op.or]: [{ vendedorId: req.user.id }, { id: derivados }] }]; }
   if (req.query.estado) where.estado = String(req.query.estado).split(',').filter((e) => ESTADOS_CLIENTE.includes(e));
   if (req.query.vendedorId && req.user.rol !== 'vendedor') where.vendedorId = Number(req.query.vendedorId);
   const q = String(req.query.q || '').trim();
@@ -37,7 +40,10 @@ router.get('/', conErrores(async (req, res) => {
   const { rows, count } = await Cliente.findAndCountAll({
     where, include: [conVendedor], order: [['updatedAt', 'DESC']], limit: limite, offset: (pagina - 1) * limite,
   });
-  res.json({ total: count, pagina, clientes: rows.map(vista) });
+  res.json({
+    total: count, pagina,
+    clientes: rows.map((c) => (req.user.rol === 'vendedor' && c.vendedorId !== req.user.id ? { ...vista(c), derivado: { a: c.vendedor?.nombre || null } } : vista(c))),
+  });
 }));
 
 router.post('/', requiereRol('recepcion', 'gerente', 'duenio'), conErrores(async (req, res) => {

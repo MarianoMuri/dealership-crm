@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- Dato derivado: si un cliente pasa a otro vendedor, el que lo tenía lo sigue viendo marcado como "Dato derivado" (en su lista y en el tablero) con todo el historial, pero sin poder cargar nada.
 - Cliente que vuelve a consultar: no se duplica. Recepción ve a qué vendedor pertenece apenas carga el celular, se lo da al mismo o a otro, y vuelve a ser un lead nuevo, con el mismo tratamiento (Ver coincidencia, Atender, demora de la atención) y la marca "Volvió a consultar". Si cambia de vendedor, Gerencia recibe el aviso.
 - Historial completo: cada paso del cliente queda registrado con quién lo hizo, desde quien lo recibió (Recepción, web, Instagram, Facebook o WhatsApp). Ahora también quedan: la documentación, las fotos del peritaje, cuando su usado entra al stock, los WhatsApp que le escribe el vendedor desde el CRM, cuando el cliente vuelve a escribir, los mensajes que no se pudieron entregar y la calificación del asistente.
 - Leads automáticos: el formulario de la web y los formularios de Instagram y Facebook (Meta Lead Ads) crean el cliente solo, con la consulta (campaña, conjunto, anuncio, producto y mensaje) a la vista en la ficha y en "Ver cliente". Nuevos orígenes Instagram y Facebook. Si el cliente ya tiene un proceso abierto, la consulta se suma a ese cliente.

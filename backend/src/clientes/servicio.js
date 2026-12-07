@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, Usuario, Cliente, Evento, Alerta, Auditoria, ORIGENES, MOTIVOS_NO_COMPRA } = require('../db');
+const { sequelize, Usuario, Cliente, Evento, Alerta, Auditoria, Derivacion, ORIGENES, MOTIVOS_NO_COMPRA } = require('../db');
 const { normalizarCelularAR } = require('../whatsapp/telefono');
 const { diaLocal } = require('../util/fechas');
 
@@ -19,6 +19,16 @@ function alcance(usuario) {
   if (usuario.rol === 'vendedor') return { vendedorId: usuario.id };
   if (VER_TODOS.includes(usuario.rol)) return {};
   return { id: -1 };
+}
+
+/** Clientes que el vendedor tuvo y pasaron a otro ("dato derivado"): solo para mirar. */
+async function derivadosDe(vendedorId) {
+  const filas = await Derivacion.findAll({ where: { deVendedorId: vendedorId }, attributes: ['clienteId'], raw: true });
+  return [...new Set(filas.map((f) => f.clienteId))];
+}
+function registrarDerivacion(c, deVendedorId, aVendedorId, actor, motivo, transaction) {
+  if (!deVendedorId || deVendedorId === aVendedorId) return null;
+  return Derivacion.create({ clienteId: c.id, deVendedorId, aVendedorId, autor: actor.nombre, motivo }, { transaction });
 }
 
 async function buscarVisible(usuario, id, opciones = {}) {
@@ -148,6 +158,7 @@ async function reconsulta(id, datos, actor) {
   const comentario = String(datos.comentario || '').trim().replace(/\.+$/, '').slice(0, 500);
   return sequelize.transaction(async (transaction) => {
     const estadoAntes = c.estado;
+    if (cambia) await registrarDerivacion(c, c.vendedorId, nuevo.id, actor, 'Volvió a consultar', transaction);
     await c.update({ ...cambiosDeLeadNuevo(c), vendedorId: nuevo.id, ...(interes ? { interes } : {}) }, { transaction });
     const quien = cambia ? `se lo dio a ${nuevo.nombre} (antes lo tenía ${anterior?.nombre || 'nadie'})` : `se lo dio de nuevo a ${nuevo.nombre}`;
     await Evento.create({
@@ -203,11 +214,14 @@ async function editar(id, datos, actor) {
     if (!v) throw new ErrorCliente('El vendedor elegido no existe o está inactivo.');
     cambios.vendedorId = v.id; cambios.asignadoEn = new Date();
     detalle.push(`reasignado a ${v.nombre}`);
+    cambios.deVendedorId = c.vendedorId;
   }
 
   if (!Object.keys(cambios).length) return c;
+  const { deVendedorId } = cambios; delete cambios.deVendedorId;
   await sequelize.transaction(async (transaction) => {
     await c.update(cambios, { transaction });
+    if (deVendedorId) await registrarDerivacion(c, deVendedorId, cambios.vendedorId, actor, 'Reasignado por Gerencia', transaction);
     if (detalle.length) {
       await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Datos: ${detalle.join(' · ')}` }, { transaction });
       await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Cliente editado', detalle: `${c.nombre}: ${detalle.join(' · ')}` }, { transaction });
@@ -360,7 +374,18 @@ async function tablero(vendedorId) {
   const ranking = activos.map((v) => ({ vendedorId: v.id, nombre: v.nombre, ventas: porId.get(v.id) || 0 }))
     .sort((a, b) => b.ventas - a.ventas || a.nombre.localeCompare(b.nombre));
 
+  // Datos derivados: clientes que tenía y pasaron a otro vendedor (últimos 30 días). Los puede mirar, no trabajar.
+  const derivs = await Derivacion.findAll({
+    where: { deVendedorId: vendedorId, createdAt: { [Op.gt]: new Date(ahora - 30 * 86400000) } },
+    include: [{ model: Cliente, attributes: ['id', 'nombre', 'vendedorId'], include: [{ model: Usuario, as: 'vendedor', attributes: ['nombre'] }] }],
+    order: [['createdAt', 'DESC']],
+  });
+  const vistos = new Set();
+  const datosDerivados = derivs.filter((d) => d.Cliente && d.Cliente.vendedorId !== vendedorId && !vistos.has(d.clienteId) && vistos.add(d.clienteId))
+    .map((d) => ({ id: d.Cliente.id, nombre: d.Cliente.nombre, a: d.Cliente.vendedor?.nombre || null, en: d.createdAt, motivo: d.motivo }));
+
   return {
+    datosDerivados,
     leadsNuevos: {
       cantidad: leads.length,
       demorados: grupo(leads.filter((c) => ahora - new Date(c.desde) > 3600 * 1000)),
@@ -448,7 +473,17 @@ async function procesosAnteriores(c, actor) {
  * (al vendedor, solo los ya cerrados), cada uno con sus datos y su historial de eventos.
  */
 async function perfil(id, actor) {
-  const c = await buscarVisible(actor, id, { include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }, { model: Evento }], order: [[Evento, 'createdAt', 'DESC'], [Evento, 'id', 'DESC']] });
+  const opc = { include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }, { model: Evento }], order: [[Evento, 'createdAt', 'DESC'], [Evento, 'id', 'DESC']] };
+  let c; let derivado = null;
+  try {
+    c = await buscarVisible(actor, id, opc);
+  } catch (err) {
+    // Dato derivado: el vendedor que lo tenía lo puede mirar, sin cargar nada.
+    const d = actor.rol === 'vendedor' ? await Derivacion.findOne({ where: { clienteId: id, deVendedorId: actor.id }, order: [['createdAt', 'DESC']] }) : null;
+    if (!d) throw err;
+    c = await Cliente.findByPk(id, opc);
+    derivado = { a: c.vendedor?.nombre || null, en: d.createdAt, motivo: d.motivo };
+  }
   const where = { id: { [Op.ne]: c.id } };
   if (c.telefonoNormalizado) where.telefonoNormalizado = c.telefonoNormalizado; else where.id = -1;
   if (actor.rol === 'vendedor') where.estado = { [Op.notIn]: ABIERTOS };
@@ -473,6 +508,7 @@ async function perfil(id, actor) {
   const g = await require('../gestiones/servicio').deCliente(procesos.map((p) => p.id));
   for (const p of procesos) Object.assign(p, { presupuestos: g.presupuestos[p.id], pruebas: g.pruebas[p.id], adjuntos: g.adjuntos[p.id] });
   return {
+    derivado, soloLectura: Boolean(derivado),
     cliente: { id: c.id, nombre: c.nombre, telefono: c.telefono, email: c.email },
     resumen: {
       procesos: procesos.length,
@@ -485,4 +521,4 @@ async function perfil(id, actor) {
   };
 }
 
-module.exports = { proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
+module.exports = { derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };

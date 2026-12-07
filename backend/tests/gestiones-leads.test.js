@@ -120,6 +120,21 @@ describe('historial: queda quién hizo cada paso', () => {
     expect((await get(dueno, '/api/tablero')).body.leadsNuevos.cantidad).toBe(0);
     expect(await Alerta.count({ where: { tipo: 'Cliente pasado a otro vendedor' } })).toBe(1);
 
+    // Dato derivado: el que lo tenía lo sigue viendo, pero no puede cargar nada
+    const pd = await get(dueno, `/api/clientes/${id}/perfil`);
+    expect(pd.status).toBe(200);
+    expect(pd.body).toMatchObject({ soloLectura: true, derivado: { a: otro.u.nombre, motivo: 'Volvió a consultar' } });
+    expect(pd.body.procesos[0].eventos.length).toBeGreaterThan(2);
+    expect((await post(dueno, `/api/clientes/${id}/seguimientos`, { tipo: 'LLAMADO', detalle: 'Intento cargar algo.', proximoContacto: new Date(Date.now() + 86400000).toISOString() })).status).toBe(404);
+    expect((await post(dueno, `/api/clientes/${id}/presupuestos`, { unidadTipo: '0km', items: [{ unidad: 'X', precio: 1 }] })).status).toBe(404);
+    expect((await get(dueno, `/api/clientes/${id}`)).status).toBe(404);
+    const lista = await get(dueno, '/api/clientes');
+    expect(lista.body.clientes.find((x) => x.id === id)).toMatchObject({ derivado: { a: otro.u.nombre } });
+    expect((await get(dueno, '/api/tablero')).body.datosDerivados).toEqual([expect.objectContaining({ id, a: otro.u.nombre })]);
+    expect((await get(otro, `/api/clientes/${id}/perfil`)).body.soloLectura).toBe(false);
+    const tercero = await crearUsuario('vendedor', 'Pedro Sosa');
+    expect((await get(tercero, `/api/clientes/${id}/perfil`)).status).toBe(404); // nadie más
+
     // Al atenderlo sale de "Leads nuevos"
     await post(otro, `/api/clientes/${id}/seguimientos`, { tipo: 'LLAMADO', detalle: 'Le pasé precio de la Tracker.', proximoContacto: new Date(Date.now() + 86400000).toISOString() });
     expect((await get(otro, '/api/tablero')).body.leadsNuevos.cantidad).toBe(0);

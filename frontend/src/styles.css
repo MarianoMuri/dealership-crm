@@ -167,3 +167,6 @@ textarea{min-height:70px;resize:vertical}
 .coincide{background:#fff6e0;border:1px solid #f0c36d;border-radius:8px;padding:12px 14px;margin:8px 0}
 .coincide p{margin:0 0 6px}
 .pill-reconsulta{background:#fff3cd;color:#7a5a00;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600}
+.pill-derivado{background:#ede3f6;color:#5b2d82;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600}
+.derivado-aviso{background:#ede3f6;border:1px solid #c9b2de;color:#3d1f58;border-radius:8px;padding:10px 14px;margin-bottom:12px}
+.lista-simple{list-style:none;padding:0;margin:0}.lista-simple li{padding:7px 0;border-bottom:1px solid var(--line)}

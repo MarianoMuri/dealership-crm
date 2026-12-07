@@ -110,6 +110,26 @@ function Grupo({ titulo, grupo, vacio, conFecha, leads, alerta }) {
 }
 
 /** Tablero del vendedor. Gerente y Dueño eligen de qué vendedor verlo. */
+/** Clientes que tenía y pasaron a otro vendedor: los puede mirar, no trabajar. */
+function DatosDerivados({ lista }) {
+  const [perfil, setPerfil] = useState(null);
+  return (
+    <div className="card">
+      <h3>Datos derivados ({lista.length})</h3>
+      <p className="muted">Clientes que tenías y ahora atiende otro vendedor (últimos 30 días). Podés ver su historial, pero no cargar nada.</p>
+      <ul className="lista-simple">
+        {lista.map((d) => (
+          <li key={d.id}>
+            <span className="pill-derivado">Dato derivado</span> <b>{d.nombre}</b> → {d.a || 'otro vendedor'} <span className="muted">· {fechaHora(d.en)}{d.motivo ? ` · ${d.motivo.toLowerCase()}` : ''}</span>
+            {' '}<button type="button" className="btn sm ghost" onClick={() => setPerfil(d.id)}>Ver cliente</button>
+          </li>
+        ))}
+      </ul>
+      {perfil && <PerfilCliente clienteId={perfil} onCerrar={() => setPerfil(null)} />}
+    </div>
+  );
+}
+
 export default function Tablero() {
   const { usuario } = useSesion();
   const vendedor = usuario.rol === 'vendedor';
@@ -156,6 +176,7 @@ export default function Tablero() {
               <Grupo titulo="Próximos días" grupo={datos.enSeguimiento.proximosDias} vacio="Sin seguimientos agendados." conFecha />
             </div>
           </div>
+          {datos.datosDerivados?.length > 0 && <DatosDerivados lista={datos.datosDerivados} />}
           <div className="card">
             <h3>Ranking de ventas</h3>
             <ol>{datos.ranking.map((r) => <li key={r.vendedorId}>{r.nombre} — {r.ventas}</li>)}</ol>
