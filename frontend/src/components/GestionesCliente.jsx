@@ -47,6 +47,16 @@ export function imprimirPresupuesto(p, cliente, ventana = null) {
   w.document.close();
 }
 
+/** Manda un presupuesto ya hecho: WhatsApp abre el chat con el texto listo; el mail lo manda el sistema. */
+export async function enviarPresupuestoPor(clienteId, p, canal, avisar, despues) {
+  const v = canal === 'whatsapp' ? window.open('', '_blank') : null; // con el clic, si no el navegador la bloquea
+  try {
+    const r = await api(`/api/clientes/${clienteId}/presupuestos/${p.id}/enviar`, { method: 'POST', body: { canal } });
+    if (v) v.location.href = r.link; else avisar(`Presupuesto ${p.numero} enviado por mail.`);
+    despues?.();
+  } catch (e) { v?.close(); avisar(e.message); }
+}
+
 /** Listas de solo lectura (las usa también "Ver cliente"). */
 export function ListaGestiones({ presupuestos = [], pruebas = [], adjuntos = [], cliente, onCerrarPrueba, onEnviar }) {
   if (!presupuestos.length && !pruebas.length && !adjuntos.length) return <p className="muted">Sin presupuestos, pruebas de manejo ni archivos.</p>;
@@ -69,7 +79,7 @@ export function ListaGestiones({ presupuestos = [], pruebas = [], adjuntos = [],
           {p.observaciones && <div className="muted presu-cond">{p.observaciones}</div>}
           {cliente && (
             <div className="acciones-chicas">
-              <button type="button" className="btn sm ghost" onClick={() => imprimirPresupuesto(p, cliente)}>Imprimir / PDF</button>
+              <button type="button" className="btn sm ghost" onClick={() => { imprimirPresupuesto(p, cliente); if (onEnviar) api(`/api/clientes/${cliente.id}/presupuestos/${p.id}/enviar`, { method: 'POST', body: { canal: 'imprimir' } }).catch(() => {}); }}>Imprimir / PDF</button>
               {onEnviar && <button type="button" className="btn sm ghost" onClick={() => onEnviar(p, 'whatsapp')}>WhatsApp</button>}
               {onEnviar && <button type="button" className="btn sm ghost" onClick={() => onEnviar(p, 'email')}>Email</button>}
             </div>
@@ -328,14 +338,7 @@ export default function GestionesCliente({ cliente, puedeCargar, avisar, onCambi
   const { datos, error, recargar } = useDatos(`/api/clientes/${cliente.id}/gestiones`);
   const [modal, setModal] = useState(null);
   const listo = (t) => (r) => { setModal(null); avisar(r?.avisos?.length ? `${t} ${r.avisos.join(' · ')}.` : t); recargar(); onCambio?.(); };
-  const enviarPres = async (p, canal) => {
-    const v = canal === 'whatsapp' ? window.open('', '_blank') : null;
-    try {
-      const r = await api(`/api/clientes/${cliente.id}/presupuestos/${p.id}/enviar`, { method: 'POST', body: { canal } });
-      if (v) v.location.href = r.link; else avisar(`Presupuesto ${p.numero} enviado por mail.`);
-      recargar(); onCambio?.();
-    } catch (e) { v?.close(); avisar(e.message); }
-  };
+  const enviarPres = (p, canal) => enviarPresupuestoPor(cliente.id, p, canal, avisar, () => { recargar(); onCambio?.(); });
   return (
     <div className="card">
       <h3>Presupuestos, pruebas y archivos</h3>
