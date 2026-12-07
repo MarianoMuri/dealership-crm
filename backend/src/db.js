@@ -63,6 +63,7 @@ const Pago = sequelize.define('Pago', {
   pagador: { type: DataTypes.STRING },
   pagaTercero: { type: DataTypes.BOOLEAN, defaultValue: false },
   registradoPor: { type: DataTypes.STRING, allowNull: false },
+  observaciones: { type: DataTypes.TEXT },
 }, { tableName: 'pagos' });
 
 // Cada WhatsApp que sale o entra. Funciona como cola: se crea "pendiente" en la misma

@@ -8,6 +8,7 @@ export const SECCIONES = [
   { ruta: '/peritajes', titulo: 'Peritajes', roles: ['usados', 'gerente', 'duenio', 'vendedor'] },
   { ruta: '/asistente', titulo: 'Asistente IA', roles: ['gerente', 'duenio'] },
   { ruta: '/caja', titulo: 'Caja', roles: ['caja', 'admin', 'gerente', 'duenio'] },
+  { ruta: '/pagos', titulo: 'Reservas y pagos', roles: ['vendedor', 'caja', 'admin', 'gerente', 'duenio'] },
   { ruta: '/financiacion', titulo: 'Financiación', roles: ['gerente', 'duenio'] },
   { ruta: '/comisiones', titulo: 'Comisiones', roles: ['vendedor', 'gerente', 'duenio'] },
   { ruta: '/auditoria', titulo: 'Historial', roles: ['gerente', 'duenio'] },

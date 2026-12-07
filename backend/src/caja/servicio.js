@@ -1,3 +1,4 @@
+const { Op } = require('sequelize');
 const {
   sequelize, Usuario, Cliente, Evento, Pago, Unidad, Usado, Descuento, Alerta, Auditoria,
 } = require('../db');
@@ -83,6 +84,7 @@ async function registrarPago(datos, actor, { exceptuarTercero = false } = {}) {
       recibo: `TMP-${Date.now()}-${Math.random().toString(36).slice(2)}`, concepto, monto, medio: String(medio).trim(),
       unidad: unidadTxt, unidadTipo: actual.tipo, unidadId: actual.unidad.id,
       pagador: pagadorFinal, pagaTercero, registradoPor: actor.nombre, clienteId: cliente.id,
+      observaciones: String(datos.observaciones || '').trim().slice(0, 1990) || null,
     }, { transaction });
     await pago.update({ recibo: numeroRecibo(pago.id) }, { transaction });
 
@@ -206,7 +208,37 @@ async function enviarEstadoCuenta(clienteId, actor) {
   });
 }
 
-module.exports = {
+/**
+ * Reservas y pagos por cliente: cada cliente con sus pagos (fecha, monto, concepto, medio, quién pagó, observaciones).
+ * El vendedor ve solo sus clientes; Dueño, Gerencia, Caja y Administración ven todos.
+ */
+const VEN_PAGOS = ['vendedor', 'duenio', 'gerente', 'caja', 'admin'];
+async function pagosPorCliente(actor, filtros = {}) {
+  if (!VEN_PAGOS.includes(actor.rol)) throw new ErrorCaja('Tu rol no ve los pagos.', 403);
+  const whereCliente = actor.rol === 'vendedor' ? { vendedorId: actor.id } : {};
+  const q = String(filtros.q || '').trim().replace(/[%_\\]/g, '');
+  if (q) whereCliente.nombre = { [sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like]: `%${q}%` };
+  const pagos = await Pago.findAll({
+    include: [{ model: Cliente, where: whereCliente, required: true, attributes: ['id', 'nombre', 'estado', 'vendedorId'], include: [{ model: Usuario, as: 'vendedor', attributes: ['nombre'] }] }],
+    order: [['createdAt', 'ASC'], ['id', 'ASC']], limit: 5000,
+  });
+  const porCliente = new Map();
+  for (const p of pagos) {
+    const c = p.Cliente;
+    if (!porCliente.has(c.id)) porCliente.set(c.id, { id: c.id, nombre: c.nombre, estado: c.estado, vendedor: c.vendedor?.nombre || null, total: 0, ultimo: null, pagos: [] });
+    const g = porCliente.get(c.id);
+    const monto = Number(p.monto);
+    g.total += monto;
+    g.ultimo = p.createdAt;
+    g.pagos.push({
+      id: p.id, recibo: p.recibo, fecha: p.createdAt, concepto: p.concepto, monto, medio: p.medio, unidad: p.unidad,
+      pagador: p.pagador, pagaTercero: p.pagaTercero, observaciones: p.observaciones, registradoPor: p.registradoPor,
+    });
+  }
+  return [...porCliente.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+module.exports = { pagosPorCliente,
   ErrorCaja, CONCEPTOS, unidadDelCliente, registrarPago, liberarReserva,
   pedirDescuento, resolverDescuento, estadoCuenta, enviarEstadoCuenta, describir,
 };

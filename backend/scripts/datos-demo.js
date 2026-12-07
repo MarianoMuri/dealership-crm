@@ -93,7 +93,7 @@ const USUARIOS = [
   await clientes.seguimiento(c3.id, { tipo: 'LLAMADO', detalle: 'Confirmó que compra el sedán LT, viene a señar.', proximaAccion: 'Señar en Caja', proximoContacto: manana }, await vend(c3));
   await clientes.informarVenta(c3.id, { unidad: 'Sedán 1.6 LT blanco' }, await vend(c3));
   // Seña en Caja: reserva el 0km y le avisa al cliente por WhatsApp (simulado sin credenciales de Meta).
-  await caja.registrarPago({ clienteId: c3.id, concepto: 'Seña', monto: 2000000, medio: 'Transferencia', unidadTipo: '0km', unidadId: ceroKm[0].id }, u.caja);
+  await caja.registrarPago({ clienteId: c3.id, concepto: 'Seña', monto: 2000000, medio: 'Transferencia', unidadTipo: '0km', unidadId: ceroKm[0].id, observaciones: 'Transfirió desde su cuenta del Banco Nación. Saldo con crédito prendario.' }, u.caja);
   await clientes.seguimiento(c2.id, { tipo: 'WHATSAPP', detalle: 'Pidió financiación para la pick-up, le paso opciones.', proximaAccion: 'Enviar simulación de crédito', proximoContacto: manana }, await vend(c2));
 
   // Cliente que vuelve: el primer vendedor lo cerró como "no compró"; ahora lo atiende otro, que ve todo el historial.

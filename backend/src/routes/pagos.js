@@ -23,6 +23,16 @@ router.post('/', requiereRol('caja'), async (req, res) => {
   }
 });
 
+/** Reservas y pagos agrupados por cliente: el vendedor ve los suyos; Dueño, Gerencia, Caja y Administración, todos. */
+router.get('/por-cliente', async (req, res) => {
+  try {
+    return res.json({ clientes: await caja.pagosPorCliente(req.user, req.query) });
+  } catch (err) {
+    if (err instanceof caja.ErrorCaja) return res.status(err.status).json({ error: err.message });
+    throw err;
+  }
+});
+
 /** Estado del aviso de un pago (para mostrar en la ficha: enviado / entregado / leído / fallido). */
 router.get('/:id/whatsapp', requiereRol('caja', 'admin', 'gerente', 'duenio'), async (req, res) => {
   const mensajes = await MensajeWA.findAll({ where: { pagoId: req.params.id }, order: [['createdAt', 'ASC']] });
