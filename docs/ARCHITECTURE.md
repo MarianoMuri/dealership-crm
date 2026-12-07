@@ -391,7 +391,7 @@ El vendedor ve la toma final de los peritajes de sus clientes (no la guía ni la
 El formulario de la web (`POST /webhooks/leads/web`, con la clave `LEADS_WEB_TOKEN` en `X-Leads-Token`) y los formularios de Instagram y Facebook (Meta Lead Ads, `/webhooks/leads/meta`, firma HMAC y lectura del lead con el token de la página) crean el cliente con origen Web, Instagram o Facebook y guardan la consulta: campaña, conjunto, anuncio, formulario, producto y mensaje. Si el celular ya tiene un proceso abierto, la consulta se suma a ese cliente y no se reasigna. Meta puede reenviar el aviso: cada lead se procesa una sola vez.
 
 ### 53. El presupuesto no inventa precios ni tomas
-El precio sale del stock (si la unidad no está en stock, se carga a mano y queda marcado). La toma del usado no puede superar la que cotizó Gerencia en el peritaje, y si el vendedor pone bonificación, Gerencia recibe una alerta. Los presupuestos no se editan: si cambia algo, se hace otro.
+El precio sale del stock (si la unidad no está en stock, se carga a mano y queda marcado). La toma del usado no puede superar la que cotizó Gerencia en el peritaje, y el vendedor no puede poner bonificación: se presupuesta a precio de lista (ver 59). Los presupuestos no se editan: si cambia algo, se hace otro.
 
 ### 54. Prueba de manejo con registro verificado, y archivos con link firmado
 La prueba agendada va al calendario del vendedor; para darla por realizada hay que marcar que se verificó el registro de conducir. Los archivos del cliente solo pueden ser PDF o imágenes (se revisan los primeros bytes, no la extensión) y se abren con links firmados que vencen solos, igual que las fotos.

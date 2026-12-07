@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Agregado
+- Presupuestos sin bonificación: el vendedor presupuesta a precio de lista; el precio final lo ponen Gerencia o el Dueño al cerrar el negocio.
 - Precio final de la operación: el vendedor ya no pide descuentos. Con la unidad reservada, Gerencia o el Dueño ponen el precio final desde el estado de cuenta; lo toman el estado de cuenta y la factura, y queda en el historial.
 - "Vendidos" en el tablero se despliega por mes igual que "No vendidos" (con la unidad y el estado de cada venta y cálculo entre fechas). "Próximos a ser vendidos" se despliega como "Oportunidades en seguimiento": atrasados, para hoy y para los próximos días, y ya no se mezcla con los seguimientos.
 - "No vendidos" en el tablero, como en Tecnom: al tocarlo se despliega por mes; cada cliente muestra sus datos, el motivo, el último evento y el historial completo. Con "Cálculo entre fechas". Para Recepción y Gerencia, la suma de todos los vendedores.

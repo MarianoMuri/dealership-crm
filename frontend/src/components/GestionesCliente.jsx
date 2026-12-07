@@ -33,13 +33,14 @@ export function imprimirPresupuesto(p, cliente, ventana = null) {
   const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const w = ventana || window.open('', '_blank', 'width=900,height=900');
   if (!w) return;
-  const filas = p.items.map((i) => `<tr><td>${esc(i.unidad)}</td><td>${esc(pesos(i.precio))}</td><td>${i.bonificacion ? `− ${esc(pesos(i.bonificacion))}` : '—'}</td>${p.tomaUsado ? `<td>− ${esc(pesos(p.tomaUsado))}</td>` : ''}<td><b>${esc(pesos(i.aPagar))}</b></td>${p.anticipo ? `<td>${esc(pesos(i.saldo))}</td>` : ''}</tr>`).join('');
+  const conBonif = p.items.some((i) => i.bonificacion); // presupuestos viejos
+  const filas = p.items.map((i) => `<tr><td>${esc(i.unidad)}</td><td>${esc(pesos(i.precio))}</td>${conBonif ? `<td>${i.bonificacion ? `− ${esc(pesos(i.bonificacion))}` : '—'}</td>` : ''}${p.tomaUsado ? `<td>− ${esc(pesos(p.tomaUsado))}</td>` : ''}<td><b>${esc(pesos(i.aPagar))}</b></td>${p.anticipo ? `<td>${esc(pesos(i.saldo))}</td>` : ''}</tr>`).join('');
   w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Presupuesto ${esc(p.numero)}</title>
   <style>body{font-family:system-ui,sans-serif;margin:40px;color:#111}h1{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left}th{background:#f3f3f3}.m{color:#666}.c{white-space:pre-wrap}</style></head><body>
   <h1>Presupuesto ${esc(p.numero)}</h1><div class="m">${esc(fecha(p.createdAt))} · Válido hasta ${esc(fecha(`${p.validoHasta}T12:00:00`))} · Vendedor: ${esc(p.autor)}</div>
   <p><b>Cliente:</b> ${esc(cliente.nombre)} · ${esc(cliente.telefono || '')}${cliente.email ? ` · ${esc(cliente.email)}` : ''}</p>
   <p><b>Tipo:</b> ${esc(p.unidadTipo)}${p.formaPago ? ` · <b>Operación:</b> ${esc(p.formaPago)}` : ''}</p>
-  <table><tr><th>Unidad</th><th>Precio</th><th>Bonificación</th>${p.tomaUsado ? '<th>Toma de su usado</th>' : ''}<th>A pagar</th>${p.anticipo ? `<th>Saldo (anticipo ${esc(pesos(p.anticipo))})</th>` : ''}</tr>${filas}</table>
+  <table><tr><th>Unidad</th><th>Precio</th>${conBonif ? '<th>Bonificación</th>' : ''}${p.tomaUsado ? '<th>Toma de su usado</th>' : ''}<th>A pagar</th>${p.anticipo ? `<th>Saldo (anticipo ${esc(pesos(p.anticipo))})</th>` : ''}</tr>${filas}</table>
   ${p.usadoCliente ? `<p><b>Unidad actual:</b> ${esc(descUsado(p.usadoCliente))} · ${p.usadoCliente.permuta ? 'Permuta' : 'No permuta'}${p.usadoCliente.otros ? ` · ${esc(p.usadoCliente.otros)}` : ''}</p>` : ''}
   ${p.observaciones ? `<p><b>Condiciones comerciales:</b></p><div class="c">${esc(p.observaciones)}</div>` : ''}
   <p class="m">Precios sujetos a disponibilidad de la unidad.${p.tomaUsado ? ' La toma del usado queda sujeta a la revisión final del vehículo.' : ''}</p>
@@ -128,7 +129,7 @@ function ElegirUnidades({ tipo, items, setItems }) {
   const [filtro, setFiltro] = useState('');
   const unidades = (stock.datos?.unidades || []).filter((u) => describirUnidad(u).toLowerCase().includes(filtro.toLowerCase()));
   const elegida = (id) => items.find((i) => i.unidadId === id);
-  const alternar = (u) => setItems(elegida(u.id) ? items.filter((i) => i.unidadId !== u.id) : [...items, { unidadId: u.id, unidad: describirUnidad(u), precio: Number(u.precio), bonificacion: '' }]);
+  const alternar = (u) => setItems(elegida(u.id) ? items.filter((i) => i.unidadId !== u.id) : [...items, { unidadId: u.id, unidad: describirUnidad(u), precio: Number(u.precio) }]);
   const cambiar = (idx, k, v) => setItems(items.map((it, i) => (i === idx ? { ...it, [k]: v } : it)));
   return (
     <div className="presu-unidades">
@@ -149,23 +150,22 @@ function ElegirUnidades({ tipo, items, setItems }) {
       {items.length === 0 && <div className="presu-vacio">Seleccioná al menos una unidad para presupuestar</div>}
       {items.length > 0 && (
         <table className="presu-tabla">
-          <thead><tr><th>Unidad</th><th>Precio</th><th>Bonificación</th><th aria-label="Quitar" /></tr></thead>
+          <thead><tr><th>Unidad</th><th>Precio de lista</th><th aria-label="Quitar" /></tr></thead>
           <tbody>
             {items.map((it, idx) => (
               <tr key={it.unidadId || `m${idx}`}>
                 <td>{it.unidadId ? it.unidad : <input value={it.unidad} onChange={(e) => cambiar(idx, 'unidad', e.target.value)} placeholder={tipo === 'Plan de Ahorro' ? 'Plan y modelo' : 'Modelo, versión, año'} required aria-label="Unidad" />}</td>
                 <td>{it.unidadId ? pesos(it.precio) : <input type="number" min="1" value={it.precio} onChange={(e) => cambiar(idx, 'precio', e.target.value)} required aria-label="Precio" />}</td>
-                <td><input type="number" min="0" value={it.bonificacion} onChange={(e) => cambiar(idx, 'bonificacion', e.target.value)} aria-label={`Bonificación ${it.unidad}`} /></td>
                 <td><button type="button" className="btn sm ghost" onClick={() => setItems(items.filter((_, i) => i !== idx))} aria-label="Quitar">✕</button></td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <button type="button" className="btn sm ghost" onClick={() => setItems([...items, { unidadId: null, unidad: '', precio: '', bonificacion: '' }])}>
+      <button type="button" className="btn sm ghost" onClick={() => setItems([...items, { unidadId: null, unidad: '', precio: '' }])}>
         + {tipo === 'Plan de Ahorro' ? 'Agregar plan' : 'Agregar una que no está en stock'}
       </button>
-      {items.some((i) => n(i.bonificacion)) && <p className="muted">Con bonificación, Gerencia recibe un aviso.</p>}
+      <p className="muted">Se presupuesta a precio de lista. El precio final lo ponen Gerencia o el Dueño al cerrar el negocio.</p>
       <ErrorMsg error={stock.error} />
     </div>
   );
@@ -194,7 +194,7 @@ function NuevoPresupuesto({ cliente, onCerrar, onListo }) {
         method: 'POST',
         body: {
           unidadTipo: tipo, tipoOperacion: f.tipoOperacion || undefined, condiciones: f.condiciones, anticipo: f.anticipo, validoHasta: f.validoHasta,
-          items: items.map((i) => ({ unidadId: i.unidadId || undefined, unidad: i.unidad, precio: i.precio, bonificacion: i.bonificacion })),
+          items: items.map((i) => ({ unidadId: i.unidadId || undefined, unidad: i.unidad, precio: i.precio })),
           usadoCliente: sinUsado ? null : { marca: u.marca, modelo: u.modelo, anio: u.anio || null, km: u.km === '' ? null : u.km, dominio: u.dominio, permuta: u.permuta, otros: u.otros },
           tomaUsado: toma,
         },
@@ -267,7 +267,7 @@ function NuevoPresupuesto({ cliente, onCerrar, onListo }) {
       {items.length > 0 && (
         <div className="total-presupuesto">
           {items.map((i, idx) => {
-            const aPagar = n(i.precio) - n(i.bonificacion) - toma;
+            const aPagar = n(i.precio) - toma;
             return <div key={i.unidadId || `t${idx}`}>{i.unidad || 'Unidad'}: a pagar <b>{pesos(aPagar)}</b>{n(f.anticipo) ? <> · saldo <b>{pesos(aPagar - n(f.anticipo))}</b></> : null}</div>;
           })}
         </div>
