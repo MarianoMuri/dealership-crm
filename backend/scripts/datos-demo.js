@@ -105,6 +105,13 @@ const USUARIOS = [
   await clientes.seguimiento(d2.id, { tipo: 'WHATSAPP', detalle: 'Volvió a consultar, ahora por la SUV. Le mando fotos y precio.', proximaAccion: 'Realizar seguimiento', proximoContacto: manana }, await vend(d2));
   // Un seguimiento que quedó vencido, para ver los atrasados en el calendario.
   await Cliente.update({ proximoContacto: new Date(Date.now() - 3 * 24 * 3600 * 1000) }, { where: { id: d2.id } });
+  // Lead nuevo que ya había consultado antes con otro vendedor: "Ver coincidencia" muestra esa gestión.
+  const v1 = await alta({ nombre: 'Víctor Guardiola', telefono: '291 642 3853', interes: 'Pick-up 4x4', tieneUsado: false, origen: 'Salón' });
+  await clientes.seguimiento(v1.id, { tipo: 'VISITA', detalle: 'Vino al salón, le coticé la pick-up. Lo piensa con la familia.', proximaAccion: 'Llamar', proximoContacto: manana }, await vend(v1));
+  await clientes.noCompro(v1.id, { motivo: 'Compró en otra agencia', comentario: 'Consiguió mejor precio en otra agencia.' }, await vend(v1));
+  const otroV = (await Usuario.findAll({ where: { rol: 'vendedor' } })).find((x) => x.id !== v1.vendedorId);
+  await clientes.crear({ nombre: 'Víctor Guardiola', telefono: '291 642 3853', interes: 'Pick-up 4x4', tieneUsado: false, origen: 'Salón', vendedorId: otroV.id }, u.gerente);
+
   // Un lead que lleva más de una hora sin atender: aparece en "Demorados en la atención".
   await Cliente.update({ asignadoEn: new Date(Date.now() - 2 * 3600 * 1000) }, { where: { nombre: 'Ramiro Díaz' } });
 

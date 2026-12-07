@@ -229,12 +229,24 @@ async function informarVenta(id, datos, actor) {
 async function tablero(vendedorId) {
   const clientes = await Cliente.findAll({
     where: { vendedorId }, order: [['proximoContacto', 'ASC'], ['asignadoEn', 'ASC']],
-    attributes: ['id', 'nombre', 'telefono', 'email', 'origen', 'estado', 'tieneUsado', 'usadoPatente', 'usadoModelo', 'asignadoEn', 'proximoContacto', 'proximaAccion', 'interes', 'interesTipo'],
+    attributes: ['id', 'nombre', 'telefono', 'telefonoNormalizado', 'email', 'origen', 'estado', 'tieneUsado', 'usadoPatente', 'usadoModelo', 'asignadoEn', 'proximoContacto', 'proximaAccion', 'interes', 'interesTipo'],
   });
   const ahora = Date.now();
   const hoy = diaLocal();
-  const leads = clientes.filter((c) => c.estado === 'Lead nuevo');
-  const seg = clientes.filter((c) => ['En seguimiento', 'Próximo a vender'].includes(c.estado));
+  // Los leads que ya tuvieron gestiones cerradas con el mismo celular se marcan (las ve con "Ver coincidencia").
+  const leadsBase = clientes.filter((c) => c.estado === 'Lead nuevo');
+  const tels = leadsBase.map((c) => c.telefonoNormalizado).filter(Boolean);
+  const previos = tels.length ? await Cliente.findAll({
+    where: { telefonoNormalizado: tels, estado: { [Op.notIn]: ABIERTOS } },
+    attributes: ['id', 'telefonoNormalizado'], raw: true,
+  }) : [];
+  const leads = leadsBase.map((c) => {
+    const j = c.toJSON();
+    delete j.telefonoNormalizado;
+    j.gestionesAnteriores = previos.filter((x) => x.telefonoNormalizado === c.telefonoNormalizado && x.id !== c.id).length;
+    return j;
+  });
+  const seg = clientes.filter((c) => ['En seguimiento', 'Próximo a vender'].includes(c.estado)).map((c) => { const j = c.toJSON(); delete j.telefonoNormalizado; return j; });
   const grupo = (lista) => ({ cantidad: lista.length, clientes: lista });
 
   const ventas = await Cliente.findAll({

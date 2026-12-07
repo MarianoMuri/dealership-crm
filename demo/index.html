@@ -126,6 +126,8 @@ const S = {
     {id:'C8',nombre:'Silvia Moreno',tel:'291 455-9031',origen:'Salón',vendedor:'Juan Pérez',usado:true,patente:'AA 870 GT',modeloUsado:'Clio 2012',estado:'Perdido',fecha:'2026-10-29',cierre:'2026-11-03',motivo:'Postergó la compra',
      eventos:[{fecha:'29/10/2026 10:00',desc:'Alta de la oportunidad (Salón)',quien:'Recepción'},{fecha:'30/10/2026 11:20',desc:'LLAMADO – Solo averigua precios de la Cronos. Le paso lista y cotización de su Clio.',quien:'Juan Pérez'},{fecha:'03/11/2026 17:05',desc:'No compró · Postergó la compra · Vuelve a fin de año.',quien:'Juan Pérez'}]},
     {id:'C9',nombre:'Federico Luna',tel:'291 420-1188',origen:'WhatsApp',vendedor:'Lucas Gómez',usado:false,patente:'',modeloUsado:'',estado:'Lead nuevo',fecha:'2026-11-13',asignado:'2026-11-13T17:30'},
+    {id:'C16',nombre:'Mónica Herrera',tel:'291 437-6620',origen:'Web',vendedor:'Juan Pérez',usado:true,patente:'AB 341 RT',modeloUsado:'Palio 2015',estado:'Perdido',fecha:'2026-09-02',cierre:'2026-09-20',motivo:'Compró en otra agencia',
+     eventos:[{fecha:'02/09/2026 09:15',desc:'Alta de la oportunidad (Web)',quien:'Sistema'},{fecha:'03/09/2026 12:40',desc:'LLAMADO – Le coticé el Argo con su Palio en parte de pago.',quien:'Juan Pérez'},{fecha:'20/09/2026 18:10',desc:'No compró · Compró en otra agencia · Le dieron más por el Palio.',quien:'Juan Pérez'}]},
     {id:'C10',nombre:'Mónica Herrera',tel:'291 437-6620',origen:'Salón',vendedor:'Lucas Gómez',usado:true,patente:'AB 341 RT',modeloUsado:'Palio 2015',estado:'Lead nuevo',fecha:'2026-11-13',asignado:'2026-11-13T21:40'},
     {id:'C11',nombre:'Gabriel Torres',tel:'291 410-3345',origen:'Web',vendedor:'Lucas Gómez',usado:false,patente:'',modeloUsado:'',estado:'Consulta',fecha:'2026-11-02',prox:'2026-11-10',proxHora:'11:00'},
     {id:'C12',nombre:'Natalia Ruiz',tel:'291 481-2276',origen:'Salón',vendedor:'Lucas Gómez',usado:true,patente:'AC 778 LP',modeloUsado:'Ka 2017',estado:'Consulta',fecha:'2026-11-06',prox:'2026-11-13',proxHora:'17:00',proxDetalle:'Pasar cotización con su Ka'},
@@ -238,6 +240,20 @@ function calcularAlertas(){
 }
 function vendDeUsado(u){const t=S.tasaciones.find(t=>t.patente===u.patente);return t?cli(t.cliente).vendedor:'—';}
 
+// Gestiones anteriores (cerradas) del mismo celular.
+function previas(c){return S.clientes.filter(x=>x.tel===c.tel&&x.id!==c.id&&['Perdido','Entregado','Vendido'].includes(x.estado));}
+// Antes de atender un lead: ¿ya tuvo gestiones? Desde acá se entra a atenderlo.
+function verCoincidencia(id){
+ const c=cli(id),ant=previas(c);
+ const lista=l=>l.slice().reverse().map(x=>`<div style="border-left:3px solid var(--line);padding:3px 0 7px 10px;margin-bottom:5px"><div style="font-size:11.5px;color:var(--muted)">${esc(x.fecha)} · ${esc(x.quien)}</div>${esc(x.desc)}</div>`).join('');
+ $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:720px"><div class="hd">Coincidencias<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div><div style="padding:16px 18px">
+  <div style="display:flex;gap:16px;align-items:center;background:#f4f5f7;border:1px solid var(--line);border-radius:8px;padding:14px 16px"><div style="font-size:42px">👤</div><div><b>Nombre:</b> ${esc(c.nombre.toUpperCase())}<br><b>Email:</b> ${esc(c.email||'')}<br><b>Tel:</b> ${esc(c.tel)}</div></div>
+  ${ant.length?`<h3 style="margin:16px 0 4px">Gestiones anteriores (${ant.length})</h3><div class="hint" style="margin-bottom:8px">El cliente ya había consultado. Tocá cada gestión para ver qué pasó.</div>
+   ${ant.map(a=>`<details style="border:1px solid var(--line);border-top:4px solid ${a.estado==='Perdido'?'#d9534f':'#5cb85c'};border-radius:8px;margin-bottom:8px"><summary style="cursor:pointer;padding:10px 12px;background:#fafbfc"><b>${a.estado==='Perdido'?'Fecha de cierre '+fmtF(a.cierre||a.fecha):'Desde '+fmtF(a.fecha)}</b> · ${esc(a.vendedor)} · ${pillEstado(a.estado)}${a.motivo?' '+esc(a.motivo):''}</summary><div style="padding:8px 12px">${lista(evs(a))}</div></details>`).join('')}`
+   :`<div style="border:1px solid var(--brand);border-radius:8px;margin-top:16px;padding:30px;text-align:center;font-size:24px;font-weight:600">No se han encontrado gestiones</div>`}
+ </div><div class="ft"><button class="btn" style="margin:0" onclick="abrirSeg('${c.id}')">Atender</button></div></div></div>`;
+}
+
 // ---------- Calendario ----------
 let calVista='mes',calAncla='2026-11-13',calVend='Todos';
 const CAL_DIAS=['lun.','mar.','mié.','jue.','vie.','sáb.','dom.'];
@@ -319,7 +335,7 @@ function panel(tipo,titulo,bg,grupos){
   if(!panAbierto[tipo])return '';
   return `<div class="card" style="padding:0;margin-top:12px;overflow:hidden"><div style="background:${bg};color:#fff;padding:12px 16px;font-size:15px;font-weight:600">${titulo}</div>
   ${grupos.map(g=>`<div style="border-top:1px solid var(--line)"><div onclick="subAbierto=subAbierto==='${g.k}'?null:'${g.k}';render()" style="display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;color:${g.color}"><span style="width:20px">${g.ic}</span><span style="flex:1">${g.l}</span><span style="background:${g.badge};color:#fff;border-radius:12px;min-width:24px;text-align:center;padding:2px 7px;font-size:12px;font-weight:700">${g.lista.length}</span></div>
-   ${subAbierto===g.k?`<div style="background:#fafbfc;padding:4px 16px 10px">${g.lista.length?g.lista.map(c=>`<div style="border-bottom:1px dashed var(--line);padding:7px 0"><div onclick="detAbierto=detAbierto==='${c.id}'?null:'${c.id}';detModo=null;render()" style="display:flex;gap:14px;cursor:pointer;align-items:center"><div style="font-weight:600;font-size:12.5px;white-space:nowrap">${tipo==='leads'?'Asignado hace '+Math.round(hsDesde(c.asignado||c.fecha))+' h':fmtF(c.prox)}</div><div style="flex:1"><b>👤 ${esc(c.nombre.toUpperCase())}</b></div><span style="color:var(--muted)">${detAbierto===c.id?'▴':'▾'}</span></div>${detAbierto===c.id?detalleOpp(c):''}</div>`).join(''):'<div class="hint">Sin casos.</div>'}</div>`:''}</div>`).join('')}</div>`;
+   ${subAbierto===g.k?`<div style="background:#fafbfc;padding:4px 16px 10px">${g.lista.length?g.lista.map(c=>`<div style="border-bottom:1px dashed var(--line);padding:7px 0"><div onclick="detAbierto=detAbierto==='${c.id}'?null:'${c.id}';detModo=null;render()" style="display:flex;gap:14px;cursor:pointer;align-items:center"><div style="font-weight:600;font-size:12.5px;white-space:nowrap">${tipo==='leads'?'Asignado hace '+Math.round(hsDesde(c.asignado||c.fecha))+' h':fmtF(c.prox)}</div><div style="flex:1"><b>👤 ${esc(c.nombre.toUpperCase())}</b>${tipo==='leads'&&previas(c).length?' <span title="Ya tuvo gestiones anteriores" style="color:var(--bad)">⚠</span>':''}</div><span style="color:var(--muted)">${detAbierto===c.id?'▴':'▾'}</span></div>${detAbierto===c.id?detalleOpp(c):''}</div>`).join(''):'<div class="hint">Sin casos.</div>'}</div>`:''}</div>`).join('')}</div>`;
 }
 function contactar(id){const c=cli(id);if(c.estado==='Lead nuevo'){c.estado='Consulta';c.prox='2026-11-15';toast('Lead pasado a seguimiento. Próximo contacto: 15/11.');}else{c.prox='2026-11-16';toast('Contacto registrado. Próximo: 16/11.');}render();}
 let detAbierto=null,detModo=null;
@@ -337,7 +353,7 @@ function detalleOpp(c){
      ${sec('Tipo','— <b>'+(c.tipo||'0km')+'</b>')}
     </div>
     <div style="width:200px;display:flex;flex-direction:column;gap:8px">
-     ${c.estado==='Lead nuevo'?`<button class="btn sm" style="padding:9px;width:100%" onclick="abrirSeg('${c.id}')" ${esV?'':'disabled'}>📋 Atender</button>`:`<div style="position:relative"><button class="btn sm" style="padding:9px;width:100%" onclick="detModo=detModo==='menu'?null:'menu';render()" ${esV?'':'disabled'}>📋 Atender ▾</button>
+     ${c.estado==='Lead nuevo'?`<button class="btn sm" style="padding:9px;width:100%" onclick="verCoincidencia('${c.id}')" ${esV?'':'disabled'}>🔎 Ver coincidencia</button>`:`<div style="position:relative"><button class="btn sm" style="padding:9px;width:100%" onclick="detModo=detModo==='menu'?null:'menu';render()" ${esV?'':'disabled'}>📋 Atender ▾</button>
       ${detModo==='menu'?`<div style="margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.12)">
        <div class="mi" onclick="abrirSeg('${c.id}')">Realizar seguimiento</div>
        <div class="mi" onclick="abrirWa('${c.id}')">💬 Usar mi WhatsApp</div>

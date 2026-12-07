@@ -3,16 +3,52 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useSesion } from '../lib/sesion';
 import { useDatos } from '../lib/hooks';
 import { fechaHora } from '../lib/formato';
-import { Campo, Cargando, ErrorMsg, Kpi, Pill } from '../components/ui';
+import { Campo, Cargando, ErrorMsg, Kpi, Modal, Pill } from '../components/ui';
+import { ProcesoAnterior } from '../components/HistorialCliente';
 
-/** Lead nuevo: se despliega con sus datos y el botón "Atender", que abre la ficha para registrar la atención. */
+/**
+ * Antes de atender, el vendedor ve si el cliente ya tuvo gestiones (mismo celular), aunque las haya
+ * atendido otro vendedor. Desde acá entra a atenderlo.
+ */
+function Coincidencia({ c, onCerrar }) {
+  const navegar = useNavigate();
+  const { datos, error, cargando } = useDatos(`/api/clientes/${c.id}`);
+  const previos = datos?.procesosAnteriores || [];
+  return (
+    <Modal titulo="Coincidencias" onCerrar={onCerrar} ancho={720}>
+      <div className="ok-box" style={{ color: 'var(--ink)' }}>
+        <div><b>Nombre:</b> {c.nombre}</div>
+        <div><b>Email:</b> {c.email || '—'}</div>
+        <div><b>Tel:</b> {c.telefono}</div>
+      </div>
+      {cargando && !datos && <Cargando />}
+      <ErrorMsg error={error} />
+      {datos && (previos.length ? (
+        <>
+          <h3 style={{ margin: '14px 0 6px' }}>Gestiones anteriores ({previos.length})</h3>
+          <p className="muted" style={{ marginTop: 0 }}>El cliente ya había consultado. Tocá cada gestión para ver qué pasó.</p>
+          {previos.map((p) => <ProcesoAnterior key={p.id} p={p} />)}
+        </>
+      ) : (
+        <div className="card" style={{ textAlign: 'center', fontSize: 22, fontWeight: 600, padding: 28 }}>No se han encontrado gestiones</div>
+      ))}
+      <div className="acciones"><button type="button" className="btn" onClick={() => navegar(`/clientes/${c.id}?atender=1`)} disabled={!datos}>Atender</button></div>
+    </Modal>
+  );
+}
+
+/** Lead nuevo: se despliega con sus datos y "Ver coincidencia", que muestra las gestiones anteriores y lleva a atenderlo. */
 function Lead({ c }) {
   const [abierto, setAbierto] = useState(false);
-  const navegar = useNavigate();
+  const [coincidencia, setCoincidencia] = useState(false);
   return (
     <li>
       <button type="button" className="lead-hd" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
-        <span>👤 <b>{c.nombre}</b>{c.tieneUsado && <> <Pill clase="p-warn">Usado {c.usadoPatente}</Pill></>}</span>
+        <span>
+          👤 <b>{c.nombre}</b>
+          {c.gestionesAnteriores > 0 && <span title="Ya tuvo gestiones anteriores: mirá la coincidencia" style={{ color: 'var(--bad)' }}> ⚠</span>}
+          {c.tieneUsado && <> <Pill clase="p-warn">Usado {c.usadoPatente}</Pill></>}
+        </span>
         <span className="meta">{haceCuanto(c.asignadoEn)} {abierto ? '▾' : '▸'}</span>
       </button>
       {abierto && (
@@ -26,9 +62,10 @@ function Lead({ c }) {
               {c.tieneUsado && <><dt>Usado</dt><dd>{c.usadoModelo} ({c.usadoPatente})</dd></>}
             </dl>
           </div>
-          <button type="button" className="btn" onClick={() => navegar(`/clientes/${c.id}?atender=1`)}>Atender</button>
+          <button type="button" className="btn" onClick={() => setCoincidencia(true)}>Ver coincidencia</button>
         </div>
       )}
+      {coincidencia && <Coincidencia c={c} onCerrar={() => setCoincidencia(false)} />}
     </li>
   );
 }
