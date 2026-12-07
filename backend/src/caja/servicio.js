@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const {
-  sequelize, Usuario, Cliente, Evento, Pago, Unidad, Usado, Descuento, Alerta, Auditoria,
+  sequelize, Usuario, Cliente, Evento, Pago, Unidad, Usado, Descuento, Alerta, Auditoria, Factura,
 } = require('../db');
 const { encolarConfirmacionPago, encolarPlantilla } = require('../whatsapp/servicio');
 const { estadoCuenta: plantillaEstadoCuenta, pesos } = require('../whatsapp/plantillas');
@@ -140,8 +140,38 @@ async function liberarReserva(tipo, unidadId, { motivo }, actor) {
 
 // ---------- Descuentos ----------
 
+/**
+ * Precio final de la operación: cuando se cierra el negocio, Gerencia o el Dueño le ponen el precio.
+ * El vendedor no pide descuentos. Queda como un ajuste aprobado (baja o sube el precio de lista),
+ * en el historial y en la auditoría, y lo toman el estado de cuenta y la factura.
+ */
+async function precioFinal(clienteId, { precio, motivo }, actor) {
+  exigir(esJefe(actor), 'El precio final lo ponen Gerencia o el Dueño.');
+  const p = Math.round(Number(precio) * 100) / 100;
+  if (!(p > 0)) throw new ErrorCaja('Poné el precio final.');
+  return sequelize.transaction(async (transaction) => {
+    const ec = await estadoCuenta(clienteId, actor, transaction).catch((e) => {
+      throw e.status === 404 ? new ErrorCaja('Primero tiene que estar reservada la unidad (seña en Caja).', 409) : e;
+    });
+    const c = await Cliente.findByPk(clienteId, { transaction });
+    if (['Entregado'].includes(c.estado) || await Factura.findOne({ where: { clienteId: c.id }, transaction })) throw new ErrorCaja('La operación ya está facturada: el precio no se puede cambiar.', 409);
+    const actual = ec.precio - ec.totales.descuentos;
+    const ajuste = Math.round((actual - p) * 100) / 100;
+    if (!ajuste) throw new ErrorCaja('Ese ya es el precio de la operación.');
+    const texto = String(motivo || '').trim().replace(/\.+$/, '').slice(0, 200);
+    const d = await Descuento.create({
+      clienteId: c.id, monto: ajuste, estado: 'aprobado', pedidoPor: actor.nombre, resueltoPor: actor.nombre,
+      motivo: `Precio final ${pesos(p)}${texto ? ` · ${texto}` : ''}`,
+    }, { transaction });
+    const detalle = `Precio de la operación: ${pesos(actual)} → ${pesos(p)} (lista ${pesos(ec.precio)})${texto ? ` · ${texto}` : ''}`;
+    await Auditoria.create({ usuario: actor.nombre, area: 'Descuento', accion: 'Precio final de la operación', detalle: `${c.nombre} · ${ec.unidad.descripcion} · ${detalle}` }, { transaction });
+    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `${detalle}.` }, { transaction });
+    return d;
+  });
+}
+
 async function pedirDescuento(clienteId, { monto, motivo }, actor) {
-  exigir(['vendedor', 'gerente', 'duenio'].includes(actor.rol), 'Los descuentos los pide el vendedor.');
+  exigir(esJefe(actor), 'El vendedor no pide descuentos: el precio final lo ponen Gerencia o el Dueño al cerrar el negocio.');
   const c = await Cliente.findByPk(clienteId);
   if (!c || (actor.rol === 'vendedor' && c.vendedorId !== actor.id)) throw new ErrorCaja('Cliente inexistente.', 404);
   if (['Vendido', 'Entregado', 'No compró'].includes(c.estado)) throw new ErrorCaja(`El cliente está "${c.estado}".`);
@@ -240,5 +270,5 @@ async function pagosPorCliente(actor, filtros = {}) {
 
 module.exports = { pagosPorCliente,
   ErrorCaja, CONCEPTOS, unidadDelCliente, registrarPago, liberarReserva,
-  pedirDescuento, resolverDescuento, estadoCuenta, enviarEstadoCuenta, describir,
+  pedirDescuento, precioFinal, resolverDescuento, estadoCuenta, enviarEstadoCuenta, describir,
 };

@@ -133,15 +133,23 @@ function InformarVenta({ cliente, onCerrar, onListo }) {
   );
 }
 
-function PedirDescuento({ cliente, onCerrar, onListo }) {
-  const [monto, setMonto] = useState('');
+/** Al cerrar el negocio, Gerencia o el Dueño ponen el precio final de la operación (el vendedor no pide descuentos). */
+function PrecioFinal({ clienteId, ec, onCerrar, onListo }) {
+  const actual = ec.precio - ec.totales.descuentos;
+  const [precio, setPrecio] = useState(String(actual));
   const [motivo, setMotivo] = useState('');
+  const dif = Number(precio) - ec.precio;
   return (
-    <Accion titulo="Pedir descuento" boton="Pedir aprobación" onCerrar={onCerrar} onListo={onListo}
-      enviar={() => api('/api/caja/descuentos', { method: 'POST', body: { clienteId: cliente.id, monto: Number(monto), motivo } })}>
-      <p className="muted">Lo aprueba Gerencia o el Dueño. Recién aprobado se descuenta del estado de cuenta.</p>
-      <Campo label="Monto"><input type="number" min="1" value={monto} onChange={(e) => setMonto(e.target.value)} required /></Campo>
-      <Campo label="Motivo"><textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} required /></Campo>
+    <Accion titulo="Precio final de la operación" boton="Guardar precio" onCerrar={onCerrar} onListo={onListo}
+      enviar={() => api('/api/caja/precio-final', { method: 'POST', body: { clienteId, precio: Number(precio), motivo } })}>
+      <p>{ec.unidad.descripcion}</p>
+      <table><tbody>
+        <tr><td>Precio de lista</td><td className="num">{pesos(ec.precio)}</td></tr>
+        <tr><td>Precio actual de la operación</td><td className="num">{pesos(actual)}</td></tr>
+      </tbody></table>
+      <Campo label="Precio final"><input type="number" min="1" value={precio} onChange={(e) => setPrecio(e.target.value)} required /></Campo>
+      {Number(precio) > 0 && dif !== 0 && <p className="muted">{dif < 0 ? `${pesos(-dif)} menos que la lista` : `${pesos(dif)} más que la lista`}. Queda en el historial del cliente y en la auditoría.</p>}
+      <Campo label="Motivo (opcional)"><input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: igualar otra agencia, pago contado" maxLength={200} /></Campo>
     </Accion>
   );
 }
@@ -165,7 +173,8 @@ function PedirFinanciacion({ cliente, onCerrar, onListo }) {
   );
 }
 
-function EstadoCuenta({ clienteId, puedeEnviar, avisar }) {
+function EstadoCuenta({ clienteId, puedeEnviar, puedePrecio, avisar }) {
+  const [precio, setPrecio] = useState(false);
   const { datos, error, cargando, recargar } = useDatos(`/api/caja/estado-cuenta/${clienteId}`);
   const enviar = useAccion(async () => {
     const r = await api(`/api/caja/estado-cuenta/${clienteId}/enviar`, { method: 'POST' });
@@ -183,13 +192,17 @@ function EstadoCuenta({ clienteId, puedeEnviar, avisar }) {
           <table>
             <tbody>
               <tr><td>Precio</td><td className="num">{pesos(datos.precio)}</td></tr>
-              {datos.descuentos.map((d, i) => <tr key={`d${i}`}><td>Descuento · {d.motivo} <span className="muted">(aprobó {d.aprobadoPor})</span></td><td className="num">−{pesos(d.monto)}</td></tr>)}
+              {datos.descuentos.map((d, i) => <tr key={`d${i}`}><td>{d.motivo.startsWith('Precio final') ? 'Ajuste de precio' : 'Descuento'} · {d.motivo} <span className="muted">({d.aprobadoPor})</span></td><td className="num">{d.monto >= 0 ? '−' : '+'}{pesos(Math.abs(d.monto))}</td></tr>)}
               {datos.usadosEntregados.map((u) => <tr key={u.descripcion}><td>Usado entregado · {u.descripcion}</td><td className="num">−{pesos(u.valorToma)}</td></tr>)}
               {datos.pagos.map((p) => <tr key={p.recibo}><td>{p.recibo} · {p.concepto} · {p.medio}{p.pagador ? ` · ${p.pagador}` : ''} <span className="muted">{fechaHora(p.fecha)}</span></td><td className="num">−{pesos(p.monto)}</td></tr>)}
               <tr className="totales"><td>Saldo</td><td className="num">{pesos(datos.totales.saldo)}</td></tr>
             </tbody>
           </table>
-          {puedeEnviar && <div className="acciones"><button type="button" className="btn ghost" onClick={enviar.ejecutar} disabled={enviar.enviando}>Enviar por WhatsApp al cliente</button></div>}
+          <div className="acciones">
+            {puedePrecio && datos.unidad.estado !== 'Vendida' && <button type="button" className="btn" onClick={() => setPrecio(true)}>Precio final de la operación</button>}
+            {puedeEnviar && <button type="button" className="btn ghost" onClick={enviar.ejecutar} disabled={enviar.enviando}>Enviar por WhatsApp al cliente</button>}
+          </div>
+          {precio && <PrecioFinal clienteId={clienteId} ec={datos} onCerrar={() => setPrecio(false)} onListo={() => { setPrecio(false); avisar('Precio final guardado.'); recargar(); }} />}
         </>
       )}
     </div>
@@ -289,7 +302,6 @@ export default function FichaCliente() {
             <div className="acciones">
               {atiende && seguible && cliente.estado !== 'Venta informada' && <button type="button" className="btn" onClick={() => setModal('seguimiento')}>Registrar seguimiento</button>}
               {atiende && ['Lead nuevo', 'En seguimiento', 'Próximo a vender'].includes(cliente.estado) && <button type="button" className="btn ok" onClick={() => setModal('venta')}>✔ Vendido</button>}
-              {atiende && (abierto || cliente.estado === 'Reservado') && <button type="button" className="btn ghost" onClick={() => setModal('descuento')}>Pedir descuento</button>}
               {(atiende || ['admin', 'caja'].includes(usuario.rol)) && !['Entregado', 'No compró'].includes(cliente.estado) && <button type="button" className="btn ghost" onClick={() => setModal('financiacion')}>Pedir financiación</button>}
               {atiende && abierto && <button type="button" className="btn red" onClick={() => setModal('nocompro')}>No compró</button>}
               {cliente.estado === 'Reservado' && jefe && <button type="button" className="btn ok" onClick={entregar.ejecutar} disabled={entregar.enviando}>Autorizar entrega</button>}
@@ -307,7 +319,7 @@ export default function FichaCliente() {
             <PeritajesCliente key={`per${version}`} cliente={cliente} puedePeritar={jefe || usuario.rol === 'usados'} />
           )}
           {conUnidad && !['recepcion', 'usados'].includes(usuario.rol) && (
-            <EstadoCuenta key={`ec${version}`} clienteId={cliente.id} avisar={avisar} puedeEnviar={jefe || ['admin', 'caja'].includes(usuario.rol)} />
+            <EstadoCuenta key={`ec${version}`} clienteId={cliente.id} avisar={avisar} puedePrecio={jefe} puedeEnviar={jefe || ['admin', 'caja'].includes(usuario.rol)} />
           )}
           {conUnidad && <Documentacion key={`doc${version}`} clienteId={cliente.id} puedeMarcar={jefe || usuario.rol === 'admin'} />}
         </div>
@@ -340,7 +352,6 @@ export default function FichaCliente() {
       )}
       {modal === 'nocompro' && opciones.datos && <NoCompro cliente={cliente} motivos={opciones.datos.motivosNoCompra} onCerrar={() => setModal(null)} onListo={listo('Cliente cerrado como "no compró".')} />}
       {modal === 'venta' && <InformarVenta cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Venta informada. Falta la seña en Caja.')} />}
-      {modal === 'descuento' && <PedirDescuento cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Descuento pedido. Lo aprueba Gerencia.')} />}
       {modal === 'financiacion' && <PedirFinanciacion cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Carpeta de financiación iniciada.')} />}
     </>
   );
