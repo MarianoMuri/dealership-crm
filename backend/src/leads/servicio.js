@@ -2,7 +2,7 @@ const { Op } = require('sequelize');
 const config = require('../config');
 const { sequelize, Cliente, Evento, Auditoria, Usuario } = require('../db');
 const { normalizarCelularAR } = require('../whatsapp/telefono');
-const { proximoVendedor } = require('../clientes/servicio');
+const { proximoVendedor, cambiosDeLeadNuevo } = require('../clientes/servicio');
 
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada', 'Reservado']; // = VIGENTES
 const CAMPOS = ['plataforma', 'campana', 'conjunto', 'anuncio', 'formulario', 'producto', 'mensaje', 'pagina', 'leadId', 'organico'];
@@ -40,7 +40,7 @@ async function ingresarLead({ nombre, telefono, email, origen, consulta = {} }, 
     });
     if (existente) {
       await Evento.create({ clienteId: existente.id, tipo: 'SISTEMA', autor, detalle: `Nueva consulta (${origen})${resumen ? `: ${resumen}` : ''}.` }, { transaction });
-      await existente.update({ consulta: { ...(existente.consulta || {}), ...k }, reconsultaEn: new Date() }, { transaction }); // vuelve a "Leads nuevos" de su vendedor
+      await existente.update({ consulta: { ...(existente.consulta || {}), ...k }, ...cambiosDeLeadNuevo(existente) }, { transaction }); // mismo tratamiento que un lead nuevo
       await Auditoria.create({ usuario: autor, area: 'Lead', accion: 'Consulta repetida', detalle: `${existente.nombre} · ${origen}${k.leadId ? ` · lead ${k.leadId}` : ''} · sigue con ${existente.vendedor?.nombre || '—'}` }, { transaction });
       return { cliente: existente, nuevo: false };
     }

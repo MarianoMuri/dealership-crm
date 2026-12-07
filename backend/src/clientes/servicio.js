@@ -107,6 +107,18 @@ async function vistaCoincidencia(c) {
   };
 }
 
+/**
+ * El cliente que vuelve a consultar recibe el mismo tratamiento que un lead nuevo:
+ * vuelve a "Lead nuevo", sin próxima acción, y la demora de la atención se cuenta de nuevo.
+ * Si ya está reservado o con la venta informada no se toca el estado (hay plata o una unidad de por medio).
+ */
+const A_LEAD = ['Lead nuevo', 'En seguimiento', 'Próximo a vender'];
+function cambiosDeLeadNuevo(c) {
+  const ahora = new Date();
+  const base = { reconsultaEn: ahora, asignadoEn: ahora, primerContactoEn: null };
+  return A_LEAD.includes(c.estado) ? { ...base, estado: 'Lead nuevo', proximoContacto: null, proximaAccion: null } : base;
+}
+
 const RECIBEN = ['recepcion', 'gerente', 'duenio'];
 /** Al cargar un celular, Recepción ve si ya es cliente de alguien. */
 async function coincidencia(telefono, actor) {
@@ -135,13 +147,12 @@ async function reconsulta(id, datos, actor) {
   const interes = String(datos.interes || '').trim().slice(0, 160);
   const comentario = String(datos.comentario || '').trim().replace(/\.+$/, '').slice(0, 500);
   return sequelize.transaction(async (transaction) => {
-    await c.update({
-      reconsultaEn: new Date(), vendedorId: nuevo.id, ...(cambia ? { asignadoEn: new Date() } : {}), ...(interes ? { interes } : {}),
-    }, { transaction });
+    const estadoAntes = c.estado;
+    await c.update({ ...cambiosDeLeadNuevo(c), vendedorId: nuevo.id, ...(interes ? { interes } : {}) }, { transaction });
     const quien = cambia ? `se lo dio a ${nuevo.nombre} (antes lo tenía ${anterior?.nombre || 'nadie'})` : `se lo dio de nuevo a ${nuevo.nombre}`;
     await Evento.create({
       clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre,
-      detalle: `Volvió a consultar (${origen}). Lo recibió ${actor.nombre} y ${quien}.${interes ? ` Pregunta por ${interes}.` : ''}${comentario ? ` ${comentario}.` : ''}`,
+      detalle: `Volvió a consultar (${origen}). Lo recibió ${actor.nombre} y ${quien}.${interes ? ` Pregunta por ${interes}.` : ''}${comentario ? ` ${comentario}.` : ''} ${c.estado === 'Lead nuevo' && estadoAntes !== 'Lead nuevo' ? `Vuelve a Lead nuevo (estaba ${estadoAntes}).` : 'Vuelve a Leads nuevos.'}`,
     }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Volvió a consultar', detalle: `${c.nombre} · ${origen} · ${cambia ? `${anterior?.nombre || '—'} → ${nuevo.nombre}` : `sigue con ${nuevo.nombre}`}` }, { transaction });
     if (cambia) {
@@ -474,4 +485,4 @@ async function perfil(id, actor) {
   };
 }
 
-module.exports = { proximoVendedor, coincidencia, reconsulta, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
+module.exports = { proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };

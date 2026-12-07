@@ -49,6 +49,7 @@ describe('leads de formularios', () => {
     expect(await Cliente.count()).toBe(1);
     await c.reload();
     expect(c.vendedorId).toBe(sofia.u.id);
+    expect(c.estado).toBe('Lead nuevo'); // vuelve a Leads nuevos como un lead más
     expect(c.consulta.producto).toBe('S10');
   });
 
@@ -110,6 +111,7 @@ describe('historial: queda quién hizo cada paso', () => {
     expect(t.body.leadsNuevos.cantidad).toBe(1);
     expect(t.body.leadsNuevos.derivadosRecientemente.clientes[0]).toMatchObject({ id, reconsulta: true });
     expect(t.body.enSeguimiento.cantidad).toBe(0); // no aparece dos veces
+    expect(await Cliente.findByPk(id)).toMatchObject({ estado: 'Lead nuevo', proximoContacto: null, primerContactoEn: null }); // mismo tratamiento que un lead nuevo
 
     // Vuelve otra vez y Recepción se lo da a otro vendedor: aviso a Gerencia
     const r2 = await post(recepcion, `/api/clientes/${id}/reconsulta`, { origen: 'Salón', vendedorId: otro.u.id });

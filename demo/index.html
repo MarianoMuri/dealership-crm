@@ -891,9 +891,11 @@ function avisarReconsulta(id,origen){const c=cli(id);
    <div id="rcAv" class="hint" style="display:none;margin-top:6px">Se lo sacás a ${esc(c.vendedor)}: queda en el historial y Gerencia recibe el aviso.</div>
    <label style="margin-top:10px;display:block">Comentario (opcional)</label><input class="f" id="rcC" placeholder="Ej.: vino con la esposa a ver la Tracker">`,'Pasar a Leads nuevos',`confirmarReconsulta('${id}','${esc(origen)}')`);}
 function confirmarReconsulta(id,origen){const c=cli(id),v=$('#rcV').value,antes=c.vendedor,com=$('#rcC').value.trim().replace(/\.+$/,'');
-  c.reconsulta='2026-11-13T22:00';
+  // Mismo tratamiento que un lead nuevo (si está reservado o con venta informada, no se toca el estado).
+  const estadoAntes=c.estado;c.reconsulta='2026-11-13T22:00';c.asignado='2026-11-13T22:00';
+  if(['Lead nuevo','Consulta','Próximo'].includes(c.estado)){c.estado='Lead nuevo';c.prox=null;c.proxHora=null;c.proxDetalle=null;}
   if(v!==antes){c.vendedor=v;c.asignado='2026-11-13T22:00';audit('Cliente','Pasado a otro vendedor',`${c.nombre} volvió a consultar · ${antes} → ${v}`,'',true);}
-  anotar(id,`Volvió a consultar (${origen}). Lo recibió ${quienSoy()} y ${v!==antes?`se lo dio a ${v} (antes lo tenía ${antes})`:`se lo dio de nuevo a ${v}`}.${com?' '+com+'.':''}`);
+  anotar(id,`Volvió a consultar (${origen}). Lo recibió ${quienSoy()} y ${v!==antes?`se lo dio a ${v} (antes lo tenía ${antes})`:`se lo dio de nuevo a ${v}`}.${com?' '+com+'.':''} ${c.estado==='Lead nuevo'&&estadoAntes!=='Lead nuevo'?'Vuelve a Lead nuevo (estaba '+(estadoAntes==='Consulta'?'En seguimiento':estadoAntes)+').':'Vuelve a Leads nuevos.'}`);
   cerrarModal();toast(`${c.nombre} volvió a consultar: pasó a Leads nuevos de ${v}.`);render();}
 function altaCliente(e){e.preventDefault();if(!puede('altaCliente'))return;
   const telN=$('#cTel').value.replace(/\D/g,'').slice(-10),rep=S.clientes.find(c=>c.tel.replace(/\D/g,'').slice(-10)===telN&&CAL_ABIERTOS.includes(c.estado));
