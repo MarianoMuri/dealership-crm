@@ -526,13 +526,15 @@ const ROLES={
   usados:{n:'Usados / Tasación',tabs:['inicio','stock','altas','tasaciones','usados'],si:'Es el único que tasa y vende usados, con el 08 a nombre de la agencia.',no:'No cobra ni ve el panel del dueño.'},
 };
 const tabsRol=()=>{const t=ROLES[role()].tabs;return t==='*'?TABS:TABS.filter(([k])=>t.includes(k));};
+// En el encabezado: quien tiene "Tablero del vendedor" entra a Calendario e Ingreso de clientes desde los botones del Tablero (a la derecha).
+const tabsMenu=()=>{const l=tabsRol();return l.some(([k])=>k==='tablero')?l.filter(([k])=>!['calendario','clientes'].includes(k)):l;};
 function renderNav(){
   dibujarCampana();
   const n=calcularAlertas().length;
   if(tab!=='nueva'&&!tabsRol().some(([k])=>k===tab)) tab='inicio';
   const r=ROLES[role()];
   $('#rolebar').innerHTML=`<b>Viendo como: ${r.n}</b> · <span style="color:var(--ok)">✔ ${r.si}</span> <span style="color:var(--bad)">✖ ${r.no}</span>`;
-  $('#nav').innerHTML=tabsRol().map(([k,l])=>`<button class="${k===tab?'active':''}" onclick="go('${k}')">${l}${k==='alertas'?`<span class="badge">${n}</span>`:''}</button>`).join('');
+  $('#nav').innerHTML=tabsMenu().map(([k,l])=>`<button class="${k===tab?'active':''}" onclick="go('${k}')">${l}${k==='alertas'?`<span class="badge">${n}</span>`:''}</button>`).join('');
 }
 function go(k){tab=k;render();window.scrollTo(0,0);}
 function render(){renderNav();$('#main').innerHTML=V[tab]();if(fichaKey)$('#modal').innerHTML=fichaHTML(fichaKey);}
