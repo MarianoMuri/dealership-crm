@@ -27,6 +27,7 @@ async function clienteQueAtiende(id, actor) {
 }
 
 // ---------- Presupuestos ----------
+const VIGENCIA_HS = 48;
 const MAX_ITEMS = 10;
 const limpioTxt = (v, max) => (v == null ? null : String(v).trim().slice(0, max) || null);
 
@@ -95,9 +96,8 @@ async function crearPresupuesto(clienteId, datos, actor) {
   const tipoOperacion = datos.tipoOperacion ? String(datos.tipoOperacion) : null;
   if (tipoOperacion && !['Contado', 'Financiado', 'Contado y financiado', 'Leasing'].includes(tipoOperacion)) throw new ErrorCliente('Tipo de operación inválido.');
 
-  const hoy = new Date().toISOString().slice(0, 10);
-  const validoHasta = datos.validoHasta || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(validoHasta) || validoHasta < hoy) throw new ErrorCliente('La validez tiene que ser hoy o una fecha futura.');
+  // Vigencia fija de 48 hs: la pone el sistema, el vendedor no la puede cambiar.
+  const validoHasta = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date(Date.now() + VIGENCIA_HS * 3600000));
   const condiciones = datos.condiciones == null ? null : String(datos.condiciones).trim().slice(0, 4000) || null;
 
   return sequelize.transaction(async (transaction) => {

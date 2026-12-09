@@ -180,7 +180,6 @@ export function validarPresupuesto(p, cliente) {
   if (!p.tipo) throw new Error('Seleccioná un tipo de unidad: 0km, usado o plan de ahorro.');
   if (!p.items.length) throw new Error('Seleccioná al menos una unidad para presupuestar.');
   if (p.items.some((i) => !String(i.unidad || '').trim() || !(Number(i.precio) > 0))) throw new Error('Completá la unidad y el precio de las que agregaste a mano.');
-  if (!p.f.validoHasta) throw new Error('Indicá hasta cuándo es válido el presupuesto.');
   if (p.enviarPor.email && !cliente.email) throw new Error('El cliente no tiene mail cargado: destildá "Email" o cargale el mail.');
 }
 
@@ -201,7 +200,7 @@ export async function guardarPresupuesto(p, cliente, ventanas = null) {
     const { presupuesto } = await api(`/api/clientes/${cliente.id}/presupuestos`, {
       method: 'POST',
       body: {
-        unidadTipo: tipo, tipoOperacion: f.tipoOperacion || undefined, condiciones: f.condiciones, anticipo: f.anticipo, validoHasta: f.validoHasta,
+        unidadTipo: tipo, tipoOperacion: f.tipoOperacion || undefined, condiciones: f.condiciones, anticipo: f.anticipo,
         items: items.map((i) => ({ unidadId: i.unidadId || undefined, unidad: i.unidad, precio: i.precio })),
         usadoCliente: sinUsado ? null : { marca: u.marca, modelo: u.modelo, anio: u.anio || null, km: u.km === '' ? null : u.km, dominio: u.dominio, permuta: u.permuta, otros: u.otros },
         tomaUsado: toma,
@@ -246,7 +245,7 @@ export function CamposPresupuesto({ p, conTipo = true }) {
           {tipo ? <ElegirUnidades key={tipo} tipo={tipo} items={items} setItems={setItems} /> : <div className="presu-vacio">Seleccioná al menos una unidad para presupuestar</div>}
           <div className="grid g2">
             <Campo label="Anticipo"><input type="number" min="0" value={f.anticipo} onChange={set('anticipo')} /></Campo>
-            <Campo label="Válido hasta"><input type="date" value={f.validoHasta} min={paraInputFecha().slice(0, 10)} onChange={set('validoHasta')} required /></Campo>
+            <Campo label="Vigencia"><div className="vigencia">48 hs · hasta el {fecha(`${f.validoHasta}T12:00:00`)}</div></Campo>
           </div>
         </div>
         <Campo label="Condiciones comerciales">

@@ -296,23 +296,67 @@ const KONC={nombre:'Automotores Demo',direccion:'Av. Siempreviva 742, Ciudad',te
 const tokenPres=p=>p.token||(p.token=Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,10));
 const linkPres=p=>'https://crm.tuconcesionaria.com.ar/p/'+tokenPres(p);
 function textoPresDemo(p,c){return `Hola ${c.nombre.split(' ')[0]}, te paso el presupuesto ${p.numero} de ${KONC.nombre} (${p.items.length===1?p.items[0].unidad:p.items.length+' unidades'}).\n\nLo podés ver acá: ${linkPres(p)}\n\nVálido hasta el ${fmtF(p.valido)}. Cualquier consulta, respondeme por acá.\n\n${p.autor}`;}
-function paginaPresDemo(p,c){const tit=p.items.length===1?p.items[0].unidad:'Presupuesto '+p.numero,u=p.usado,pp=t=>esc(t).split(/\n+/).filter(x=>x.trim()).map(x=>`<p style="margin:0 0 6px">${x}</p>`).join('');
-  const card='background:#fff;border:1px solid #dde1e7;border-radius:6px;overflow:hidden;margin-bottom:16px',h2='font-size:15px;margin:0;padding:12px 18px;background:#f6f7f9;border-bottom:1px solid #e5e8ec';
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(tit)}</title></head><body style="margin:0;font-family:system-ui,sans-serif;background:#eef0f3;color:#1f2430">
+function paginaPresDemo(p,c){const tit=p.items[0]?p.items[0].unidad:'Presupuesto '+p.numero,otras=p.items.slice(1),u=p.usado,pp=t=>esc(t).split(/\n+/).filter(x=>x.trim()).map(x=>`<p>${x}</p>`).join('');
+  const et={'0km':'0 km','Usado':'Usado','Plan de Ahorro':'Plan de ahorro'}[p.tipo]||p.tipo,ini=p.autor.split(' ').map(x=>x[0]).slice(0,2).join('');
+  const logo=`<span style="font-weight:800;color:#1f4e8c">▲ ${esc(KONC.nombre)}</span>`;
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(tit)}</title><style>:root{--tinta:#0f172a;--suave:#64748b;--linea:#e2e8f0;--fondo:#f1f5f9;--acento:#2563eb;--wa:#16a34a}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--fondo);color:var(--tinta);font-size:15px;line-height:1.5}
+.top{background:#fff;border-bottom:1px solid var(--linea)}
+.top .in{max-width:1120px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:14px}
+.top img{height:40px;max-width:180px;object-fit:contain}.top .nom{font-weight:700;font-size:17px}
+.top .num{margin-left:auto;color:var(--suave);font-size:13px;text-align:right}
+.pag{max-width:1120px;margin:0 auto;padding:24px 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+.card{background:#fff;border-radius:18px;box-shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06);overflow:hidden}
+.foto{aspect-ratio:16/10;background:linear-gradient(180deg,#fff 0%,#f8fafc 100%);display:flex;align-items:center;justify-content:center;padding:24px}
+.foto img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
+.foto.logo img{max-height:42%;max-width:70%;border-radius:0}.foto .nomk{font-size:44px;font-weight:800;color:#cbd5e1;letter-spacing:-.02em}
+.info{padding:24px 28px 28px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;background:#eff6ff;color:#1d4ed8}
+.chip.ok{background:#ecfdf5;color:#047857}.chip.mal{background:#fef2f2;color:#b91c1c}
+h1{margin:0;font-size:32px;line-height:1.15;letter-spacing:-.02em}
+.para{color:var(--suave);margin-top:6px}
+.otras{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.otras li{border:1px solid var(--linea);border-radius:12px;padding:10px 14px;font-weight:600}
+.otras-t{margin-top:20px;font-size:13px;color:var(--suave);font-weight:600}
+.datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:22px}
+.dato{background:#f8fafc;border-radius:12px;padding:12px 14px}.dato .et{font-size:12px;color:var(--suave);text-transform:uppercase;letter-spacing:.04em}.dato .v{font-weight:600;margin-top:2px}
+.sec{padding:22px 24px}.sec h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--suave)}
+.sec p{margin:0 0 6px}.cond-com p{font-size:16px;font-weight:500}.cond-gen p{font-size:13px;color:var(--suave)}
+.vend{display:flex;align-items:center;gap:14px}.avatar{width:52px;height:52px;border-radius:50%;background:var(--tinta);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;flex:none}
+.vend .et{font-size:12px;color:var(--suave)}.vend .nom{font-size:18px;font-weight:700}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;border-radius:12px;padding:13px;margin-top:10px;font-weight:600;border:1px solid var(--linea);color:var(--tinta);background:#fff;font:inherit;font-weight:600;width:100%;cursor:pointer}
+.btn.wa{background:var(--wa);border-color:var(--wa);color:#fff;margin-top:16px}
+.btn svg{width:18px;height:18px}
+.k{text-align:center}.k img{max-width:200px;max-height:70px;object-fit:contain}.k .nom{font-weight:700;margin-top:8px}.k .dat{color:var(--suave);font-size:13px;margin-top:4px}
+.col{display:grid;gap:24px}
+.pie{text-align:center;color:var(--suave);font-size:12px;padding-bottom:90px}
+.barra{display:none}
+@media (max-width:900px){
+ .pag{grid-template-columns:minmax(0,1fr);padding:14px 12px 24px;gap:14px}.col{gap:14px}
+ .info{padding:18px}h1{font-size:25px}.sec{padding:18px}.top .in{padding:10px 14px}.top img{height:32px}.top .nom{font-size:15px}
+ .barra{display:flex;position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid var(--linea);gap:8px;z-index:5}
+ .barra .btn{margin:0}.barra .btn.wa{flex:2}.barra .btn.imp{flex:1}
+ .solo-pc{display:none}
+}
+@media print{body{background:#fff}.barra,.solo-pc,.btn{display:none!important}.card{box-shadow:none;border:1px solid var(--linea);break-inside:avoid}.pag{grid-template-columns:1fr 300px;padding:12px 0}.pie{padding:0}}
+</style></head><body>
   <div style="background:#fff6e0;padding:8px 16px;font-size:13px;text-align:center">Demo: así ve el cliente el link del presupuesto. En el sistema real, cuando lo abre, le llega el aviso al vendedor.</div>
-  <div style="max-width:1180px;margin:0 auto;padding:16px;display:flex;gap:16px;flex-wrap:wrap"><main style="flex:1 1 560px;min-width:0">
-   <div style="${card}"><div style="background:#7a7d82;color:#fff;padding:22px 24px"><h1 style="margin:0;font-size:28px">${esc(tit)}</h1><div style="opacity:.9;margin-top:6px">Presupuesto ${esc(p.numero)} · para ${esc(c.nombre)}</div></div>
-    <div style="height:300px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid #eceff3;background:#fff;flex-direction:column;gap:8px"><div style="font-size:44px;font-weight:800;color:#1f4e8c">▲ ${esc(KONC.nombre)}</div><div style="color:#8a909a;font-size:13px">Sin foto de la unidad: va el logo de la concesionaria. Si la unidad tiene fotos (0km o usado), va la del frente.</div></div>
-    <div style="padding:18px 24px"><span style="background:#e5f4e8;color:#24733a;border-radius:12px;padding:3px 10px;font-size:13px;font-weight:600">Válido hasta el ${fmtF(p.valido)}</span>
-     <div style="font-size:13px;color:#6b7280;font-weight:600;margin:14px 0 6px">${p.items.length===1?'Unidad':'Unidades'} (${esc(p.tipo)})</div>${p.items.map(i=>`<div style="padding:10px 12px;border:1px solid #eceff3;border-radius:6px;margin-bottom:8px;font-weight:600;font-size:16px">${esc(i.unidad)}</div>`).join('')}
-     <div style="margin-top:14px;line-height:1.7">${p.anticipo?`<span style="color:#6b7280">Anticipo:</span> ${money(p.anticipo)}<br>`:''}${u?`<span style="color:#6b7280">Tu unidad actual:</span> ${esc([u.marca,u.modelo,u.anio].filter(Boolean).join(' '))}${u.dominio?' ('+esc(u.dominio)+')':''} · ${u.permuta?'la entregás como parte de pago':'no la entregás'}`:''}</div></div></div>
-   <div style="${card}"><h2 style="${h2}">Condiciones generales</h2><div style="padding:14px 18px">${pp(KONC.condiciones)}</div></div></main>
-  <aside style="flex:0 1 340px;min-width:260px"><div style="${card};text-align:center;padding:16px"><div style="font-size:26px;font-weight:800;color:#1f4e8c">▲ ${esc(KONC.nombre)}</div><div style="color:#6b7280;font-size:13px;margin-top:6px;line-height:1.5">${[KONC.direccion,'Tel. '+KONC.telefono,KONC.email,KONC.web].map(esc).join('<br>')}</div></div>
-   <div style="${card};padding:16px 18px"><div style="color:#6b7280;font-size:13px">Vendedor:</div><div style="font-size:18px;font-weight:700;margin:2px 0 12px">${esc(p.autor)}</div>
-    <div style="background:#3d72b4;color:#fff;text-align:center;border-radius:5px;padding:11px;font-weight:600">Responder al vendedor por WhatsApp</div>
-    <div style="border:1px solid #c9ced6;text-align:center;border-radius:5px;padding:11px;margin-top:8px">291 512-3456</div></div>
-   ${p.condiciones?`<div style="${card}"><h2 style="${h2}">Condiciones comerciales</h2><div style="padding:14px 18px">${pp(p.condiciones)}</div></div>`:''}
-   <button onclick="print()" style="font:inherit;padding:10px 16px;border-radius:5px;border:1px solid #c9ced6;background:#fff;width:100%">🖨 Imprimir o guardar en PDF</button></aside></div></body></html>`;}
+  <header class="top"><div class="in"><span class="nom">${logo}</span><div class="num">Presupuesto ${esc(p.numero)}<br>${esc(p.fecha.slice(0,10))}</div></div></header>
+  <div class="pag"><main class="col"><section class="card">
+   <div class="foto logo"><span class="nomk" style="color:#1f4e8c">▲ ${esc(KONC.nombre)}</span></div>
+   <div class="info"><div class="chips"><span class="chip">${esc(et)}</span><span class="chip ok">Vigente hasta el ${fmtF(p.valido)}</span></div>
+    <h1>${esc(tit)}</h1><div class="para">Preparado para ${esc(c.nombre)}</div>
+    ${otras.length?`<div class="otras-t">También te presupuestamos</div><ul class="otras">${otras.map(i=>`<li>${esc(i.unidad)}</li>`).join('')}</ul>`:''}
+    ${p.anticipo||u?`<div class="datos">${p.anticipo?`<div class="dato"><div class="et">Anticipo</div><div class="v">${money(p.anticipo)}</div></div>`:''}${u?`<div class="dato"><div class="et">Tu auto actual</div><div class="v">${esc([u.marca,u.modelo,u.anio].filter(Boolean).join(' '))}${u.dominio?' · '+esc(u.dominio):''}</div><div class="para" style="margin:0;font-size:13px">${u.permuta?'Lo entregás como parte de pago':'No lo entregás'}</div></div>`:''}</div>`:''}
+   </div></section>
+   ${p.condiciones?`<section class="card sec cond-com"><h2>Condiciones comerciales</h2>${pp(p.condiciones)}</section>`:''}
+   <section class="card sec cond-gen"><h2>Condiciones generales</h2>${pp(KONC.condiciones)}</section></main>
+  <aside class="col"><section class="card sec"><div class="vend"><div class="avatar">${esc(ini)}</div><div><div class="et">Tu vendedor</div><div class="nom">${esc(p.autor)}</div></div></div>
+    <a class="btn wa" href="#">Escribile por WhatsApp</a><a class="btn solo-pc" href="#">📞 291 512-3456</a></section>
+   <section class="card sec k"><div class="nom">${logo}</div><div class="dat">${[KONC.direccion,'Tel. '+KONC.telefono,KONC.email,KONC.web].map(esc).join('<br>')}</div><button class="btn solo-pc" onclick="print()">🖨 Imprimir o guardar en PDF</button></section></aside></div>
+  <div class="pie">${esc(KONC.nombre)}</div><div class="barra"><a class="btn wa" href="#">Escribile al vendedor</a><button class="btn imp" onclick="print()">PDF</button></div></body></html>`;}
 function verPresCliente(numero,imprimir){const p=S.presupuestos.find(x=>x.numero===numero),w=window.open('','_blank');if(!w)return;w.document.write(paginaPresDemo(p,cli(p.cli))+(imprimir?'<script>setTimeout(()=>print(),300)<\/script>':''));w.document.close();}
 // Simula que el cliente abrió el link: queda en el historial y al vendedor le llega el aviso (campanita).
 function simularVista(numero){const p=S.presupuestos.find(x=>x.numero===numero),c=cli(p.cli);p.vistas=(p.vistas||0)+1;p.ultimaVista='13/11/2026 22:00';
@@ -342,7 +386,7 @@ function presCuerpo(c,conTipo){return `<div style="display:flex;justify-content:
    <div id="prFalta" style="color:var(--bad);text-align:right;font-size:13px">*Seleccioná un tipo de unidad</div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px"><div><label>Tipo de operación</label><select class="f" id="prOp"><option value="">Elegí</option><option>Contado</option><option>Financiado</option><option>Contado y financiado</option><option>Leasing</option></select>
     <div id="prUn" style="margin-top:8px"></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label>Anticipo</label><input class="f" id="prA" type="number" min="0" oninput="totalPres()"></div><div><label>Válido hasta</label><input class="f" id="prV" type="date" value="${fechaReal(2,'').slice(0,10)}" min="${fechaReal(0,'').slice(0,10)}"></div></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label>Anticipo</label><input class="f" id="prA" type="number" min="0" oninput="totalPres()"></div><div><label>Vigencia</label><div style="padding:8px 0;font-weight:600">48 hs · hasta el ${fmtF(fechaReal(2,'').slice(0,10))}</div></div></div></div>
     <div><label>Condiciones comerciales</label><textarea class="f" id="prO" style="min-height:220px" placeholder="Indicá las condiciones comerciales"></textarea></div></div>
    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><b style="font-size:16px">Datos de la unidad actual del cliente</b><label class="in"><input type="checkbox" id="prSin" ${c.usado?'':'checked'} onchange="$('#prUs').style.display=this.checked?'none':'block';totalPres()"> No tiene unidad actual</label></div>
    <div id="prUs" style="display:${c.usado?'block':'none'}"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px">
@@ -377,7 +421,7 @@ function guardarPres(id,op={}){const c=op.cli||cli(id),err=m=>{$('#mfErr').textC
   const usado=sin?null:{marca:$('#usMa').value,modelo:$('#usMo').value.trim(),anio:$('#usAn').value,dominio:$('#usDo').value.trim().toUpperCase(),permuta:document.querySelector('input[name=usPe]:checked').value==='si',otros:$('#usOt').value.trim()};
   if(usado&&!usado.modelo&&!usado.dominio)return err('Unidad actual del cliente: cargá modelo o dominio, o marcá que no tiene.');
   if(op.validar)return true;
-  const p={numero:'P-'+String(S.presupuestos.length+1).padStart(6,'0'),cli:id,tipo:presTipo,items:presItems.map(i=>({unidad:i.unidad,precio:i.precio,bonif:i.bonif||0})),toma,anticipo,operacion:$('#prOp').value,condiciones:$('#prO').value.trim(),usado,valido:$('#prV').value,autor:c.vendedor,fecha:'13/11/2026 22:00'};
+  const p={numero:'P-'+String(S.presupuestos.length+1).padStart(6,'0'),cli:id,tipo:presTipo,items:presItems.map(i=>({unidad:i.unidad,precio:i.precio,bonif:i.bonif||0})),toma,anticipo,operacion:$('#prOp').value,condiciones:$('#prO').value.trim(),usado,valido:fechaReal(2,'').slice(0,10),autor:c.vendedor,fecha:'13/11/2026 22:00'};
   S.presupuestos.push(p);
   evs(c).push({fecha:'13/11/2026 22:00',desc:`Presupuesto ${p.numero} (${p.tipo}, ${p.items.length} unidad${p.items.length===1?'':'es'})${p.operacion?' · '+p.operacion:''}${anticipo?' · anticipo '+money(anticipo):''} · ${usado?'unidad actual '+[usado.modelo,usado.dominio&&'('+usado.dominio+')'].filter(Boolean).join(' ')+(usado.permuta?' · permuta':' · no permuta'):'sin unidad actual'} · válido hasta ${fmtF(p.valido)}\n`+p.items.map(i=>`${i.unidad}: ${money(i.precio)}${i.bonif?' − bonif. '+money(i.bonif):''}${toma?' − toma '+money(toma):''} = ${money(i.precio-i.bonif-toma)}`).join('\n')+(p.condiciones?'\nCondiciones: '+p.condiciones.replace(/\s*\n\s*/g,' '):''),quien:c.vendedor});
   const canales=[['enWa','whatsapp'],['enMa','email'],['enIm','imprimir']].filter(([k])=>$('#'+k).checked).map(x=>x[1]);

@@ -52,7 +52,8 @@ describe('presupuesto por link', () => {
     expect(r.text).not.toMatch(/Precio de lista|A pagar|Tipo de operación/);
     expect(r.text).toContain('Condición dos.');
     expect(r.text).toContain('18 cuotas fijas');
-    expect(r.text).toMatch(/Válido hasta el/);
+    expect(r.text).toMatch(/Vigente hasta el/);
+    expect(r.text).not.toMatch(/Unidad \(/);
     // Abrir la página no cuenta como visto (la vista previa de WhatsApp no corre JavaScript).
     expect((await Presupuesto.findByPk(presupuesto.id)).vistas).toBe(0);
 
@@ -90,6 +91,12 @@ describe('presupuesto por link', () => {
     expect(g.body.presupuestos[0]).toMatchObject({ vistas: 3 });
   });
 
+  test('la vigencia es de 48 hs y la pone el sistema', async () => {
+    const r = await post(lucas, `/api/clientes/${cliente.id}/presupuestos`, { unidadTipo: '0km', validoHasta: '2099-01-01', items: [{ unidad: 'Onix', precio: 1 }] });
+    const enDosDias = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date(Date.now() + 48 * 3600000));
+    expect(r.body.presupuesto.validoHasta).toBe(enDosDias);
+  });
+
   test('Gerencia carga el celular del vendedor', async () => {
     const r = await api().patch(`/api/usuarios/${lucas.u.id}`).set('Authorization', gerente.auth).send({ telefono: '291 499-8877' });
     expect(r.status).toBe(200);
@@ -121,6 +128,6 @@ describe('presupuesto por link', () => {
   test('el link vencido avisa que no está vigente', async () => {
     await Presupuesto.update({ validoHasta: '2020-01-01' }, { where: { id: presupuesto.id } });
     const r = await api().get(`/p/${presupuesto.link.split('/p/')[1]}`);
-    expect(r.text).toMatch(/Venció el 01\/01\/2020/);
+    expect(r.text).toMatch(/Venció el 1 de enero/);
   });
 });
