@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Arreglado
+- Próxima acción: por defecto queda "Realizar seguimiento" para el día siguiente a las 11 hs (hora argentina), tanto en el seguimiento como en la prueba de manejo. En la demo, las fechas rápidas ("Mañana a la mañana", "En 3 días", etc.) se calculan desde el día de hoy real.
 - Tests: en PostgreSQL la base se vacía con TRUNCATE entre tests en lugar de recrear todas las tablas. Antes, en GitHub, a veces se pasaba de 5 segundos y fallaban tests sin motivo; ahora la suite tarda unos 30 s en lugar de 90.
 
 ### Agregado
