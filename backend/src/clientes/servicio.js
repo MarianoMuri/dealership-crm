@@ -403,6 +403,9 @@ async function informarVenta(id, datos, actor) {
   await sequelize.transaction(async (transaction) => {
     // Los datos del titular (y condóminos) quedan cargados para que Administración patente o transfiera.
     await titulares.definirTitulares(c, datos.titulares, actor, transaction);
+    // La hoja de preventa (unidad, forma de pago, usado, vendedores, gastos, financiación).
+    // eslint-disable-next-line global-require
+    await require('../preventas/servicio').guardar(c, datos.preventa, actor, transaction);
     await c.update({ estado: 'Venta informada', proximoContacto: null, reconsultaEn: null, interes: unidad, ...(tipo ? { interesTipo: tipo } : {}) }, { transaction });
     await Evento.create({
       clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre,

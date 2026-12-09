@@ -11,6 +11,7 @@ import HistorialCliente from '../components/HistorialCliente';
 import PerfilCliente from '../components/PerfilCliente';
 import GestionesCliente, { AgendarPrueba, ConsultaWeb, ofrecidasDe } from '../components/GestionesCliente';
 import { EditorTitulares, SeccionTitulares } from '../components/Titulares';
+import { CamposPreventa, SeccionPreventa, armarPreventa, preventaInicial } from '../components/Preventa';
 import { PeritajesCliente } from './Peritajes';
 
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
@@ -165,13 +166,15 @@ function InformarVenta({ cliente, onCerrar, onListo }) {
   const previos = useDatos(`/api/clientes/${cliente.id}/titulares`);
   const [titulares, setTitulares] = useState(null);
   const lista = titulares ?? (previos.datos?.titulares || []).map((x) => ({ titular: x.titular, rol: x.rol, porcentaje: x.porcentaje }));
+  const [preventa, setPreventa] = useState(() => preventaInicial(cliente));
   return (
-    <Accion titulo="Vendido" boton="Guardar" ancho={900} onCerrar={onCerrar} onListo={onListo}
+    <Accion titulo="Vendido" boton="Guardar" ancho={980} onCerrar={onCerrar} onListo={onListo}
       enviar={() => api(`/api/clientes/${cliente.id}/venta-informada`, {
         method: 'POST',
         body: {
           tipo: unidad.tipo, unidad: unidad.interes, fecha: desdeInputFecha(fecha), observaciones,
           titulares: lista.map((x) => ({ titularId: x.titular.id, rol: x.rol, porcentaje: Number(x.porcentaje), acceso: x.acceso })),
+          preventa: armarPreventa(preventa),
         },
       })}>
       <h4 className="sub-tit">Titular (datos para patentar o transferir)</h4>
@@ -180,6 +183,8 @@ function InformarVenta({ cliente, onCerrar, onListo }) {
       <InteresadoEn valor={unidad} onCambio={setUnidad} tipos={['0km', 'Usado']} etiqueta="Tipo de venta" />
       <Campo label="Fecha de venta"><input type="datetime-local" value={fecha} max={paraInputFecha(new Date())} onChange={(e) => setFecha(e.target.value)} required /></Campo>
       <Campo label="Observaciones"><textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={1990} /></Campo>
+      <h4 className="sub-tit pv-titulo">Hoja de preventa</h4>
+      <CamposPreventa valor={preventa} onCambio={setPreventa} />
       <p className="muted">La venta queda pendiente hasta que el cliente pague la seña en Caja. La unidad se reserva recién con la seña.</p>
     </Accion>
   );
@@ -378,6 +383,10 @@ export default function FichaCliente() {
             <EstadoCuenta key={`ec${version}`} clienteId={cliente.id} avisar={avisar} puedePrecio={jefe} puedeEnviar={jefe || ['admin', 'caja'].includes(usuario.rol)} />
           )}
           <SeccionTitulares clienteId={cliente.id} version={version} puedeEditar={jefe || usuario.rol === 'admin' || (usuario.rol === 'vendedor' && esSuyo)} />
+          {!['usados'].includes(usuario.rol) && (
+            <SeccionPreventa cliente={cliente} version={version} avisar={avisar}
+              puedeEditar={['gerente', 'duenio', 'admin'].includes(usuario.rol) || (usuario.rol === 'vendedor' && esSuyo && !['Facturado', 'Entregado'].includes(cliente.estado))} />
+          )}
           {conUnidad && <Documentacion key={`doc${version}`} clienteId={cliente.id} puedeMarcar={jefe || usuario.rol === 'admin'} />}
         </div>
         <div>

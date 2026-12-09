@@ -1,0 +1,325 @@
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { api } from '../lib/api';
+import { useAccion, useDatos } from '../lib/hooks';
+import { fechaHora, pesos } from '../lib/formato';
+import { Campo, ErrorMsg, Modal, Pill } from './ui';
+
+/**
+ * Hoja de preventa: lo mismo que la hoja en papel (unidad, precio y forma de pago, usado que entrega, vendedores
+ * y comisión, gastos, quién patenta, financiación). Se carga en "Vendido"; en la ficha se corrige, se firma por
+ * sector y se imprime.
+ */
+const n = (v) => (v === '' || v === null || v === undefined ? 0 : Number(v));
+const vacio = (v) => (v === null || v === undefined ? '' : String(v));
+
+export function preventaInicial(cliente, previa) {
+  if (previa) {
+    const s = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, typeof v === 'boolean' ? v : vacio(v)]));
+    return {
+      fecha: previa.fecha, unidad: s(previa.unidad), precioVenta: vacio(previa.precioVenta), pagos: s(previa.pagos),
+      usadoEntregado: s(previa.usadoEntregado || { copiaTitulo: false }), gastos: s(previa.gastos), patenta: previa.patenta,
+      hojaDeRuta: previa.hojaDeRuta, financiacion: s(previa.financiacion || { prenda: false }), observaciones: previa.observaciones || '',
+      vendedores: previa.vendedores.map((v) => ({ usuarioId: String(v.usuarioId), comision: vacio(v.comision) })).concat(previa.vendedores.length < 2 ? [{ usuarioId: '', comision: '' }] : []),
+    };
+  }
+  return {
+    fecha: '', unidad: { interno: '', marca: '', modelo: '', anio: '', color1: '', color2: '', color3: '', dominio: '', nroPosicion: '' },
+    precioVenta: '', pagos: { contadoInmediato: '', contadoAlRetirar: '', usado: '', financiacion: '', financiacionTipo: '' },
+    usadoEntregado: { marca: '', modelo: '', anio: '', color: '', dominio: '', copiaTitulo: false },
+    gastos: { flete: '', formularios: '', patentamiento: '', cedulaAzul: '', cedulaAzulCantidad: '', otorgamientoCredito: '', sellado: '', prenda: '', envio: '' },
+    patenta: '', hojaDeRuta: false,
+    financiacion: { entidad: '', capital: '', plazo: '', cuotas: '', tasa: '', interes: '', prenda: false, valorPrimeraCuota: '', primerVencimiento: '' },
+    observaciones: '',
+    vendedores: [{ usuarioId: String(cliente.vendedorId || ''), comision: '' }, { usuarioId: '', comision: '' }],
+  };
+}
+
+const totalPagos = (p) => n(p.contadoInmediato) + n(p.contadoAlRetirar) + n(p.usado) + n(p.financiacion);
+const GASTOS = [['flete', 'Flete'], ['formularios', 'Formularios'], ['patentamiento', 'Gastos de patentamiento'], ['cedulaAzul', 'Cédula azul'],
+  ['otorgamientoCredito', 'Otorgamiento de crédito'], ['sellado', 'Sellado'], ['prenda', 'Confección de prenda'], ['envio', 'Gastos de envío']];
+const totalGastos = (g) => GASTOS.reduce((a, [k]) => a + n(g?.[k]), 0);
+
+/** Lo que se manda a la API. */
+export function armarPreventa(v) {
+  const usaUsado = n(v.pagos.usado) > 0;
+  const financia = n(v.pagos.financiacion) > 0;
+  return {
+    ...(v.fecha ? { fecha: v.fecha } : {}),
+    unidad: v.unidad, precioVenta: v.precioVenta, pagos: v.pagos, gastos: v.gastos, patenta: v.patenta, hojaDeRuta: v.hojaDeRuta,
+    observaciones: v.observaciones,
+    usadoEntregado: usaUsado ? v.usadoEntregado : null,
+    financiacion: financia ? v.financiacion : null,
+    vendedores: v.vendedores.filter((x) => x.usuarioId).map((x) => ({ usuarioId: Number(x.usuarioId), comision: x.comision })),
+  };
+}
+
+function Num({ label, valor, onCambio, ...resto }) {
+  return <Campo label={label}><input type="number" min="0" step="0.01" inputMode="decimal" value={valor} onChange={(e) => onCambio(e.target.value)} {...resto} /></Campo>;
+}
+function Txt({ label, valor, onCambio, ...resto }) {
+  return <Campo label={label}><input value={valor} onChange={(e) => onCambio(e.target.value)} {...resto} /></Campo>;
+}
+
+export function CamposPreventa({ valor: v, onCambio }) {
+  const vendedores = useDatos('/api/clientes/vendedores');
+  const set = (grupo, k) => (x) => onCambio({ ...v, [grupo]: { ...v[grupo], [k]: x } });
+  const setVend = (i, k) => (x) => onCambio({ ...v, vendedores: v.vendedores.map((y, j) => (j === i ? { ...y, [k]: x } : y)) });
+  const tp = totalPagos(v.pagos);
+  const dif = n(v.precioVenta) - tp;
+  const lista = vendedores.datos?.vendedores || [];
+  return (
+    <div className="preventa-form">
+      <h4 className="sub-tit">Unidad</h4>
+      <div className="grid g4">
+        <Txt label="Interno" valor={v.unidad.interno} onCambio={set('unidad', 'interno')} maxLength={20} />
+        <Txt label="Marca" valor={v.unidad.marca} onCambio={set('unidad', 'marca')} maxLength={40} required />
+        <Txt label="Modelo / versión" valor={v.unidad.modelo} onCambio={set('unidad', 'modelo')} maxLength={120} required />
+        <Num label="Año" valor={v.unidad.anio} onCambio={set('unidad', 'anio')} step="1" max="2100" />
+        <Txt label="Color 1" valor={v.unidad.color1} onCambio={set('unidad', 'color1')} maxLength={40} />
+        <Txt label="Color 2" valor={v.unidad.color2} onCambio={set('unidad', 'color2')} maxLength={40} />
+        <Txt label="Color 3" valor={v.unidad.color3} onCambio={set('unidad', 'color3')} maxLength={40} />
+        <Txt label="Dominio" valor={v.unidad.dominio} onCambio={set('unidad', 'dominio')} maxLength={12} />
+        <Txt label="N° de posición" valor={v.unidad.nroPosicion} onCambio={set('unidad', 'nroPosicion')} maxLength={20} />
+      </div>
+
+      <h4 className="sub-tit">Precio y forma de pago</h4>
+      <div className="grid g3">
+        <Num label="Precio de venta de la unidad" valor={v.precioVenta} onCambio={(x) => onCambio({ ...v, precioVenta: x })} required />
+        <Num label="Contado inmediato" valor={v.pagos.contadoInmediato} onCambio={set('pagos', 'contadoInmediato')} />
+        <Num label="Contado al retirar" valor={v.pagos.contadoAlRetirar} onCambio={set('pagos', 'contadoAlRetirar')} />
+        <Num label="Usado" valor={v.pagos.usado} onCambio={set('pagos', 'usado')} />
+        <Num label="Financiación" valor={v.pagos.financiacion} onCambio={set('pagos', 'financiacion')} />
+        {n(v.pagos.financiacion) > 0 && <Txt label="Tipo de financiación" valor={v.pagos.financiacionTipo} onCambio={set('pagos', 'financiacionTipo')} placeholder="Prendario, personal, propia…" maxLength={60} required />}
+      </div>
+      <p className={`pv-total ${n(v.precioVenta) > 0 && Math.abs(dif) > 1 ? 'mal' : 'bien'}`}>
+        Total forma de pago: <b>{pesos(tp)}</b>
+        {n(v.precioVenta) > 0 && (Math.abs(dif) > 1 ? ` · faltan ${pesos(dif)}`.replace('faltan -', 'sobran ') : ' · coincide con el precio')}
+      </p>
+
+      {n(v.pagos.usado) > 0 && (
+        <>
+          <h4 className="sub-tit">Unidad usada que entrega</h4>
+          <div className="grid g4">
+            <Txt label="Marca" valor={v.usadoEntregado.marca} onCambio={set('usadoEntregado', 'marca')} maxLength={40} required />
+            <Txt label="Modelo" valor={v.usadoEntregado.modelo} onCambio={set('usadoEntregado', 'modelo')} maxLength={120} required />
+            <Num label="Año" valor={v.usadoEntregado.anio} onCambio={set('usadoEntregado', 'anio')} step="1" max="2100" />
+            <Txt label="Color" valor={v.usadoEntregado.color} onCambio={set('usadoEntregado', 'color')} maxLength={40} />
+            <Txt label="Dominio" valor={v.usadoEntregado.dominio} onCambio={set('usadoEntregado', 'dominio')} maxLength={12} required />
+          </div>
+          <label className="check"><input type="checkbox" checked={!!v.usadoEntregado.copiaTitulo} onChange={(e) => set('usadoEntregado', 'copiaTitulo')(e.target.checked)} /> Copia del título</label>
+        </>
+      )}
+
+      <h4 className="sub-tit">Vendedores y comisión</h4>
+      <div className="grid g2">
+        {v.vendedores.map((x, i) => (
+          <div key={i} className="grid g2">
+            <Campo label={`Vendedor ${i + 1}`}>
+              <select value={x.usuarioId} onChange={(e) => setVend(i, 'usuarioId')(e.target.value)} required={i === 0}>
+                <option value="">{i === 0 ? 'Elegí' : 'Ninguno'}</option>
+                {lista.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+                {x.usuarioId && !lista.some((u) => String(u.id) === x.usuarioId) && <option value={x.usuarioId}>Vendedor #{x.usuarioId}</option>}
+              </select>
+            </Campo>
+            <Num label="Comisión" valor={x.comision} onCambio={setVend(i, 'comision')} disabled={!x.usuarioId} />
+          </div>
+        ))}
+      </div>
+
+      <h4 className="sub-tit">Gastos</h4>
+      <div className="grid g4">
+        {GASTOS.map(([k, label]) => <Num key={k} label={label} valor={v.gastos[k]} onCambio={set('gastos', k)} />)}
+        <Num label="Cantidad de cédulas azules" valor={v.gastos.cedulaAzulCantidad} onCambio={set('gastos', 'cedulaAzulCantidad')} step="1" max="10" />
+      </div>
+      <p className="pv-total">Total gastos: <b>{pesos(totalGastos(v.gastos))}</b></p>
+      <div className="grid g2">
+        <Campo label="Patenta">
+          <select value={v.patenta} onChange={(e) => onCambio({ ...v, patenta: e.target.value })} required>
+            <option value="">Elegí</option><option>Concesionaria</option><option>Cliente</option>
+          </select>
+        </Campo>
+        <label className="check pv-check"><input type="checkbox" checked={!!v.hojaDeRuta} onChange={(e) => onCambio({ ...v, hojaDeRuta: e.target.checked })} /> Hoja de ruta</label>
+      </div>
+
+      {n(v.pagos.financiacion) > 0 && (
+        <>
+          <h4 className="sub-tit">Financiación</h4>
+          <div className="grid g4">
+            <Txt label="Entidad" valor={v.financiacion.entidad} onCambio={set('financiacion', 'entidad')} maxLength={80} required />
+            <Num label="Capital" valor={v.financiacion.capital} onCambio={set('financiacion', 'capital')} />
+            <Txt label="Plazo" valor={v.financiacion.plazo} onCambio={set('financiacion', 'plazo')} maxLength={30} placeholder="24 meses" />
+            <Num label="Cuotas" valor={v.financiacion.cuotas} onCambio={set('financiacion', 'cuotas')} step="1" max="240" />
+            <Txt label="Tasa" valor={v.financiacion.tasa} onCambio={set('financiacion', 'tasa')} maxLength={20} placeholder="TNA %" />
+            <Num label="% de interés" valor={v.financiacion.interes} onCambio={set('financiacion', 'interes')} />
+            <Num label="Valor 1ª cuota" valor={v.financiacion.valorPrimeraCuota} onCambio={set('financiacion', 'valorPrimeraCuota')} />
+            <Campo label="1º vencimiento"><input type="date" value={v.financiacion.primerVencimiento} onChange={(e) => set('financiacion', 'primerVencimiento')(e.target.value)} /></Campo>
+          </div>
+          <label className="check"><input type="checkbox" checked={!!v.financiacion.prenda} onChange={(e) => set('financiacion', 'prenda')(e.target.checked)} /> Con prenda</label>
+        </>
+      )}
+      <Campo label="Observaciones de la preventa"><textarea value={v.observaciones} onChange={(e) => onCambio({ ...v, observaciones: e.target.value })} maxLength={2000} /></Campo>
+    </div>
+  );
+}
+
+function EditarPreventa({ cliente, previa, onCerrar, onListo }) {
+  const [v, setV] = useState(() => preventaInicial(cliente, previa));
+  const guardar = useAccion(async () => { await api(`/api/clientes/${cliente.id}/preventa`, { method: 'PUT', body: armarPreventa(v) }); onListo(); });
+  const firmadas = previa.firmas.filter((f) => f.usuario).length;
+  return (
+    <Modal titulo={`Corregir preventa ${previa.numero}`} onCerrar={onCerrar} ancho={980}>
+      <form onSubmit={(e) => { e.preventDefault(); guardar.ejecutar(); }}>
+        {firmadas > 0 && <div className="lock">Ya tiene {firmadas} firma(s). Si la corregís, las firmas se borran y cada sector tiene que volver a firmar.</div>}
+        <CamposPreventa valor={v} onCambio={setV} />
+        <ErrorMsg error={guardar.error} />
+        <div className="acciones"><button className="btn" disabled={guardar.enviando}>Guardar preventa</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+const documento = (t) => [t.dni && `DNI ${t.dni}`, t.cuit && `CUIT/CUIL ${t.cuit}`].filter(Boolean).join(' · ');
+const domicilio = (t) => [[t.calle, t.numero].filter(Boolean).join(' '), t.piso && `Piso ${t.piso}`, t.depto && `Dto ${t.depto}`, t.localidad, t.codigoPostal && `CP ${t.codigoPostal}`, t.provincia].filter(Boolean).join(', ');
+
+/** La hoja como la de papel, para imprimir y firmar a mano si hace falta. */
+function HojaPreventa({ p, titulares, cliente, onCerrar }) {
+  useEffect(() => { document.body.classList.add('con-hoja'); return () => document.body.classList.remove('con-hoja'); }, []);
+  const conc = useDatos('/api/concesionaria');
+  const c = conc.datos?.concesionaria || {};
+  const u = p.unidad;
+  const f = p.financiacion;
+  const fila = (label, valor) => <tr><th>{label}</th><td>{valor ?? '—'}</td></tr>;
+  const hoja = (
+    <div className="hoja-preventa">
+      <div className="hp-cab">
+        {c.logo && <img src={c.logo} alt="" />}
+        <div><b>{c.nombre}</b><br /><span>{[c.direccion, c.telefono, c.email].filter(Boolean).join(' · ')}</span></div>
+        <div className="hp-num"><b>PREVENTA {p.numero}</b><br />Fecha: {p.fecha.split('-').reverse().join('/')}</div>
+      </div>
+      <div className="hp-cuerpo">
+      <h5>Titulares</h5>
+      {titulares.map(({ titular: t, rol, porcentaje }) => (
+        <table key={t.id} className="hp-t"><tbody>
+          {fila(`${rol} (${porcentaje} %)`, <b>{t.nombre}</b>)}
+          {fila('Documento', documento(t))}
+          {t.tipo === 'Empresa' && t.representante && fila('Representante', `${t.representante.nombre} · DNI ${t.representante.dni} · ${t.representante.cargo}`)}
+          {fila('Domicilio', domicilio(t))}
+          {fila('Condición IVA / estado civil', [t.condicionIva, t.estadoCivil].filter(Boolean).join(' · '))}
+          {t.conyuge?.nombre && fila('Cónyuge', [t.conyuge.nombre, t.conyuge.dni && `DNI ${t.conyuge.dni}`].filter(Boolean).join(' · '))}
+          {fila('Contacto', [t.celular, t.telefonoFijo, t.email].filter(Boolean).join(' · '))}
+        </tbody></table>
+      ))}
+      {!titulares.length && <p>Cliente: {cliente.nombre}</p>}
+      <h5>Unidad</h5>
+      <table className="hp-t"><tbody>
+        {fila('Unidad', `${u.marca} ${u.modelo}${u.anio ? ` · ${u.anio}` : ''}`)}
+        {fila('Interno / N° posición', [u.interno, u.nroPosicion].filter(Boolean).join(' / ') || '—')}
+        {fila('Colores', [u.color1, u.color2, u.color3].filter(Boolean).join(' / ') || '—')}
+        {fila('Dominio', u.dominio || '—')}
+      </tbody></table>
+      <h5>Precio y forma de pago</h5>
+      <table className="hp-t"><tbody>
+        {fila('Precio de venta', <b>{pesos(p.precioVenta)}</b>)}
+        {fila('Contado inmediato', pesos(p.pagos.contadoInmediato))}
+        {fila('Contado al retirar', pesos(p.pagos.contadoAlRetirar))}
+        {fila('Usado', pesos(p.pagos.usado))}
+        {fila('Financiación', `${pesos(p.pagos.financiacion)}${p.pagos.financiacionTipo ? ` · ${p.pagos.financiacionTipo}` : ''}`)}
+        {fila('Total', <b>{pesos(p.totalPagos)}</b>)}
+      </tbody></table>
+      {p.usadoEntregado && (
+        <>
+          <h5>Unidad usada que entrega</h5>
+          <table className="hp-t"><tbody>
+            {fila('Unidad', `${p.usadoEntregado.marca} ${p.usadoEntregado.modelo}${p.usadoEntregado.anio ? ` · ${p.usadoEntregado.anio}` : ''}${p.usadoEntregado.color ? ` · ${p.usadoEntregado.color}` : ''}`)}
+            {fila('Dominio', p.usadoEntregado.dominio)}
+            {fila('Copia del título', p.usadoEntregado.copiaTitulo ? 'Sí' : 'No')}
+          </tbody></table>
+        </>
+      )}
+      <h5>Vendedores</h5>
+      <table className="hp-t"><tbody>
+        {p.vendedores.map((x, i) => <tr key={x.usuarioId}><th>Vendedor {i + 1}</th><td>{x.nombre} · comisión {pesos(x.comision)}</td></tr>)}
+      </tbody></table>
+      <h5>Gastos</h5>
+      <table className="hp-t"><tbody>
+        {GASTOS.map(([k, label]) => fila(k === 'cedulaAzul' ? `${label} (${p.gastos.cedulaAzulCantidad || 0})` : label, pesos(p.gastos[k])))}
+        {fila('Total gastos', <b>{pesos(p.totalGastos)}</b>)}
+        {fila('Patenta', p.patenta)}
+        {fila('Hoja de ruta', p.hojaDeRuta ? 'Sí' : 'No')}
+      </tbody></table>
+      {f && (
+        <>
+          <h5>Financiación</h5>
+          <table className="hp-t"><tbody>
+            {fila('Entidad', f.entidad)}
+            {fila('Capital / plazo / cuotas', [pesos(f.capital), f.plazo, f.cuotas && `${f.cuotas} cuotas`].filter(Boolean).join(' · '))}
+            {fila('Tasa / % interés', [f.tasa, f.interes ? `${f.interes} %` : null].filter(Boolean).join(' · ') || '—')}
+            {fila('Prenda', f.prenda ? 'Sí' : 'No')}
+            {fila('1ª cuota / 1º vencimiento', [pesos(f.valorPrimeraCuota), f.primerVencimiento?.split('-').reverse().join('/')].filter(Boolean).join(' · '))}
+          </tbody></table>
+        </>
+      )}
+      {p.observaciones && <><h5>Observaciones</h5><p>{p.observaciones}</p></>}
+      </div>
+      <div className="hp-firmas">
+        {p.firmas.map((x) => (
+          <div key={x.sector}><span className="hp-linea">{x.usuario ? `✔ ${x.usuario}` : ''}</span>{x.sector}</div>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <Modal titulo={`Hoja de preventa ${p.numero}`} onCerrar={onCerrar} ancho={900}>
+      <div className="acciones"><button type="button" className="btn" onClick={() => window.print()}>Imprimir</button></div>
+      {hoja}
+      {createPortal(<div className="solo-imprimir">{hoja}</div>, document.body)}
+    </Modal>
+  );
+}
+
+/** En la ficha: resumen, firmas por sector, corregir e imprimir. */
+export function SeccionPreventa({ cliente, puedeEditar, version, avisar }) {
+  const { datos, recargar } = useDatos(`/api/clientes/${cliente.id}/preventa`, { v: version });
+  const [modal, setModal] = useState(null);
+  const firmar = useAccion(async (sector) => {
+    await api(`/api/clientes/${cliente.id}/preventa/firmas`, { method: 'POST', body: { sector } });
+    avisar?.(`Firmaste "${sector}".`);
+    recargar();
+  });
+  const p = datos?.preventa;
+  if (!p) return null;
+  const firmadas = p.firmas.filter((f) => f.usuario).length;
+  return (
+    <div className="card">
+      <h3>Preventa {p.numero} <Pill clase={firmadas === p.firmas.length ? 'p-ok' : 'p-warn'}>{firmadas}/{p.firmas.length} firmas</Pill></h3>
+      <dl className="dl">
+        <dt>Unidad</dt><dd>{p.unidad.marca} {p.unidad.modelo}{p.unidad.color1 ? ` · ${p.unidad.color1}` : ''}</dd>
+        <dt>Precio de venta</dt><dd><b>{pesos(p.precioVenta)}</b></dd>
+        <dt>Forma de pago</dt><dd>{[['contadoInmediato', 'contado'], ['contadoAlRetirar', 'al retirar'], ['usado', 'usado'], ['financiacion', 'financiación']].filter(([k]) => Number(p.pagos[k]) > 0).map(([k, l]) => `${l} ${pesos(p.pagos[k])}`).join(' · ')}</dd>
+        {p.usadoEntregado && <><dt>Usado que entrega</dt><dd>{p.usadoEntregado.marca} {p.usadoEntregado.modelo} · {p.usadoEntregado.dominio}</dd></>}
+        <dt>Vendedores</dt><dd>{p.vendedores.map((x) => x.nombre).join(' y ')}</dd>
+        <dt>Gastos</dt><dd>{pesos(p.totalGastos)} · patenta {p.patenta === 'Cliente' ? 'el cliente' : 'la concesionaria'}</dd>
+        {p.financiacion && <><dt>Financiación</dt><dd>{p.financiacion.entidad}{p.financiacion.cuotas ? ` · ${p.financiacion.cuotas} cuotas` : ''}</dd></>}
+      </dl>
+      <h4 className="sub-tit">Firmas</h4>
+      <div className="pv-firmas">
+        {p.firmas.map((f) => (
+          <div key={f.sector} className={`pv-firma ${f.usuario ? 'firmada' : ''}`}>
+            <span className="pv-sector">{f.sector}</span>
+            {f.usuario ? <span>✔ {f.usuario}<small>{fechaHora(f.fecha)}</small></span>
+              : f.puedeFirmar ? <button type="button" className="btn sm" disabled={firmar.enviando} onClick={() => firmar.ejecutar(f.sector)}>Firmar</button>
+                : <span className="muted">Pendiente</span>}
+          </div>
+        ))}
+      </div>
+      <ErrorMsg error={firmar.error} />
+      <div className="acciones-chicas">
+        <button type="button" className="btn sm ghost" onClick={() => setModal('hoja')}>Ver e imprimir hoja</button>
+        {puedeEditar && <button type="button" className="btn sm ghost" onClick={() => setModal('editar')}>Corregir preventa</button>}
+      </div>
+      {modal === 'hoja' && <HojaPreventa p={p} titulares={datos.titulares || []} cliente={cliente} onCerrar={() => setModal(null)} />}
+      {modal === 'editar' && <EditarPreventa cliente={cliente} previa={p} onCerrar={() => setModal(null)} onListo={() => { setModal(null); avisar?.('Preventa corregida. Las firmas se reinician.'); recargar(); }} />}
+    </div>
+  );
+}

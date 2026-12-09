@@ -516,6 +516,33 @@ TitularVenta.belongsTo(Cliente, { foreignKey: 'clienteId' });
 Titular.hasMany(TitularVenta, { foreignKey: { name: 'titularId', allowNull: false } });
 TitularVenta.belongsTo(Titular, { foreignKey: 'titularId' });
 
+// ---------- Preventa (la hoja de preventa: unidad, forma de pago, usado, vendedores, gastos, financiación) ----------
+const SECTORES_PREVENTA = ['Sec. Comercial', 'Gestoría', 'Tesorería', 'Repuestos', 'Gte. Ventas', 'Gte. Administrativo', 'Gte. General'];
+const Preventa = sequelize.define('Preventa', {
+  fecha: { type: DataTypes.DATEONLY, allowNull: false },
+  unidad: { type: DataTypes.JSON, allowNull: false }, // { interno, marca, modelo, anio, color1, color2, color3, dominio, nroPosicion }
+  precioVenta: { type: DataTypes.DECIMAL(14, 2), allowNull: false },
+  pagos: { type: DataTypes.JSON, allowNull: false }, // { contadoInmediato, contadoAlRetirar, usado, financiacion, financiacionTipo }
+  usadoEntregado: { type: DataTypes.JSON }, // { marca, modelo, anio, color, dominio, copiaTitulo }
+  vendedores: { type: DataTypes.JSON, allowNull: false }, // [{ usuarioId, nombre, comision }]
+  gastos: { type: DataTypes.JSON, allowNull: false }, // { flete, formularios, patentamiento, cedulaAzul, cedulaAzulCantidad, otorgamientoCredito, sellado, prenda, envio }
+  patenta: { type: DataTypes.ENUM('Concesionaria', 'Cliente'), allowNull: false },
+  hojaDeRuta: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  financiacion: { type: DataTypes.JSON }, // { entidad, capital, plazo, cuotas, tasa, interes, prenda, valorPrimeraCuota, primerVencimiento }
+  observaciones: { type: DataTypes.TEXT },
+  autor: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'preventas' });
+Cliente.hasOne(Preventa, { foreignKey: { name: 'clienteId', allowNull: false, unique: true } });
+Preventa.belongsTo(Cliente, { foreignKey: 'clienteId' });
+
+// Firma (visto bueno) de cada sector, como los recuadros de la hoja. Si la preventa cambia, se borran y se vuelve a firmar.
+const PreventaFirma = sequelize.define('PreventaFirma', {
+  sector: { type: DataTypes.STRING(40), allowNull: false },
+  usuario: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'preventa_firmas', updatedAt: false, indexes: [{ unique: true, fields: ['preventaId', 'sector'] }] });
+Preventa.hasMany(PreventaFirma, { foreignKey: { name: 'preventaId', allowNull: false } });
+PreventaFirma.belongsTo(Preventa, { foreignKey: 'preventaId' });
+
 // Avisos para un usuario (la campanita): por ejemplo, "el cliente vio el presupuesto".
 const Notificacion = sequelize.define('Notificacion', {
   tipo: { type: DataTypes.STRING(40), allowNull: false },
@@ -561,4 +588,5 @@ module.exports = {
   Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, LineaFinanciacion, ResumenDiario,
   Documento, Configuracion, Concesionaria, Notificacion,
   Titular, CambioTitular, TitularVenta, CONDICIONES_IVA, ESTADOS_CIVILES,
+  Preventa, PreventaFirma, SECTORES_PREVENTA,
 };

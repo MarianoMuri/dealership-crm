@@ -26,6 +26,9 @@ const titularCompleto = async (quien, extra = {}) => (await api().post('/api/tit
   calle: 'Alsina', numero: '120', codigoPostal: '8000', localidad: 'Bahía Blanca', provincia: 'Buenos Aires', celular: '291 455-1201', ...extra,
 })).body.titular;
 
+// Hoja de preventa mínima (la pide "Vendido").
+const PREVENTA = { unidad: { marca: 'Fiat', modelo: 'Strada Volcano' }, precioVenta: 30000000, pagos: { contadoInmediato: 30000000 }, patenta: 'Concesionaria' };
+
 const alta = (datos = {}, quien = recepcion) => api().post('/api/clientes').set('Authorization', quien.auth).send({
   nombre: 'Martín Rodríguez', telefono: '291 455-1201', origen: 'Salón', tieneUsado: false, ...datos,
 });
@@ -199,7 +202,7 @@ describe('seguimiento, no compró y venta informada', () => {
   test('Vendido: unidad obligatoria, fecha del momento o la que elija (nunca futura) y observaciones', async () => {
     const t = await titularCompleto(lucas);
     const tit = [{ titularId: t.id, rol: 'Comprador', porcentaje: 100, acceso: t.acceso }];
-    const vender = (body) => api().post(`/api/clientes/${c.id}/venta-informada`).set('Authorization', lucas.auth).send({ titulares: tit, ...body });
+    const vender = (body) => api().post(`/api/clientes/${c.id}/venta-informada`).set('Authorization', lucas.auth).send({ titulares: tit, preventa: PREVENTA, ...body });
     expect((await vender({})).body.error).toMatch(/Elegí la unidad vendida/);
     expect((await vender({ unidad: 'Onix', fecha: new Date(Date.now() + 86400000).toISOString() })).body.error).toMatch(/no puede ser futura/);
     await sequelize.query('UPDATE clientes SET "createdAt" = :d WHERE id = :id', { replacements: { d: new Date(Date.now() - 86400000), id: c.id } });
@@ -215,7 +218,7 @@ describe('seguimiento, no compró y venta informada', () => {
 
   test('la venta informada no cierra la venta: la confirma la seña en Caja', async () => {
     const t = await titularCompleto(lucas);
-    const v = await api().post(`/api/clientes/${c.id}/venta-informada`).set('Authorization', lucas.auth).send({ unidad: 'Strada Volcano Negro', titulares: [{ titularId: t.id, rol: 'Comprador', porcentaje: 100, acceso: t.acceso }] });
+    const v = await api().post(`/api/clientes/${c.id}/venta-informada`).set('Authorization', lucas.auth).send({ unidad: 'Strada Volcano Negro', preventa: PREVENTA, titulares: [{ titularId: t.id, rol: 'Comprador', porcentaje: 100, acceso: t.acceso }] });
     expect(v.body.cliente.estado).toBe('Venta informada');
     const strada = await Unidad.create({ vin: '8AP359A1DTU123458', motor: 'M1', modelo: 'Strada', version: 'Volcano', color: 'Negro', precio: 31800000, estado: 'Disponible' });
     await api().post('/api/pagos').set('Authorization', caja.auth)
