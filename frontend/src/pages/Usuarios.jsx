@@ -19,8 +19,8 @@ export default function Usuarios() {
     avisar(r.mailEnviado === false ? `Usuario creado, pero el mail a ${r.usuario.email} no salió. Probá "Reenviar invitación".` : `Invitación enviada a ${r.usuario.email}.`); recargar();
   });
   const cambiar = useAccion(async (u, cambios, texto) => {
-    await api(`/api/usuarios/${u.id}`, { method: 'PATCH', body: cambios });
-    avisar(texto); recargar();
+    const r = await api(`/api/usuarios/${u.id}`, { method: 'PATCH', body: cambios });
+    avisar(r.paraReasignar ? `${texto} Sus ${r.paraReasignar} cliente(s) abiertos quedaron en Recepción para pasárselos a otro (Tablero → "Para reasignar").` : texto); recargar();
   });
   const reenviar = useAccion(async (u) => {
     const r = await api(`/api/usuarios/${u.id}/reenviar-invitacion`, { method: 'POST' });
@@ -56,7 +56,7 @@ export default function Usuarios() {
             { titulo: '', render: (u) => (asigna.includes(u.rol) && u.id !== usuario.id ? (
               <div className="opciones">
                 {u.activo
-                  ? <button type="button" className="btn sm red" onClick={() => cambiar.ejecutar(u, { activo: false }, `${u.nombre} desactivado.`)}>Desactivar</button>
+                  ? <button type="button" className="btn sm red" onClick={() => { if (window.confirm(`¿Desactivar a ${u.nombre}? Deja de poder entrar y sus clientes abiertos quedan en Recepción para reasignar.`)) cambiar.ejecutar(u, { activo: false }, `${u.nombre} desactivado.`); }}>Desactivar</button>
                   : <button type="button" className="btn sm ghost" onClick={() => cambiar.ejecutar(u, { activo: true }, `${u.nombre} reactivado.`)}>Reactivar</button>}
                 {u.activo && !u.ultimoIngreso && <button type="button" className="btn sm ghost" onClick={() => reenviar.ejecutar(u)}>Reenviar invitación</button>}
               </div>

@@ -65,6 +65,10 @@ router.post('/:id/reabrir', conErrores(async (req, res) => {
   res.json({ cliente: vista(r.cliente), vendedor: r.vendedor, cambio: r.cambio });
 }));
 /** Vendedores activos, para elegir a quién se le da un caso (Recepción no ve la lista de usuarios). */
+// Clientes de usuarios que dejaron de trabajar: Recepción (o Gerencia) los pasa a otro y siguen en el mismo lugar.
+router.get('/para-reasignar', conErrores(async (req, res) => res.json({ clientes: await svc.paraReasignar(req.user) })));
+router.post('/reasignar', conErrores(async (req, res) => res.json(await svc.reasignar(req.body?.clienteIds, req.body?.vendedorId, req.user))));
+
 router.get('/vendedores', requiereRol('recepcion', 'gerente', 'duenio', 'vendedor', 'admin'), conErrores(async (_req, res) => {
   res.json({ vendedores: await svc.vendedoresActivos() });
 }));

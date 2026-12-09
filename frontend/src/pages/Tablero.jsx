@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../lib/api';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSesion } from '../lib/sesion';
-import { useDatos } from '../lib/hooks';
+import { useAccion, useDatos } from '../lib/hooks';
 import { fecha, fechaHora } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Kpi, Modal, Pill } from '../components/ui';
 import { ProcesoAnterior } from '../components/HistorialCliente';
@@ -211,6 +211,67 @@ function PanelProximos({ datos, conVendedor }) {
 }
 
 /** Clientes que tenía y pasaron a otro vendedor: los puede mirar, no trabajar. */
+/**
+ * Clientes de quien dejó de trabajar: Recepción (o Gerencia) los pasa a otro. Siguen en el mismo lugar:
+ * un lead nuevo va a los leads nuevos del nuevo vendedor; una oportunidad en seguimiento, a sus seguimientos.
+ */
+function ParaReasignar() {
+  const { datos, recargar } = useDatos('/api/clientes/para-reasignar');
+  const vendedores = useDatos('/api/clientes/vendedores');
+  const [elegidos, setElegidos] = useState([]);
+  const [a, setA] = useState('');
+  const [hecho, setHecho] = useState(null);
+  const pasar = useAccion(async () => {
+    const r = await api('/api/clientes/reasignar', { method: 'POST', body: { clienteIds: elegidos, vendedorId: Number(a) } });
+    setHecho(`Le pasaste ${r.reasignados} cliente(s) a ${r.vendedor.nombre}: ${r.resumen}.`);
+    setElegidos([]); recargar();
+  });
+  const lista = datos?.clientes || [];
+  if (!lista.length && !hecho) return null;
+  const todos = lista.length > 0 && elegidos.length === lista.length;
+  const marcar = (id) => setElegidos((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
+  return (
+    <div className="card reasignar">
+      <h3>Para reasignar <span className="muted">({lista.length})</span></h3>
+      <p className="muted">Clientes de quien dejó de trabajar. Pasáselos a otro: siguen en el mismo lugar (un lead nuevo va a sus leads nuevos; uno en seguimiento, a sus seguimientos con la misma próxima acción).</p>
+      {hecho && <div className="ok-msg">{hecho}</div>}
+      {lista.length > 0 && (
+        <>
+          <table>
+            <thead><tr>
+              <th><input type="checkbox" checked={todos} onChange={() => setElegidos(todos ? [] : lista.map((c) => c.id))} aria-label="Elegir todos" /></th>
+              <th>Cliente</th><th>Estado</th><th>Próxima acción</th><th>Lo tenía</th>
+            </tr></thead>
+            <tbody>
+              {lista.map((c) => (
+                <tr key={c.id}>
+                  <td><input type="checkbox" checked={elegidos.includes(c.id)} onChange={() => marcar(c.id)} aria-label={`Elegir ${c.nombre}`} /></td>
+                  <td><Link to={`/clientes/${c.id}`}>{c.nombre}</Link><br /><span className="muted">{c.telefono}{c.interes ? ` · ${c.interes}` : ''}</span></td>
+                  <td><Pill clase={c.estado === 'Lead nuevo' ? 'p-info' : 'p-warn'}>{c.estado}</Pill></td>
+                  <td>{c.proximoContacto ? <>{fechaHora(c.proximoContacto)}<br /><span className="muted">{c.proximaAccion}</span></> : <span className="muted">—</span>}</td>
+                  <td>{c.loTenia.nombre}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="barra" style={{ alignItems: 'flex-end' }}>
+            <Campo label="Pasárselos a">
+              <select value={a} onChange={(e) => setA(e.target.value)}>
+                <option value="">Elegí el vendedor</option>
+                {(vendedores.datos?.vendedores || []).map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
+              </select>
+            </Campo>
+            <button type="button" className="btn" disabled={!elegidos.length || !a || pasar.enviando} onClick={() => pasar.ejecutar()}>
+              Pasar {elegidos.length || ''} cliente{elegidos.length === 1 ? '' : 's'}
+            </button>
+          </div>
+          <ErrorMsg error={pasar.error} />
+        </>
+      )}
+    </div>
+  );
+}
+
 function DatosDerivados({ lista }) {
   const [perfil, setPerfil] = useState(null);
   return (
@@ -267,6 +328,7 @@ export default function Tablero() {
           </Campo>
         </div>
       )}
+      {!vendedor && (recepcion || todos) && <ParaReasignar />}
       <ErrorMsg error={error} />
       {cargando && !datos && <Cargando />}
       {datos && (

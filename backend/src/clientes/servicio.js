@@ -472,7 +472,8 @@ async function tablero(vendedorId) {
   const todos = vendedorId == null;
   const clientes = await Cliente.findAll({
     where: todos ? { vendedorId: { [Op.ne]: null } } : { vendedorId }, order: [['proximoContacto', 'ASC'], ['asignadoEn', 'ASC']],
-    include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }],
+    // En el tablero de todos no entran los clientes de quien dejó de trabajar: esos están en "Para reasignar".
+    include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'], ...(todos ? { where: { activo: true }, required: true } : {}) }],
     attributes: ['id', 'nombre', 'telefono', 'telefonoNormalizado', 'email', 'origen', 'estado', 'tieneUsado', 'usadoPatente', 'usadoModelo', 'asignadoEn', 'reconsultaEn', 'proximoContacto', 'proximaAccion', 'interes', 'interesTipo'],
   });
   const ahora = Date.now();
@@ -675,4 +676,76 @@ async function perfil(id, actor) {
   };
 }
 
-module.exports = { ATIENDEN_CLIENTES, reabrir, REABRIBLES, vendedoresActivos, noVendidos, vendidosPorMes, derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
+// ---------- Cuando un usuario deja de trabajar ----------
+// Sus clientes abiertos quedan para Recepción, que los reparte. Cada uno sigue en el mismo lugar con el
+// trabajador nuevo: un lead nuevo sigue en "Leads nuevos" y una oportunidad en seguimiento sigue en seguimiento,
+// con la misma próxima acción.
+const PUEDEN_RECIBIR = ['vendedor', 'gerente', 'duenio'];
+const fechaCorta = (d) => new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(d);
+
+/** Se llama al desactivar un usuario (dentro de la misma transacción). Devuelve cuántos clientes quedan para reasignar. */
+async function alDejarDeTrabajar(usuario, actor, transaction) {
+  const clientes = await Cliente.findAll({ where: { vendedorId: usuario.id, estado: VIGENTES }, attributes: ['id', 'nombre', 'estado'], transaction });
+  if (!clientes.length) return 0;
+  for (const c of clientes) {
+    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `${usuario.nombre} dejó de trabajar: el cliente queda en Recepción para pasárselo a otro (estaba "${c.estado}").` }, { transaction });
+  }
+  await Alerta.create({ tipo: 'Clientes para reasignar', detalle: `${usuario.nombre} dejó de trabajar y tenía ${clientes.length} cliente(s) abiertos. Recepción los tiene que pasar a otros vendedores.` }, { transaction });
+  const recepcion = await Usuario.findAll({ where: { rol: 'recepcion', activo: true }, attributes: ['id'], transaction });
+  for (const r of recepcion) {
+    await notificar(r.id, 'Para reasignar', `${usuario.nombre} dejó de trabajar: tenés ${clientes.length} cliente(s) para pasar a otros vendedores.`, null, { transaction });
+  }
+  return clientes.length;
+}
+
+/** Clientes abiertos de usuarios que ya no trabajan: los ve Recepción (y Gerencia) para repartirlos. */
+async function paraReasignar(actor) {
+  if (!RECIBEN.includes(actor.rol)) throw new ErrorCliente('Tu rol no reasigna clientes.', 403);
+  const cs = await Cliente.findAll({
+    where: { estado: VIGENTES },
+    include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'], where: { activo: false }, required: true }],
+    attributes: ['id', 'nombre', 'telefono', 'estado', 'interes', 'proximoContacto', 'proximaAccion', 'asignadoEn'],
+    order: [['nombre', 'ASC']],
+  });
+  // Primero los leads nuevos, después los que estaban en seguimiento y así (el mismo orden del embudo).
+  cs.sort((a, b) => VIGENTES.indexOf(a.estado) - VIGENTES.indexOf(b.estado));
+  return cs.map((c) => ({
+    id: c.id, nombre: c.nombre, telefono: c.telefono, estado: c.estado, interes: c.interes,
+    proximoContacto: c.proximoContacto, proximaAccion: c.proximaAccion, loTenia: { id: c.vendedor.id, nombre: c.vendedor.nombre },
+  }));
+}
+
+/** Recepción (o Gerencia) se los pasa a otro: siguen en el mismo estado y con la misma próxima acción. */
+async function reasignar(ids, vendedorId, actor) {
+  if (!RECIBEN.includes(actor.rol)) throw new ErrorCliente('Tu rol no reasigna clientes.', 403);
+  const lista = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter(Boolean))].slice(0, 500);
+  if (!lista.length) throw new ErrorCliente('Elegí al menos un cliente.');
+  const nuevo = await Usuario.findOne({ where: { id: Number(vendedorId) || -1, rol: PUEDEN_RECIBIR, activo: true } });
+  if (!nuevo) throw new ErrorCliente('Elegí a quién se los pasás (un vendedor activo).');
+  return sequelize.transaction(async (transaction) => {
+    const cs = await Cliente.findAll({
+      where: { id: lista, estado: VIGENTES },
+      include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre', 'activo'] }], transaction,
+    });
+    if (cs.length !== lista.length || cs.some((c) => c.vendedor?.activo)) {
+      throw new ErrorCliente('Alguno de los clientes ya no está para reasignar (lo tiene un vendedor activo o se cerró). Actualizá la lista.', 409);
+    }
+    const porEstado = {};
+    for (const c of cs) {
+      const anterior = c.vendedor;
+      // Un lead nuevo empieza a contar la demora desde que lo recibe el nuevo; lo demás queda igual.
+      await c.update({ vendedorId: nuevo.id, ...(c.estado === 'Lead nuevo' ? { asignadoEn: new Date() } : {}) }, { transaction });
+      await registrarDerivacion(c, anterior.id, nuevo.id, actor, 'Dejó de trabajar', transaction);
+      const sigue = c.estado === 'Lead nuevo' ? 'Sigue en Leads nuevos'
+        : `Sigue "${c.estado}"${c.proximoContacto ? ` con la próxima acción del ${fechaCorta(c.proximoContacto)}${c.proximaAccion ? ` (${c.proximaAccion})` : ''}` : ''}`;
+      await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `${ROL_NOMBRE[actor.rol] || actor.rol} (${actor.nombre}) se lo pasó a ${nuevo.nombre}: lo tenía ${anterior.nombre}, que dejó de trabajar. ${sigue}.` }, { transaction });
+      porEstado[c.estado] = (porEstado[c.estado] || 0) + 1;
+    }
+    const resumen = Object.entries(porEstado).map(([e, n]) => `${n} ${e === 'Lead nuevo' ? 'en Leads nuevos' : `en "${e}"`}`).join(', ');
+    await notificar(nuevo.id, 'Dato asignado', `${actor.nombre} te pasó ${cs.length} cliente(s) de ${[...new Set(cs.map((c) => c.vendedor.nombre))].join(' y ')}: ${resumen}.`, cs.length === 1 ? cs[0].id : null, { transaction });
+    await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Reasignación por baja', detalle: `${cs.length} cliente(s) → ${nuevo.nombre} (${resumen})` }, { transaction });
+    return { reasignados: cs.length, vendedor: { id: nuevo.id, nombre: nuevo.nombre }, resumen };
+  });
+}
+
+module.exports = { alDejarDeTrabajar, paraReasignar, reasignar, ATIENDEN_CLIENTES, reabrir, REABRIBLES, vendedoresActivos, noVendidos, vendidosPorMes, derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
