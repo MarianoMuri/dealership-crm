@@ -9,7 +9,7 @@ import Conversacion from '../components/Conversacion';
 import AyudaVendedor from '../components/AyudaVendedor';
 import HistorialCliente from '../components/HistorialCliente';
 import PerfilCliente from '../components/PerfilCliente';
-import GestionesCliente, { ConsultaWeb } from '../components/GestionesCliente';
+import GestionesCliente, { AgendarPrueba, ConsultaWeb, ofrecidasDe } from '../components/GestionesCliente';
 import { PeritajesCliente } from './Peritajes';
 
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
@@ -125,10 +125,15 @@ function ReabrirCaso({ cliente, eligeVendedor, onCerrar, onListo }) {
   );
 }
 
-function NoCompro({ cliente, motivos, onCerrar, onListo }) {
+function NoCompro({ cliente, motivos, onCerrar, onListo, onPrueba }) {
   const [motivo, setMotivo] = useState('');
   const [comentario, setComentario] = useState('');
+  // Si no se hizo la prueba de manejo, se puede indicar desde acá (no es obligatoria para cerrar el dato).
+  const gestiones = useDatos(`/api/clientes/${cliente.id}/gestiones`);
+  const [prueba, setPrueba] = useState(false);
+  const hecha = (gestiones.datos?.pruebas || []).some((p) => p.estado === 'Realizada');
   return (
+    <>
     <Accion titulo="No compró" boton="Confirmar" onCerrar={onCerrar} onListo={onListo}
       enviar={() => api(`/api/clientes/${cliente.id}/no-compro`, { method: 'POST', body: { motivo, comentario } })}>
       {cliente.tieneUsado && <div className="lock">Este cliente declaró un usado ({cliente.usadoPatente}). Cerrarlo como "no compró" genera una alerta para Gerencia.</div>}
@@ -138,8 +143,14 @@ function NoCompro({ cliente, motivos, onCerrar, onListo }) {
           {motivos.map((m) => <option key={m}>{m}</option>)}
         </select>
       </Campo>
+      {gestiones.datos && !hecha && <button type="button" className="link-azul" onClick={() => setPrueba(true)}>Indicar Prueba de Manejo</button>}
       <Campo label="Observaciones"><textarea value={comentario} onChange={(e) => setComentario(e.target.value)} maxLength={1990} placeholder="Qué pasó con el cliente" /></Campo>
     </Accion>
+    {prueba && (
+      <AgendarPrueba cliente={cliente} ofrecidas={ofrecidasDe(gestiones.datos?.presupuestos)} onCerrar={() => setPrueba(false)}
+        onListo={() => { setPrueba(false); gestiones.recargar(); onPrueba?.(); }} />
+    )}
+    </>
   );
 }
 
@@ -383,7 +394,7 @@ export default function FichaCliente() {
           </div>
         </Modal>
       )}
-      {modal === 'nocompro' && opciones.datos && <NoCompro cliente={cliente} motivos={opciones.datos.motivosNoCompra} onCerrar={() => setModal(null)} onListo={listo('Cliente cerrado como "no compró".')} />}
+      {modal === 'nocompro' && opciones.datos && <NoCompro cliente={cliente} motivos={opciones.datos.motivosNoCompra} onPrueba={() => { avisar('Prueba de manejo registrada.'); setVersion((v) => v + 1); recargar(); }} onCerrar={() => setModal(null)} onListo={listo('Cliente cerrado como "no compró".')} />}
       {modal === 'reabrir' && puedeReabrir && <ReabrirCaso cliente={cliente} eligeVendedor={eligeVendedor} onCerrar={() => setModal(null)} onListo={listo('Caso reabierto: vuelve a Leads nuevos.')} />}
       {modal === 'venta' && <InformarVenta cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Venta informada. Falta la seña en Caja.')} />}
       {modal === 'financiacion' && <PedirFinanciacion cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Carpeta de financiación iniciada.')} />}

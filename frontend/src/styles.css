@@ -197,3 +197,5 @@ button.link{background:none;border:0;color:var(--brand,#1f4fd8);cursor:pointer;f
 .presu-visto{color:#24733a;font-weight:600;font-size:13px;margin-top:4px}
 .logo-preview{max-width:220px;max-height:90px;display:block;margin:6px 0;border:1px solid #dde1e7;border-radius:6px;padding:6px;background:#fff}
 .vigencia{padding:9px 0;font-weight:600}
+.link-azul{background:none;border:0;padding:0;margin:-4px 0 12px;color:#2a6ebb;font:inherit;font-size:15px;cursor:pointer;text-align:left}
+.link-azul:hover{text-decoration:underline}

@@ -308,13 +308,13 @@ function NuevoPresupuesto({ cliente, tipoInicial = '', onCerrar, onListo }) {
 }
 
 /** Unidades ya ofrecidas al cliente (de sus presupuestos), sin repetir. */
-const ofrecidasDe = (presupuestos = []) => [...new Map(presupuestos.flatMap((p) => p.items.map((i) => [i.unidad, { unidad: i.unidad, tipo: p.unidadTipo }]))).values()];
+export const ofrecidasDe = (presupuestos = []) => [...new Map(presupuestos.flatMap((p) => p.items.map((i) => [i.unidad, { unidad: i.unidad, tipo: p.unidadTipo }]))).values()];
 
 /**
  * Prueba de manejo: arriba "Otro", las dos pruebas ofrecidas que no se hicieron y después las unidades
  * (las ofrecidas en presupuestos y el stock disponible, 0km o usado). Queda en el historial de "Ver cliente".
  */
-function AgendarPrueba({ cliente, ofrecidas = [], inicial = '', onCerrar, onListo }) {
+export function AgendarPrueba({ cliente, ofrecidas = [], inicial = '', onCerrar, onListo }) {
   const ceroKm = useDatos('/api/stock', { tipo: '0km', estado: 'Disponible' });
   const usados = useDatos('/api/stock', { tipo: 'usados', estado: 'En stock' });
   const [eleccion, setEleccion] = useState(inicial ? `o:${inicial}` : '');
