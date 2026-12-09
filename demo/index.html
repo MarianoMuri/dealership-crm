@@ -84,7 +84,7 @@ input,select.f{width:100%;padding:8px 10px;border:1px solid var(--line);border-r
 <header>
   <div class="logo">DEALERSHIP <span>CRM</span></div>
   <div class="tag">Prototipo · datos de ejemplo</div>
-  <div class="role">Ver como:
+  <div class="role"><span id="campana" style="position:relative;margin-right:10px"></span>Ver como:
     <select id="role">
       <option value="duenio">Dueño</option>
       <option value="gerente">Gerente</option>
@@ -285,18 +285,96 @@ function listaGestiones(id,editable){
   const pr=S.presupuestos.filter(x=>x.cli===id),pm=S.pruebas.filter(x=>x.cli===id),ad=S.adjuntos.filter(x=>x.cli===id);
   if(!pr.length&&!pm.length&&!ad.length)return '';
   const it='border-bottom:1px solid var(--line);padding:6px 0;font-size:14px';
-  return `${pr.length?`<div style="font-weight:600;margin:12px 0 4px">Presupuestos</div>`+pr.map(p=>`<div style="${it}"><b>${esc(p.numero)}</b> · ${esc(p.tipo)} · ${p.items.length} unidad${p.items.length===1?'':'es'}${p.operacion?' · '+esc(p.operacion):''}<ul style="margin:4px 0;padding-left:18px">${p.items.map(i=>`<li>${esc(i.unidad)}: ${money(i.precio)}${i.bonif?' − bonif. '+money(i.bonif):''}${p.toma?' − toma '+money(p.toma):''} = <b>${money(i.precio-i.bonif-p.toma)}</b></li>`).join('')}</ul><div style="color:var(--muted);font-size:12.5px">${esc(p.fecha)} · ${esc(p.autor)} · válido hasta ${fmtF(p.valido)}${p.anticipo?' · anticipo '+money(p.anticipo):''}${p.usado?` · unidad actual: ${esc([p.usado.marca,p.usado.modelo].filter(Boolean).join(' '))}${p.usado.dominio?' ('+esc(p.usado.dominio)+')':''} (${p.usado.permuta?'permuta':'no permuta'})`:''}${p.condiciones?'<br>'+esc(p.condiciones):''}</div><div style="display:flex;gap:6px;margin-top:4px"><button class="btn sm ghost" onclick="enviarPresDemo('${p.numero}','imprimir')">Imprimir / PDF</button><button class="btn sm ghost" onclick="enviarPresDemo('${p.numero}','whatsapp')">WhatsApp</button><button class="btn sm ghost" onclick="enviarPresDemo('${p.numero}','email')">Email</button></div></div>`).join(''):''}
+  return `${pr.length?`<div style="font-weight:600;margin:12px 0 4px">Presupuestos</div>`+pr.map(p=>`<div style="${it}"><b>${esc(p.numero)}</b> · ${esc(p.tipo)} · ${p.items.length} unidad${p.items.length===1?'':'es'}${p.operacion?' · '+esc(p.operacion):''}<ul style="margin:4px 0;padding-left:18px">${p.items.map(i=>`<li>${esc(i.unidad)}: ${money(i.precio)}${i.bonif?' − bonif. '+money(i.bonif):''}${p.toma?' − toma '+money(p.toma):''} = <b>${money(i.precio-i.bonif-p.toma)}</b></li>`).join('')}</ul><div style="color:var(--muted);font-size:12.5px">${esc(p.fecha)} · ${esc(p.autor)} · válido hasta ${fmtF(p.valido)}${p.anticipo?' · anticipo '+money(p.anticipo):''}${p.usado?` · unidad actual: ${esc([p.usado.marca,p.usado.modelo].filter(Boolean).join(' '))}${p.usado.dominio?' ('+esc(p.usado.dominio)+')':''} (${p.usado.permuta?'permuta':'no permuta'})`:''}${p.condiciones?'<br>'+esc(p.condiciones):''}</div><div style="font-size:12.5px;margin-top:3px;${p.vistas?'color:#24733a;font-weight:600':'color:var(--muted)'}">${p.vistas?`👁 El cliente lo abrió ${p.vistas===1?'1 vez':p.vistas+' veces'} · la última: ${esc(p.ultimaVista)}`:'El cliente todavía no abrió el link.'}</div><div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap"><button class="btn sm ghost" onclick="enviarPresDemo('${p.numero}','imprimir')">Imprimir / PDF</button><button class="btn sm ghost" onclick="enviarPresDemo('${p.numero}','whatsapp')">WhatsApp</button><button class="btn sm ghost" onclick="enviarPresDemo('${p.numero}','email')">Email</button><button class="btn sm ghost" onclick="verPresCliente('${p.numero}')">Ver como el cliente</button><button class="btn sm" style="background:#6b7385" onclick="simularVista('${p.numero}')" title="Solo en la demo">👁 Simular que el cliente lo abrió</button></div></div>`).join(''):''}
    ${pm.length?`<div style="font-weight:600;margin:12px 0 4px">Pruebas de manejo</div>`+pm.map(p=>`<div style="${it}"><b>${esc(p.unidad)}</b> · ${fmtF(p.dia)} ${esc(p.hora)} <span class="pill" style="background:${p.estado==='Realizada'?'#dff0d8':['Cancelada','No aceptada','No disponible'].includes(p.estado)?'#f7dcdc':'#fff3cd'}">${p.estado==='No aceptada'?'Ofrecida, no aceptada':p.estado==='No disponible'?'Ofrecida, unidad no disponible':p.estado}</span>${p.resultado||p.obs?`<div style="color:var(--muted);font-size:12.5px">${esc(p.resultado||p.obs)}</div>`:''}${editable&&p.estado==='Agendada'?` <button class="btn sm ghost" onclick="cerrarPrueba('${p.id}')">Cerrar prueba</button>`:''}</div>`).join(''):''}
    ${ad.length?`<div style="font-weight:600;margin:12px 0 4px">Archivos</div>`+ad.map(a=>`<div style="${it}">📄 <span style="color:var(--brand)">${esc(a.nombre)}</span> <span style="color:var(--muted);font-size:12.5px">· ${esc(a.autor)} · ${esc(a.fecha)}</span></div>`).join(''):''}`;
 }
 // Imprimir o mandar un presupuesto cuando se crea o en cualquier momento (también desde "Ver cliente").
-function textoPresDemo(p,c){return `Hola ${c.nombre.split(' ')[0]}, te paso el presupuesto ${p.numero}:\n\n`+p.items.map(i=>`• ${i.unidad}: ${money(i.precio)}${i.bonif?', bonificación '+money(i.bonif):''}${p.toma?', toma de tu usado '+money(p.toma):''}. A pagar: ${money(i.precio-i.bonif-p.toma)}.`).join('\n')+(p.operacion?`\n\nOperación: ${p.operacion}.`:'')+(p.condiciones?`\n\n${p.condiciones}`:'')+`\n\nVálido hasta el ${fmtF(p.valido)}.\n${p.autor}`;}
+// Presupuesto por link (como en Tecnom): el cliente lo abre y al vendedor le llega el aviso.
+const KONC={nombre:'Automotores Demo',direccion:'Av. Siempreviva 742, Ciudad',telefono:'(0291) 400-0000',email:'ventas@automotores-demo.com',web:'www.automotores-demo.com',
+  condiciones:'a) Este presupuesto es informativo y no implica aceptación contractual. Vale hasta la fecha indicada.\nb) Los precios son los de lista vigentes a la fecha de emisión y pueden cambiar sin previo aviso.\nc) El valor de toma del usado es estimado: el definitivo surge del peritaje de la unidad al momento de concretar la operación.\nd) La disponibilidad de unidades, colores y financiación puede variar hasta que se concrete la operación.\ne) Las imágenes son ilustrativas.'};
+const tokenPres=p=>p.token||(p.token=Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,10));
+const linkPres=p=>'https://crm.tuconcesionaria.com.ar/p/'+tokenPres(p);
+function textoPresDemo(p,c){return `Hola ${c.nombre.split(' ')[0]}, te paso el presupuesto ${p.numero} de ${KONC.nombre} (${p.items.length===1?p.items[0].unidad:p.items.length+' unidades'}).\n\nLo podés ver acá: ${linkPres(p)}\n\nVálido hasta el ${fmtF(p.valido)}. Cualquier consulta, respondeme por acá.\n\n${p.autor}`;}
+function paginaPresDemo(p,c){const tit=p.items[0]?p.items[0].unidad:'Presupuesto '+p.numero,otras=p.items.slice(1),u=p.usado,pp=t=>esc(t).split(/\n+/).filter(x=>x.trim()).map(x=>`<p>${x}</p>`).join('');
+  const et={'0km':'0 km','Usado':'Usado','Plan de Ahorro':'Plan de ahorro'}[p.tipo]||p.tipo,ini=p.autor.split(' ').map(x=>x[0]).slice(0,2).join('');
+  const logo=`<span style="font-weight:800;color:#1f4e8c">▲ ${esc(KONC.nombre)}</span>`;
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(tit)}</title><style>:root{--tinta:#0f172a;--suave:#64748b;--linea:#e2e8f0;--fondo:#f1f5f9;--acento:#2563eb;--wa:#16a34a}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--fondo);color:var(--tinta);font-size:15px;line-height:1.5}
+.top{background:#fff;border-bottom:1px solid var(--linea)}
+.top .in{max-width:1120px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:14px}
+.top img{height:40px;max-width:180px;object-fit:contain}.top .nom{font-weight:700;font-size:17px}
+.top .num{margin-left:auto;color:var(--suave);font-size:13px;text-align:right}
+.pag{max-width:1120px;margin:0 auto;padding:24px 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+.card{background:#fff;border-radius:18px;box-shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06);overflow:hidden}
+.foto{aspect-ratio:16/10;background:linear-gradient(180deg,#fff 0%,#f8fafc 100%);display:flex;align-items:center;justify-content:center;padding:24px}
+.foto img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
+.foto.logo img{max-height:42%;max-width:70%;border-radius:0}.foto .nomk{font-size:44px;font-weight:800;color:#cbd5e1;letter-spacing:-.02em}
+.info{padding:24px 28px 28px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;background:#eff6ff;color:#1d4ed8}
+.chip.ok{background:#ecfdf5;color:#047857}.chip.mal{background:#fef2f2;color:#b91c1c}
+h1{margin:0;font-size:32px;line-height:1.15;letter-spacing:-.02em}
+.para{color:var(--suave);margin-top:6px}
+.otras{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.otras li{border:1px solid var(--linea);border-radius:12px;padding:10px 14px;font-weight:600}
+.otras-t{margin-top:20px;font-size:13px;color:var(--suave);font-weight:600}
+.datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:22px}
+.dato{background:#f8fafc;border-radius:12px;padding:12px 14px}.dato .et{font-size:12px;color:var(--suave);text-transform:uppercase;letter-spacing:.04em}.dato .v{font-weight:600;margin-top:2px}
+.sec{padding:22px 24px}.sec h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--suave)}
+.sec p{margin:0 0 6px}.cond-com p{font-size:16px;font-weight:500}.cond-gen p{font-size:13px;color:var(--suave)}
+.vend{display:flex;align-items:center;gap:14px}.avatar{width:52px;height:52px;border-radius:50%;background:var(--tinta);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;flex:none}
+.vend .et{font-size:12px;color:var(--suave)}.vend .nom{font-size:18px;font-weight:700}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;border-radius:12px;padding:13px;margin-top:10px;font-weight:600;border:1px solid var(--linea);color:var(--tinta);background:#fff;font:inherit;font-weight:600;width:100%;cursor:pointer}
+.btn.wa{background:var(--wa);border-color:var(--wa);color:#fff;margin-top:16px}
+.btn svg{width:18px;height:18px}
+.k{text-align:center}.k img{max-width:200px;max-height:70px;object-fit:contain}.k .nom{font-weight:700;margin-top:8px}.k .dat{color:var(--suave);font-size:13px;margin-top:4px}
+.col{display:grid;gap:24px}
+.pie{text-align:center;color:var(--suave);font-size:12px;padding-bottom:90px}
+.barra{display:none}
+@media (max-width:900px){
+ .pag{grid-template-columns:minmax(0,1fr);padding:14px 12px 24px;gap:14px}.col{gap:14px}
+ .info{padding:18px}h1{font-size:25px}.sec{padding:18px}.top .in{padding:10px 14px}.top img{height:32px}.top .nom{font-size:15px}
+ .barra{display:flex;position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid var(--linea);gap:8px;z-index:5}
+ .barra .btn{margin:0}.barra .btn.wa{flex:2}.barra .btn.imp{flex:1}
+ .solo-pc{display:none}
+}
+@media print{body{background:#fff}.barra,.solo-pc,.btn{display:none!important}.card{box-shadow:none;border:1px solid var(--linea);break-inside:avoid}.pag{grid-template-columns:1fr 300px;padding:12px 0}.pie{padding:0}}
+</style></head><body>
+  <div style="background:#fff6e0;padding:8px 16px;font-size:13px;text-align:center">Demo: así ve el cliente el link del presupuesto. En el sistema real, cuando lo abre, le llega el aviso al vendedor.</div>
+  <header class="top"><div class="in"><span class="nom">${logo}</span><div class="num">Presupuesto ${esc(p.numero)}<br>${esc(p.fecha.slice(0,10))}</div></div></header>
+  <div class="pag"><main class="col"><section class="card">
+   <div class="foto logo"><span class="nomk" style="color:#1f4e8c">▲ ${esc(KONC.nombre)}</span></div>
+   <div class="info"><div class="chips"><span class="chip">${esc(et)}</span><span class="chip ok">Vigente hasta el ${fmtF(p.valido)}</span></div>
+    <h1>${esc(tit)}</h1><div class="para">Preparado para ${esc(c.nombre)}</div>
+    ${otras.length?`<div class="otras-t">También te presupuestamos</div><ul class="otras">${otras.map(i=>`<li>${esc(i.unidad)}</li>`).join('')}</ul>`:''}
+    ${p.anticipo||u?`<div class="datos">${p.anticipo?`<div class="dato"><div class="et">Anticipo</div><div class="v">${money(p.anticipo)}</div></div>`:''}${u?`<div class="dato"><div class="et">Tu auto actual</div><div class="v">${esc([u.marca,u.modelo,u.anio].filter(Boolean).join(' '))}${u.dominio?' · '+esc(u.dominio):''}</div><div class="para" style="margin:0;font-size:13px">${u.permuta?'Lo entregás como parte de pago':'No lo entregás'}</div></div>`:''}</div>`:''}
+   </div></section>
+   ${p.condiciones?`<section class="card sec cond-com"><h2>Condiciones comerciales</h2>${pp(p.condiciones)}</section>`:''}
+   <section class="card sec cond-gen"><h2>Condiciones generales</h2>${pp(KONC.condiciones)}</section></main>
+  <aside class="col"><section class="card sec"><div class="vend"><div class="avatar">${esc(ini)}</div><div><div class="et">Tu vendedor</div><div class="nom">${esc(p.autor)}</div></div></div>
+    <a class="btn wa" href="#">Escribile por WhatsApp</a><a class="btn solo-pc" href="#">📞 291 512-3456</a></section>
+   <section class="card sec k"><div class="nom">${logo}</div><div class="dat">${[KONC.direccion,'Tel. '+KONC.telefono,KONC.email,KONC.web].map(esc).join('<br>')}</div><button class="btn solo-pc" onclick="print()">🖨 Imprimir o guardar en PDF</button></section></aside></div>
+  <div class="pie">${esc(KONC.nombre)}</div><div class="barra"><a class="btn wa" href="#">Escribile al vendedor</a><button class="btn imp" onclick="print()">PDF</button></div></body></html>`;}
+function verPresCliente(numero,imprimir){const p=S.presupuestos.find(x=>x.numero===numero),w=window.open('','_blank');if(!w)return;w.document.write(paginaPresDemo(p,cli(p.cli))+(imprimir?'<script>setTimeout(()=>print(),300)<\/script>':''));w.document.close();}
+// Simula que el cliente abrió el link: queda en el historial y al vendedor le llega el aviso (campanita).
+function simularVista(numero){const p=S.presupuestos.find(x=>x.numero===numero),c=cli(p.cli);p.vistas=(p.vistas||0)+1;p.ultimaVista='13/11/2026 22:00';
+  evs(c).push({fecha:'13/11/2026 22:00',desc:`El cliente abrió el presupuesto ${p.numero} ${p.vistas===1?'por primera vez':'(vez '+p.vistas+')'}.`,quien:'Cliente'});
+  (S.notifs=S.notifs||[]).unshift({para:c.vendedor,texto:`${c.nombre} vio el presupuesto ${p.numero}${p.vistas>1?' (vez '+p.vistas+')':''}.`,cli:c.id,leida:false,fecha:'13/11/2026 22:00'});
+  toast(`👁 ${esc(c.nombre)} abrió el link. A ${esc(c.vendedor)} le llegó el aviso (campanita y mail).`);
+  const enPerfil=$('#modal').innerHTML.includes('Perfil del cliente');render();if(enPerfil)verCliCal(c.id);}
+function dibujarCampana(){const el=$('#campana');if(!el)return;const yo=quienSoy(),mis=(S.notifs||[]).filter(n=>n.para===yo),nl=mis.filter(n=>!n.leida).length;
+  if(role()!=='vendedor'){el.innerHTML='';return;}
+  el.innerHTML=`<button class="btn sm" style="background:transparent;border:1px solid #475066;color:#fff;position:relative" onclick="abrirCampana()" title="Avisos">🔔${nl?`<span style="position:absolute;top:-6px;right:-6px;background:#e8513b;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px">${nl}</span>`:''}</button>
+   <div id="campLista" style="display:none;position:absolute;right:0;top:34px;width:320px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.18);z-index:60;padding:6px;text-align:left">${mis.length?mis.map(n=>`<div style="padding:8px 10px;border-radius:6px;cursor:pointer;${n.leida?'':'background:#eef4fd'}" onclick="verCliCal('${n.cli}')">👁 ${esc(n.texto)}<div style="font-size:12px;color:var(--muted)">${esc(n.fecha)}</div></div>`).join(''):'<div style="padding:10px;color:var(--muted)">No tenés avisos.</div>'}</div>`;}
+function abrirCampana(){const l=$('#campLista');const abrir=l.style.display==='none';(S.notifs||[]).filter(n=>n.para===quienSoy()).forEach(n=>n.leida=true);dibujarCampana();$('#campLista').style.display=abrir?'block':'none';}
 function enviarPresDemo(numero,canal){const p=S.presupuestos.find(x=>x.numero===numero),c=cli(p.cli),t=textoPresDemo(p,c);
   if(canal==='email'&&!c.email){toast('El cliente no tiene mail cargado.');return;}
   if(canal==='whatsapp')window.open('https://wa.me/549'+c.tel.replace(/\D/g,'')+'?text='+encodeURIComponent(t),'_blank');
-  if(canal==='imprimir'){const w=window.open('','_blank','width=800,height=900');if(w){w.document.write(`<pre style="font:15px system-ui;white-space:pre-wrap;margin:40px">${esc(t)}</pre><script>print()<\/script>`);w.document.close();}}
+  if(canal==='imprimir'){verPresCliente(numero,true);}
   evs(c).push({fecha:'13/11/2026 22:00',desc:`Presupuesto ${p.numero} enviado ${{email:'por mail a '+c.email,whatsapp:'por WhatsApp',imprimir:'impreso'}[canal]}.`,quien:c.vendedor});
-  toast({email:'Presupuesto enviado por mail a '+c.email,whatsapp:'Se abrió WhatsApp con el presupuesto listo para mandar',imprimir:'Presupuesto listo para imprimir'}[canal]+'.');}
+  toast({email:'Presupuesto enviado por mail a '+c.email+' (con el link)',whatsapp:'Se abrió WhatsApp con el link del presupuesto listo para mandar',imprimir:'Presupuesto listo para imprimir'}[canal]+'.');}
 function modalForm(titulo,cuerpo,boton,accion){
   $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:560px"><div class="hd">${titulo}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div><div style="padding:14px 18px">${cuerpo}<div id="mfErr" style="color:var(--bad);margin-top:8px"></div><div style="margin-top:14px;text-align:right"><button class="btn" onclick="${accion}">${boton}</button></div></div></div></div>`;
 }
@@ -308,7 +386,7 @@ function presCuerpo(c,conTipo){return `<div style="display:flex;justify-content:
    <div id="prFalta" style="color:var(--bad);text-align:right;font-size:13px">*Seleccioná un tipo de unidad</div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px"><div><label>Tipo de operación</label><select class="f" id="prOp"><option value="">Elegí</option><option>Contado</option><option>Financiado</option><option>Contado y financiado</option><option>Leasing</option></select>
     <div id="prUn" style="margin-top:8px"></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label>Anticipo</label><input class="f" id="prA" type="number" min="0" oninput="totalPres()"></div><div><label>Válido hasta</label><input class="f" id="prV" type="date" value="${fechaReal(7,'').slice(0,10)}" min="${fechaReal(0,'').slice(0,10)}"></div></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label>Anticipo</label><input class="f" id="prA" type="number" min="0" oninput="totalPres()"></div><div><label>Vigencia</label><div style="padding:8px 0;font-weight:600">48 hs · hasta el ${fmtF(fechaReal(2,'').slice(0,10))}</div></div></div></div>
     <div><label>Condiciones comerciales</label><textarea class="f" id="prO" style="min-height:220px" placeholder="Indicá las condiciones comerciales"></textarea></div></div>
    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><b style="font-size:16px">Datos de la unidad actual del cliente</b><label class="in"><input type="checkbox" id="prSin" ${c.usado?'':'checked'} onchange="$('#prUs').style.display=this.checked?'none':'block';totalPres()"> No tiene unidad actual</label></div>
    <div id="prUs" style="display:${c.usado?'block':'none'}"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px">
@@ -343,7 +421,7 @@ function guardarPres(id,op={}){const c=op.cli||cli(id),err=m=>{$('#mfErr').textC
   const usado=sin?null:{marca:$('#usMa').value,modelo:$('#usMo').value.trim(),anio:$('#usAn').value,dominio:$('#usDo').value.trim().toUpperCase(),permuta:document.querySelector('input[name=usPe]:checked').value==='si',otros:$('#usOt').value.trim()};
   if(usado&&!usado.modelo&&!usado.dominio)return err('Unidad actual del cliente: cargá modelo o dominio, o marcá que no tiene.');
   if(op.validar)return true;
-  const p={numero:'P-'+String(S.presupuestos.length+1).padStart(6,'0'),cli:id,tipo:presTipo,items:presItems.map(i=>({unidad:i.unidad,precio:i.precio,bonif:i.bonif||0})),toma,anticipo,operacion:$('#prOp').value,condiciones:$('#prO').value.trim(),usado,valido:$('#prV').value,autor:c.vendedor,fecha:'13/11/2026 22:00'};
+  const p={numero:'P-'+String(S.presupuestos.length+1).padStart(6,'0'),cli:id,tipo:presTipo,items:presItems.map(i=>({unidad:i.unidad,precio:i.precio,bonif:i.bonif||0})),toma,anticipo,operacion:$('#prOp').value,condiciones:$('#prO').value.trim(),usado,valido:fechaReal(2,'').slice(0,10),autor:c.vendedor,fecha:'13/11/2026 22:00'};
   S.presupuestos.push(p);
   evs(c).push({fecha:'13/11/2026 22:00',desc:`Presupuesto ${p.numero} (${p.tipo}, ${p.items.length} unidad${p.items.length===1?'':'es'})${p.operacion?' · '+p.operacion:''}${anticipo?' · anticipo '+money(anticipo):''} · ${usado?'unidad actual '+[usado.modelo,usado.dominio&&'('+usado.dominio+')'].filter(Boolean).join(' ')+(usado.permuta?' · permuta':' · no permuta'):'sin unidad actual'} · válido hasta ${fmtF(p.valido)}\n`+p.items.map(i=>`${i.unidad}: ${money(i.precio)}${i.bonif?' − bonif. '+money(i.bonif):''}${toma?' − toma '+money(toma):''} = ${money(i.precio-i.bonif-toma)}`).join('\n')+(p.condiciones?'\nCondiciones: '+p.condiciones.replace(/\s*\n\s*/g,' '):''),quien:c.vendedor});
   const canales=[['enWa','whatsapp'],['enMa','email'],['enIm','imprimir']].filter(([k])=>$('#'+k).checked).map(x=>x[1]);
@@ -441,6 +519,7 @@ const ROLES={
 };
 const tabsRol=()=>{const t=ROLES[role()].tabs;return t==='*'?TABS:TABS.filter(([k])=>t.includes(k));};
 function renderNav(){
+  dibujarCampana();
   const n=calcularAlertas().length;
   if(tab!=='nueva'&&!tabsRol().some(([k])=>k===tab)) tab='inicio';
   const r=ROLES[role()];

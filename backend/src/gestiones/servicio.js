@@ -27,6 +27,7 @@ async function clienteQueAtiende(id, actor) {
 }
 
 // ---------- Presupuestos ----------
+const VIGENCIA_HS = 48;
 const MAX_ITEMS = 10;
 const limpioTxt = (v, max) => (v == null ? null : String(v).trim().slice(0, max) || null);
 
@@ -95,9 +96,8 @@ async function crearPresupuesto(clienteId, datos, actor) {
   const tipoOperacion = datos.tipoOperacion ? String(datos.tipoOperacion) : null;
   if (tipoOperacion && !['Contado', 'Financiado', 'Contado y financiado', 'Leasing'].includes(tipoOperacion)) throw new ErrorCliente('Tipo de operación inválido.');
 
-  const hoy = new Date().toISOString().slice(0, 10);
-  const validoHasta = datos.validoHasta || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(validoHasta) || validoHasta < hoy) throw new ErrorCliente('La validez tiene que ser hoy o una fecha futura.');
+  // Vigencia fija de 48 hs: la pone el sistema, el vendedor no la puede cambiar.
+  const validoHasta = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date(Date.now() + VIGENCIA_HS * 3600000));
   const condiciones = datos.condiciones == null ? null : String(datos.condiciones).trim().slice(0, 4000) || null;
 
   return sequelize.transaction(async (transaction) => {
@@ -124,31 +124,39 @@ async function crearPresupuesto(clienteId, datos, actor) {
   });
 }
 
-/** Texto del presupuesto para mandar por WhatsApp o mail. */
-function textoPresupuesto(p, cliente) {
+/**
+ * Mensaje para el cliente: va el link al presupuesto (como en Tecnom), no el texto largo.
+ * Cada vez que lo abre, le llega el aviso al vendedor.
+ */
+function mensajePresupuesto(p, cliente, empresa) {
   const v = vistaPresupuesto(p);
-  const l = [`Hola ${cliente.nombre.split(' ')[0]}, te paso el presupuesto ${v.numero}:`, ''];
-  for (const i of v.items) {
-    l.push(`• ${i.unidad}: ${pesos(i.precio)}${i.bonificacion ? `, bonificación ${pesos(i.bonificacion)}` : ''}${v.tomaUsado ? `, toma de tu usado ${pesos(v.tomaUsado)}` : ''}. A pagar: ${pesos(i.aPagar)}${v.anticipo ? ` (anticipo ${pesos(v.anticipo)}, saldo ${pesos(i.saldo)})` : ''}.`);
-  }
-  if (v.formaPago) l.push('', `Operación: ${v.formaPago}.`);
-  if (v.observaciones) l.push('', v.observaciones);
-  l.push('', `Válido hasta el ${fechaAR(`${v.validoHasta}T12:00:00Z`, false)}. Precios sujetos a disponibilidad de la unidad.${v.tomaUsado ? ' La toma queda sujeta a la revisión final del vehículo.' : ''}`, '', v.autor);
-  return l.join('\n');
+  const unidades = v.items.length === 1 ? v.items[0].unidad : `${v.items.length} unidades`;
+  return [
+    `Hola ${cliente.nombre.split(' ')[0]}, te paso el presupuesto ${v.numero} de ${empresa} (${unidades}).`,
+    `Lo podés ver acá: ${v.link}`,
+    `Válido hasta el ${fechaAR(`${v.validoHasta}T12:00:00Z`, false)}. Cualquier consulta, respondeme por acá.`,
+    v.autor,
+  ].join('\n\n');
 }
 
-/** Enviar el presupuesto: por mail lo manda el sistema; por WhatsApp devuelve el texto para que el vendedor lo mande desde su teléfono. */
+/** Enviar el presupuesto: por mail lo manda el sistema; por WhatsApp devuelve el mensaje para que el vendedor lo mande desde su teléfono. */
 async function enviarPresupuesto(clienteId, presupuestoId, canal, actor) {
   const c = await clienteQueAtiende(clienteId, actor);
   const p = await Presupuesto.findOne({ where: { id: presupuestoId, clienteId: c.id } });
   if (!p) throw new ErrorCliente('Presupuesto inexistente.', 404);
   if (!['email', 'whatsapp', 'imprimir'].includes(canal)) throw new ErrorCliente('Canal inválido.');
-  const textoMsj = textoPresupuesto(p, c);
+  // eslint-disable-next-line global-require
+  const k = await require('../presupuestos/publico').datosConcesionaria();
+  const textoMsj = mensajePresupuesto(p, c, k.nombre);
   let resultado = {};
   if (canal === 'email') {
     if (!c.email) throw new ErrorCliente('El cliente no tiene mail cargado.');
+    const link = linkPresupuesto(p.token);
     // eslint-disable-next-line global-require
-    const r = await require('../mail').enviarMail({ para: c.email, asunto: `Presupuesto ${p.numero}`, texto: textoMsj, parrafos: textoMsj.split('\n').filter(Boolean) });
+    const r = await require('../mail').enviarMail({
+      para: c.email, asunto: `Presupuesto ${p.numero} · ${k.nombre}`, texto: textoMsj,
+      parrafos: textoMsj.split('\n\n').filter((l) => !l.startsWith('Lo podés ver acá')), boton: { texto: 'Ver el presupuesto', url: link },
+    });
     if (!r.enviado) throw new ErrorCliente('No se pudo mandar el mail. Probá de nuevo más tarde.', 502);
   } else if (canal === 'whatsapp') {
     const tel = String(c.telefonoNormalizado || '').replace(/\D/g, '');
@@ -260,8 +268,11 @@ function firmaAdjuntoValida(id, exp, firma) {
 }
 const vistaAdjunto = (a) => ({ id: a.id, nombre: a.nombre, tipoMime: a.tipoMime, bytes: a.bytes, subidoPor: a.subidoPor, createdAt: a.createdAt, url: linkAdjunto(a.id) });
 
+const linkPresupuesto = (token) => `${config.appUrl.replace(/\/$/, '')}/p/${token}`;
+
 function vistaPresupuesto(p) {
   const j = p.toJSON ? p.toJSON() : { ...p };
+  if (j.token) j.link = linkPresupuesto(j.token);
   for (const k of ['bonificacion', 'tomaUsado', 'anticipo']) j[k] = Number(j[k]);
   // Los de la primera versión tenían una sola unidad.
   const items = (j.items && j.items.length) ? j.items : [{ unidadId: null, unidad: j.unidad, precio: Number(j.precio), bonificacion: j.bonificacion }];
@@ -295,5 +306,6 @@ async function gestiones(clienteId, actor) {
 }
 
 module.exports = {
+  vistaPresupuesto, linkPresupuesto,
   crearPresupuesto, enviarPresupuesto, agendarPrueba, cerrarPrueba, subirAdjuntos, gestiones, deCliente, firmaAdjuntoValida, MAX_MB, tipoArchivo,
 };

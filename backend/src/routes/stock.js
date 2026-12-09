@@ -51,6 +51,11 @@ router.post('/usados/:id/fotos', recibirFotos, h(async (req, res) => {
   const u = await svc.subirFotos(req.params.id, req.files, req.user);
   res.status(201).json({ unidad: svc.vistaUnidad('usado', u, req.user), fotos: await svc.listarFotos(u.id) });
 }));
+router.post('/0km/:id/fotos', recibirFotos, h(async (req, res) => {
+  const u = await svc.subirFotos0km(req.params.id, req.files, req.user);
+  res.status(201).json({ fotos: await svc.listarFotos0km(u.id) });
+}));
+router.get('/0km/:id/fotos', h(async (req, res) => res.json({ fotos: await svc.listarFotos0km(req.params.id) })));
 router.get('/usados/:id/fotos', h(async (req, res) => res.json({ fotos: await svc.listarFotos(req.params.id) })));
 router.post('/usados/:id/gastos', h(async (req, res) => res.status(201).json({ gasto: await svc.agregarGasto(req.params.id, req.body || {}, req.user) })));
 router.post('/usados/:id/vender', h(async (req, res) => res.json(v(req, 'usado', await svc.venderUsado(req.params.id, req.body || {}, req.user)))));

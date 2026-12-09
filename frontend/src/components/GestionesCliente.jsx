@@ -28,24 +28,10 @@ export function ConsultaWeb({ consulta }) {
 
 const descUsado = (u) => (u ? `${[u.marca, u.modelo, u.anio].filter(Boolean).join(' ')}${u.dominio ? ` (${u.dominio})` : ''}${u.km != null ? ` · ${Number(u.km).toLocaleString('es-AR')} km` : ''}` : '');
 
-/** Escribe el presupuesto en una ventana lista para imprimir o guardar como PDF. */
-export function imprimirPresupuesto(p, cliente, ventana = null) {
-  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const w = ventana || window.open('', '_blank', 'width=900,height=900');
-  if (!w) return;
-  const conBonif = p.items.some((i) => i.bonificacion); // presupuestos viejos
-  const filas = p.items.map((i) => `<tr><td>${esc(i.unidad)}</td><td>${esc(pesos(i.precio))}</td>${conBonif ? `<td>${i.bonificacion ? `− ${esc(pesos(i.bonificacion))}` : '—'}</td>` : ''}${p.tomaUsado ? `<td>− ${esc(pesos(p.tomaUsado))}</td>` : ''}<td><b>${esc(pesos(i.aPagar))}</b></td>${p.anticipo ? `<td>${esc(pesos(i.saldo))}</td>` : ''}</tr>`).join('');
-  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Presupuesto ${esc(p.numero)}</title>
-  <style>body{font-family:system-ui,sans-serif;margin:40px;color:#111}h1{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left}th{background:#f3f3f3}.m{color:#666}.c{white-space:pre-wrap}</style></head><body>
-  <h1>Presupuesto ${esc(p.numero)}</h1><div class="m">${esc(fecha(p.createdAt))} · Válido hasta ${esc(fecha(`${p.validoHasta}T12:00:00`))} · Vendedor: ${esc(p.autor)}</div>
-  <p><b>Cliente:</b> ${esc(cliente.nombre)} · ${esc(cliente.telefono || '')}${cliente.email ? ` · ${esc(cliente.email)}` : ''}</p>
-  <p><b>Tipo:</b> ${esc(p.unidadTipo)}${p.formaPago ? ` · <b>Operación:</b> ${esc(p.formaPago)}` : ''}</p>
-  <table><tr><th>Unidad</th><th>Precio</th>${conBonif ? '<th>Bonificación</th>' : ''}${p.tomaUsado ? '<th>Toma de su usado</th>' : ''}<th>A pagar</th>${p.anticipo ? `<th>Saldo (anticipo ${esc(pesos(p.anticipo))})</th>` : ''}</tr>${filas}</table>
-  ${p.usadoCliente ? `<p><b>Unidad actual:</b> ${esc(descUsado(p.usadoCliente))} · ${p.usadoCliente.permuta ? 'Permuta' : 'No permuta'}${p.usadoCliente.otros ? ` · ${esc(p.usadoCliente.otros)}` : ''}</p>` : ''}
-  ${p.observaciones ? `<p><b>Condiciones comerciales:</b></p><div class="c">${esc(p.observaciones)}</div>` : ''}
-  <p class="m">Precios sujetos a disponibilidad de la unidad.${p.tomaUsado ? ' La toma del usado queda sujeta a la revisión final del vehículo.' : ''}</p>
-  <script>window.onload=()=>window.print()</script></body></html>`);
-  w.document.close();
+/** Abre el presupuesto tal como lo ve el cliente (con los datos de la concesionaria), listo para imprimir o guardar como PDF. */
+export function imprimirPresupuesto(p, _cliente, ventana = null) {
+  const url = `/p/${p.token}?imprimir=1`;
+  if (ventana) ventana.location.href = url; else window.open(url, '_blank');
 }
 
 /** Manda un presupuesto ya hecho: WhatsApp abre el chat con el texto listo; el mail lo manda el sistema. */
@@ -78,11 +64,17 @@ export function ListaGestiones({ presupuestos = [], pruebas = [], adjuntos = [],
             {p.usadoCliente ? ` · unidad actual: ${descUsado(p.usadoCliente)} (${p.usadoCliente.permuta ? 'permuta' : 'no permuta'})` : ''}
           </div>
           {p.observaciones && <div className="muted presu-cond">{p.observaciones}</div>}
+          {cliente && p.token && (
+            <div className={p.vistas ? 'presu-visto' : 'muted'}>
+              {p.vistas ? `👁 El cliente lo abrió ${p.vistas === 1 ? '1 vez' : `${p.vistas} veces`} · la última: ${fechaHora(p.ultimaVistaEn)}` : 'El cliente todavía no abrió el link.'}
+            </div>
+          )}
           {cliente && (
             <div className="acciones-chicas">
               <button type="button" className="btn sm ghost" onClick={() => { imprimirPresupuesto(p, cliente); if (onEnviar) api(`/api/clientes/${cliente.id}/presupuestos/${p.id}/enviar`, { method: 'POST', body: { canal: 'imprimir' } }).catch(() => {}); }}>Imprimir / PDF</button>
               {onEnviar && <button type="button" className="btn sm ghost" onClick={() => onEnviar(p, 'whatsapp')}>WhatsApp</button>}
               {onEnviar && <button type="button" className="btn sm ghost" onClick={() => onEnviar(p, 'email')}>Email</button>}
+              {p.token && <a className="btn sm ghost" href={`/p/${p.token}`} target="_blank" rel="noreferrer">Ver como el cliente</a>}
             </div>
           )}
         </div>
@@ -175,7 +167,7 @@ function ElegirUnidades({ tipo, items, setItems }) {
 export function usePresupuesto(cliente, tipoInicial = '') {
   const [tipo, setTipo] = useState(tipoInicial);
   const [items, setItems] = useState([]);
-  const [f, setF] = useState({ tipoOperacion: '', condiciones: '', anticipo: '', validoHasta: paraInputFecha(new Date(Date.now() + 7 * 86400000)).slice(0, 10) });
+  const [f, setF] = useState({ tipoOperacion: '', condiciones: '', anticipo: '', validoHasta: paraInputFecha(new Date(Date.now() + 2 * 86400000)).slice(0, 10) }); // 48 hs de vigencia
   const [sinUsado, setSinUsado] = useState(!cliente.tieneUsado);
   const [u, setU] = useState({ marca: '', modelo: cliente.usadoModelo || '', anio: '', km: '', dominio: cliente.usadoPatente || '', permuta: Boolean(cliente.tieneUsado), otros: '', toma: '' });
   const [enviarPor, setEnviarPor] = useState({ whatsapp: false, email: false, imprimir: false });
@@ -188,7 +180,6 @@ export function validarPresupuesto(p, cliente) {
   if (!p.tipo) throw new Error('Seleccioná un tipo de unidad: 0km, usado o plan de ahorro.');
   if (!p.items.length) throw new Error('Seleccioná al menos una unidad para presupuestar.');
   if (p.items.some((i) => !String(i.unidad || '').trim() || !(Number(i.precio) > 0))) throw new Error('Completá la unidad y el precio de las que agregaste a mano.');
-  if (!p.f.validoHasta) throw new Error('Indicá hasta cuándo es válido el presupuesto.');
   if (p.enviarPor.email && !cliente.email) throw new Error('El cliente no tiene mail cargado: destildá "Email" o cargale el mail.');
 }
 
@@ -209,7 +200,7 @@ export async function guardarPresupuesto(p, cliente, ventanas = null) {
     const { presupuesto } = await api(`/api/clientes/${cliente.id}/presupuestos`, {
       method: 'POST',
       body: {
-        unidadTipo: tipo, tipoOperacion: f.tipoOperacion || undefined, condiciones: f.condiciones, anticipo: f.anticipo, validoHasta: f.validoHasta,
+        unidadTipo: tipo, tipoOperacion: f.tipoOperacion || undefined, condiciones: f.condiciones, anticipo: f.anticipo,
         items: items.map((i) => ({ unidadId: i.unidadId || undefined, unidad: i.unidad, precio: i.precio })),
         usadoCliente: sinUsado ? null : { marca: u.marca, modelo: u.modelo, anio: u.anio || null, km: u.km === '' ? null : u.km, dominio: u.dominio, permuta: u.permuta, otros: u.otros },
         tomaUsado: toma,
@@ -254,7 +245,7 @@ export function CamposPresupuesto({ p, conTipo = true }) {
           {tipo ? <ElegirUnidades key={tipo} tipo={tipo} items={items} setItems={setItems} /> : <div className="presu-vacio">Seleccioná al menos una unidad para presupuestar</div>}
           <div className="grid g2">
             <Campo label="Anticipo"><input type="number" min="0" value={f.anticipo} onChange={set('anticipo')} /></Campo>
-            <Campo label="Válido hasta"><input type="date" value={f.validoHasta} min={paraInputFecha().slice(0, 10)} onChange={set('validoHasta')} required /></Campo>
+            <Campo label="Vigencia"><div className="vigencia">48 hs · hasta el {fecha(`${f.validoHasta}T12:00:00`)}</div></Campo>
           </div>
         </div>
         <Campo label="Condiciones comerciales">

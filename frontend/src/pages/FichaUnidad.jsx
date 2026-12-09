@@ -23,19 +23,19 @@ function Formulario({ titulo, boton, enviar, onCerrar, onListo, children, rojo }
   );
 }
 
-function Fotos({ unidad, puedeSubir, onSubidas }) {
+function Fotos({ unidad, puedeSubir, onSubidas, es0km = false }) {
   const { hash } = useLocation();
   const subir = useAccion(async (archivos) => {
     const fd = new FormData();
     for (const a of archivos) fd.append('fotos', a);
-    const r = await api(`/api/stock/usados/${unidad.id}/fotos`, { method: 'POST', body: fd });
+    const r = await api(`/api/stock/${es0km ? '0km' : 'usados'}/${unidad.id}/fotos`, { method: 'POST', body: fd });
     onSubidas(r);
   });
   useEffect(() => { if (hash === '#fotos') document.getElementById('fotos')?.scrollIntoView(); }, [hash]);
   return (
     <div className="card" id="fotos">
       <h3>Fotos ({unidad.galeria.length})</h3>
-      <p className="sub">Los links vencen solos a la hora: compartí la ficha, no el link de la foto.</p>
+      <p className="sub">{es0km ? 'Subí primero la del frente: es la que sale en el presupuesto que recibe el cliente. ' : 'La primera (la del frente) es la que sale en el presupuesto. '}Los links vencen solos a la hora: compartí la ficha, no el link de la foto.</p>
       {unidad.galeria.length ? (
         <div className="fotos">
           {unidad.galeria.map((f) => (
@@ -153,6 +153,7 @@ export default function FichaUnidad() {
           )}
         </div>
       </div>
+      {!esUsado && <Fotos unidad={u} es0km puedeSubir={u.estado !== 'Entregada'} onSubidas={(r) => { avisar(`${r.fotos.length} foto(s) en total.`); recargar(); }} />}
       {esUsado && <Fotos unidad={u} puedeSubir={(jefe || usuario.rol === 'usados') && !vendida} onSubidas={(r) => { avisar(`${r.fotos.length} foto(s) en total.${r.unidad.estado === 'En stock' ? ' El usado ya está en stock.' : ''}`); recargar(); }} />}
 
       {modal === 'precio' && (

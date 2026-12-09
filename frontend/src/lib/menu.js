@@ -13,6 +13,7 @@ export const SECCIONES = [
   { ruta: '/comisiones', titulo: 'Comisiones', roles: ['vendedor', 'gerente', 'duenio'] },
   { ruta: '/auditoria', titulo: 'Historial', roles: ['gerente', 'duenio'] },
   { ruta: '/usuarios', titulo: 'Usuarios', roles: ['gerente', 'duenio'] },
+  { ruta: '/concesionaria', titulo: 'Concesionaria', roles: ['gerente', 'duenio'] },
 ];
 
 export const seccionesDe = (rol) => SECCIONES.filter((s) => s.roles.includes(rol));

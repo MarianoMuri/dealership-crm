@@ -52,8 +52,14 @@ router.patch('/:id', async (req, res) => {
   if (!u) return res.status(404).json({ error: 'Usuario inexistente.' });
   if (!puedeTocar(req.user, u)) return res.status(403).json({ error: 'No podés modificar a este usuario.' });
 
-  const { rol, activo, nombre } = req.body || {};
+  const { rol, activo, nombre, telefono } = req.body || {};
   const cambios = {};
+  // Celular del vendedor: sale en el presupuesto para que el cliente le escriba.
+  if (telefono !== undefined && String(telefono || '').trim() !== (u.telefono || '')) {
+    const t = String(telefono || '').trim();
+    if (t && t.replace(/\D/g, '').length < 10) return res.status(400).json({ error: 'El celular tiene que tener código de área (ej. 291 412 3456).' });
+    cambios.telefono = t ? t.slice(0, 30) : null;
+  }
   if (rol !== undefined && rol !== u.rol) {
     if (!ROLES.includes(rol) || !rolesQueAsigna(req.user).includes(rol)) return res.status(403).json({ error: 'No podés asignar ese rol.' });
     if (u.id === req.user.id) return res.status(400).json({ error: 'No podés cambiar tu propio rol.' });

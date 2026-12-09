@@ -10,7 +10,7 @@ class ErrorAuth extends Error {
 }
 
 const horas = (n) => n * 3600 * 1000;
-const usuarioPublico = (u) => ({ id: u.id, nombre: u.nombre, email: u.email, rol: u.rol, activo: u.activo });
+const usuarioPublico = (u) => ({ id: u.id, nombre: u.nombre, email: u.email, rol: u.rol, activo: u.activo, telefono: u.telefono || null });
 
 /** Crea un link de un solo uso para elegir contraseña. Invalida los anteriores del mismo usuario. */
 async function crearInvitacion(usuario, { transaction } = {}) {
