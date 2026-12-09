@@ -244,7 +244,6 @@ function calcularAlertas(){
     if(!S.pagos.some(p=>p.cliente===c.id && p.concepto==='Seña')) A.push({nivel:'warn',vend:c.vendedor,tipo:'Reserva sin seña en Caja',txt:`${c.nombre} figura reservado pero no hay seña registrada.`,acc:'Confirmar con el cliente si pagó y a quién.'});
   });
   [...S.unidades,...S.usados].filter(u=>u.precioPend).forEach(u=>A.push({nivel:'warn',vend:u.precioPend.quien,tipo:'Baja de precio pendiente',txt:`${descU(u)}: ${money(u.precioPend.de)} → ${money(u.precioPend.a)}. Motivo: ${u.precioPend.mot}.`,acc:'Aprobar o rechazar desde la Ficha de la unidad (pestaña Stock).'}));
-  S.presupuestos.filter(p=>p.items.some(i=>i.bonif)).forEach(p=>{const c=cli(p.cli);A.push({tipo:'Presupuesto con bonificación',vend:c.vendedor,nivel:'warn',txt:`${c.nombre}: ${p.items.filter(i=>i.bonif).map(i=>i.unidad+' '+money(i.bonif)).join(', ')} (${p.numero}).`,acc:'Verificar que la bonificación esté autorizada.'});});
   return A;
 }
 function vendDeUsado(u){const t=S.tasaciones.find(t=>t.patente===u.patente);return t?cli(t.cliente).vendedor:'—';}
@@ -325,8 +324,8 @@ function dibujarPres(){const b=$('#prUn');if(!b)return;$('#prFalta').style.displ
   if(!presTipo){b.innerHTML='<div style="background:#f3f4f6;border:1px solid var(--line);border-radius:6px;padding:14px">Seleccioná al menos una unidad para presupuestar</div>';totalPres();return;}
   const st=presStock(presTipo);
   b.innerHTML=(st.length?`<div style="max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 8px">${st.map(u=>`<label class="in" style="display:flex;padding:4px 0"><input type="checkbox" ${presItems.some(i=>i.k===u.k)?'checked':''} onchange="alternarPres('${u.k}')"> ${esc(u.unidad)} <span style="color:var(--muted)">— ${money(u.precio)}</span></label>`).join('')}</div>`:'')
-   +(presItems.length?`<table style="margin-top:6px"><tr><th>Unidad</th><th>Precio</th><th>Bonificación</th><th></th></tr>${presItems.map((i,n)=>`<tr><td>${i.k?esc(i.unidad):`<input class="f" value="${esc(i.unidad)}" placeholder="Modelo / plan" oninput="presItems[${n}].unidad=this.value;totalPres()">`}</td><td>${i.k?money(i.precio):`<input class="f" type="number" min="1" value="${i.precio||''}" oninput="presItems[${n}].precio=+this.value;totalPres()">`}</td><td><input class="f" type="number" min="0" value="${i.bonif||''}" oninput="presItems[${n}].bonif=+this.value;totalPres()"></td><td><span style="cursor:pointer" onclick="presItems.splice(${n},1);dibujarPres()">✕</span></td></tr>`).join('')}</table>`:'<div style="background:#f3f4f6;border:1px solid var(--line);border-radius:6px;padding:14px;margin-top:6px">Seleccioná al menos una unidad para presupuestar</div>')
-   +`<button class="btn sm ghost" style="margin-top:6px" onclick="presItems.push({unidad:'',precio:0,bonif:0});dibujarPres()">+ ${presTipo==='Plan de Ahorro'?'Agregar plan':'Agregar una que no está en stock'}</button>`;
+   +(presItems.length?`<table style="margin-top:6px"><tr><th>Unidad</th><th>Precio de lista</th><th></th></tr>${presItems.map((i,n)=>`<tr><td>${i.k?esc(i.unidad):`<input class="f" value="${esc(i.unidad)}" placeholder="Modelo / plan" oninput="presItems[${n}].unidad=this.value;totalPres()">`}</td><td>${i.k?money(i.precio):`<input class="f" type="number" min="1" value="${i.precio||''}" oninput="presItems[${n}].precio=+this.value;totalPres()">`}</td><td><span style="cursor:pointer" onclick="presItems.splice(${n},1);dibujarPres()">✕</span></td></tr>`).join('')}</table>`:'<div style="background:#f3f4f6;border:1px solid var(--line);border-radius:6px;padding:14px;margin-top:6px">Seleccioná al menos una unidad para presupuestar</div>')
+   +`<div class="hint" style="margin-top:6px">Se presupuesta a precio de lista. El precio final lo ponen el gerente o el dueño al cerrar el negocio.</div><button class="btn sm ghost" style="margin-top:6px" onclick="presItems.push({unidad:'',precio:0,bonif:0});dibujarPres()">+ ${presTipo==='Plan de Ahorro'?'Agregar plan':'Agregar una que no está en stock'}</button>`;
   totalPres();}
 function alternarPres(k){const i=presItems.findIndex(x=>x.k===k);if(i>=0)presItems.splice(i,1);else{const u=presStock(presTipo).find(x=>x.k===k);presItems.push({k,unidad:u.unidad,precio:u.precio,bonif:0});}dibujarPres();}
 const tomaPres=()=>$('#prSin')?.checked||document.querySelector('input[name=usPe]:checked')?.value==='no'?0:(+$('#prT')?.value||0);
@@ -335,7 +334,7 @@ function totalPres(){const t=$('#prTot');if(!t)return;if(!presItems.length){t.st
 function guardarPres(id){const c=cli(id),err=m=>$('#mfErr').textContent=m;
   if(!presTipo)return err('Seleccioná un tipo de unidad: 0km, usado o plan de ahorro.');
   if(!presItems.length)return err('Seleccioná al menos una unidad para presupuestar.');
-  for(const i of presItems){if(!i.unidad||!(i.precio>0))return err('Completá unidad y precio de las que no están en stock.');if(i.bonif>=i.precio)return err('La bonificación de '+i.unidad+' no puede ser igual o mayor al precio.');}
+  for(const i of presItems){if(!i.unidad||!(i.precio>0))return err('Completá unidad y precio de las que no están en stock.');}
   const sin=$('#prSin').checked,toma=tomaPres(),anticipo=+$('#prA').value||0;
   if(toma){const t=S.tasaciones.find(x=>x.cliente===id&&x.tasado);if(!t)return err('Para poner el valor de toma, el usado tiene que estar peritado y cotizado por Gerencia.');if(toma>t.tasado)return err('El valor de toma no puede superar el que cotizó Gerencia ('+money(t.tasado)+').');}
   if($('#enMa').checked&&!c.email)return err('El cliente no tiene mail cargado: destildá "Email".');
@@ -346,7 +345,7 @@ function guardarPres(id){const c=cli(id),err=m=>$('#mfErr').textContent=m;
   evs(c).push({fecha:'13/11/2026 22:00',desc:`Presupuesto ${p.numero} (${p.tipo}, ${p.items.length} unidad${p.items.length===1?'':'es'})${p.operacion?' · '+p.operacion:''}${anticipo?' · anticipo '+money(anticipo):''} · ${usado?'unidad actual '+[usado.modelo,usado.dominio&&'('+usado.dominio+')'].filter(Boolean).join(' ')+(usado.permuta?' · permuta':' · no permuta'):'sin unidad actual'} · válido hasta ${fmtF(p.valido)}\n`+p.items.map(i=>`${i.unidad}: ${money(i.precio)}${i.bonif?' − bonif. '+money(i.bonif):''}${toma?' − toma '+money(toma):''} = ${money(i.precio-i.bonif-toma)}`).join('\n')+(p.condiciones?'\nCondiciones: '+p.condiciones.replace(/\s*\n\s*/g,' '):''),quien:c.vendedor});
   const canales=[['enWa','whatsapp'],['enMa','email'],['enIm','imprimir']].filter(([k])=>$('#'+k).checked).map(x=>x[1]);
   cerrarModal();canales.forEach(k=>enviarPresDemo(p.numero,k));
-  if(!canales.length)toast('Presupuesto '+p.numero+' guardado'+(p.items.some(i=>i.bonif)?'. Gerencia recibe el aviso de la bonificación.':'.'));render();}
+  if(!canales.length)toast('Presupuesto '+p.numero+' guardado'+'.');render();}
 function abrirPrueba(id){const c=cli(id);
   modalForm('Prueba de manejo · '+esc(c.nombre),`<label>Unidad</label><input class="f" id="pmU" value="${esc(c.interes||'')}" placeholder="Modelo y versión">
    <label style="margin-top:8px;display:block">Fecha y hora</label><input class="f" id="pmF" type="datetime-local" value="2026-11-14T11:00" min="2026-11-13T00:00">

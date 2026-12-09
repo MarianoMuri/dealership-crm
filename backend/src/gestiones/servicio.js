@@ -48,7 +48,7 @@ function leerUsadoCliente(d) {
  * Presupuesto con una o varias unidades del mismo tipo (0km, usados o plan de ahorro) para que el cliente compare.
  * - El precio de las unidades del stock sale del stock: el vendedor no lo puede cambiar.
  * - La toma del usado del cliente (si es permuta) no puede superar la que cotizó Gerencia en el peritaje.
- * - Si el vendedor pone bonificación, Gerencia recibe un aviso.
+ * - Sin bonificaciones: se presupuesta a precio de lista; el precio final lo ponen Gerencia o el Dueño al cerrar el negocio.
  */
 async function crearPresupuesto(clienteId, datos, actor) {
   const c = await clienteQueAtiende(clienteId, actor);
@@ -76,8 +76,8 @@ async function crearPresupuesto(clienteId, datos, actor) {
       precio = monto(it.precio, `Precio de ${unidad}`);
     }
     if (!(precio > 0)) throw new ErrorCliente(`Falta el precio de ${unidad}.`);
-    const bonificacion = monto(it.bonificacion, `Bonificación de ${unidad}`);
-    if (bonificacion >= precio) throw new ErrorCliente(`La bonificación de ${unidad} no puede ser igual o mayor al precio.`);
+    if (monto(it.bonificacion, 'Bonificación') > 0) throw new ErrorCliente('El presupuesto va a precio de lista: el precio final lo ponen Gerencia o el Dueño al cerrar el negocio.');
+    const bonificacion = 0;
     items.push({ unidadId, unidad, precio, bonificacion, deStock: Boolean(unidadId) });
   }
 
@@ -120,10 +120,6 @@ async function crearPresupuesto(clienteId, datos, actor) {
       detalle: `Presupuesto ${p.numero} (${tipo}, ${items.length} unidad${items.length === 1 ? '' : 'es'}) · ${extra.join(' · ')}\n${lineas.join('\n')}${condiciones ? `\nCondiciones: ${condiciones.replace(/\s*\n\s*/g, ' ')}` : ''}`,
     }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Presupuesto', detalle: `${p.numero} · ${c.nombre} · ${resumen}` }, { transaction });
-    const bonificadas = items.filter((i) => i.bonificacion);
-    if (bonificadas.length && actor.rol === 'vendedor') {
-      await Alerta.create({ tipo: 'Presupuesto con bonificación', detalle: `${actor.nombre} presupuestó a ${c.nombre} con bonificación (${p.numero}): ${bonificadas.map((i) => `${i.unidad} ${pesos(i.bonificacion)}`).join(', ')}. Verificar que esté autorizada.` }, { transaction });
-    }
     return vistaPresupuesto(p);
   });
 }
