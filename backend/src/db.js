@@ -414,7 +414,8 @@ const Presupuesto = sequelize.define('Presupuesto', {
   autor: { type: DataTypes.STRING, allowNull: false },
 }, { tableName: 'presupuestos', updatedAt: false });
 
-const ESTADOS_PRUEBA = ['Agendada', 'Realizada', 'Cancelada'];
+// No aceptada / No disponible: se ofreció la prueba y el cliente no la quiso, o no había unidad para hacerla.
+const ESTADOS_PRUEBA = ['Agendada', 'Realizada', 'Cancelada', 'No aceptada', 'No disponible'];
 const PruebaManejo = sequelize.define('PruebaManejo', {
   unidad: { type: DataTypes.STRING, allowNull: false },
   fecha: { type: DataTypes.DATE, allowNull: false },

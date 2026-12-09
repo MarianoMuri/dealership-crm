@@ -59,7 +59,7 @@ export async function enviarPresupuestoPor(clienteId, p, canal, avisar, despues)
 }
 
 /** Listas de solo lectura (las usa también "Ver cliente"). */
-export function ListaGestiones({ presupuestos = [], pruebas = [], adjuntos = [], cliente, onCerrarPrueba, onEnviar }) {
+export function ListaGestiones({ presupuestos = [], pruebas = [], adjuntos = [], cliente, onCerrarPrueba, onEnviar, onPrueba }) {
   if (!presupuestos.length && !pruebas.length && !adjuntos.length) return <p className="muted">Sin presupuestos, pruebas de manejo ni archivos.</p>;
   return (
     <div className="gestiones">
@@ -69,7 +69,7 @@ export function ListaGestiones({ presupuestos = [], pruebas = [], adjuntos = [],
           <div><b>{p.numero}</b> · {p.unidadTipo} · {p.items.length} unidad{p.items.length === 1 ? '' : 'es'}{p.formaPago ? ` · ${p.formaPago}` : ''}</div>
           <ul className="presu-items">
             {p.items.map((i) => (
-              <li key={`${i.unidadId}-${i.unidad}`}>{i.unidad}: {pesos(i.precio)}{i.bonificacion ? ` − bonif. ${pesos(i.bonificacion)}` : ''}{p.tomaUsado ? ` − toma ${pesos(p.tomaUsado)}` : ''} = <b>{pesos(i.aPagar)}</b></li>
+              <li key={`${i.unidadId}-${i.unidad}`}>{onPrueba && <button type="button" className="btn sm ghost" onClick={() => onPrueba(i.unidad)}>🚗 Prueba</button>} {i.unidad}: {pesos(i.precio)}{i.bonificacion ? ` − bonif. ${pesos(i.bonificacion)}` : ''}{p.tomaUsado ? ` − toma ${pesos(p.tomaUsado)}` : ''} = <b>{pesos(i.aPagar)}</b></li>
             ))}
           </ul>
           <div className="muted">
@@ -90,7 +90,7 @@ export function ListaGestiones({ presupuestos = [], pruebas = [], adjuntos = [],
       {pruebas.length > 0 && <h4>Pruebas de manejo</h4>}
       {pruebas.map((p) => (
         <div key={p.id} className="gestion">
-          <div><b>{p.unidad}</b> · {fechaHora(p.fecha)} <Pill clase={p.estado === 'Realizada' ? 'p-ok' : p.estado === 'Cancelada' ? 'p-bad' : 'p-warn'}>{p.estado}</Pill></div>
+          <div><b>{p.unidad}</b> · {fechaHora(p.fecha)} <Pill clase={p.estado === 'Realizada' ? 'p-ok' : ['Cancelada', 'No aceptada', 'No disponible'].includes(p.estado) ? 'p-bad' : 'p-warn'}>{p.estado === 'No aceptada' ? 'Ofrecida, no aceptada' : p.estado === 'No disponible' ? 'Ofrecida, unidad no disponible' : p.estado}</Pill></div>
           {(p.resultado || p.observaciones) && <div className="muted">{p.resultado || p.observaciones}</div>}
           {onCerrarPrueba && p.estado === 'Agendada' && <button type="button" className="btn sm ghost" onClick={() => onCerrarPrueba(p)}>Cerrar prueba</button>}
         </div>
@@ -283,17 +283,61 @@ function NuevoPresupuesto({ cliente, onCerrar, onListo }) {
   );
 }
 
-function AgendarPrueba({ cliente, onCerrar, onListo }) {
+/** Unidades ya ofrecidas al cliente (de sus presupuestos), sin repetir. */
+const ofrecidasDe = (presupuestos = []) => [...new Map(presupuestos.flatMap((p) => p.items.map((i) => [i.unidad, { unidad: i.unidad, tipo: p.unidadTipo }]))).values()];
+
+/**
+ * Prueba de manejo: arriba "Otro", las dos pruebas ofrecidas que no se hicieron y después las unidades
+ * (las ofrecidas en presupuestos y el stock disponible, 0km o usado). Queda en el historial de "Ver cliente".
+ */
+function AgendarPrueba({ cliente, ofrecidas = [], inicial = '', onCerrar, onListo }) {
   const manana = new Date(Date.now() + 86400000); manana.setHours(11, 0, 0, 0);
-  const [f, setF] = useState({ unidad: cliente.interes || '', fecha: paraInputFecha(manana), observaciones: '' });
+  const ceroKm = useDatos('/api/stock', { tipo: '0km', estado: 'Disponible' });
+  const usados = useDatos('/api/stock', { tipo: 'usados', estado: 'En stock' });
+  const [eleccion, setEleccion] = useState(inicial ? `o:${inicial}` : '');
+  const [f, setF] = useState({ otro: '', unidadOfrecida: inicial, fecha: paraInputFecha(manana), observaciones: '' });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const ofrecida = eleccion === 'r:No aceptada' || eleccion === 'r:No disponible';
+  const cuerpo = () => {
+    const base = { observaciones: f.observaciones };
+    if (ofrecida) return { ...base, resultado: eleccion.slice(2), unidad: f.unidadOfrecida };
+    if (eleccion === 'otro') return { ...base, unidad: f.otro, fecha: desdeInputFecha(f.fecha) };
+    if (eleccion.startsWith('o:')) return { ...base, unidad: eleccion.slice(2), fecha: desdeInputFecha(f.fecha) };
+    const [tipo, id] = eleccion.split(':');
+    return { ...base, unidadTipo: tipo === 'k' ? '0km' : 'Usado', unidadId: Number(id), fecha: desdeInputFecha(f.fecha) };
+  };
   return (
-    <Formulario titulo="Prueba de manejo" boton="Agendar" onCerrar={onCerrar} onListo={onListo}
-      enviar={() => api(`/api/clientes/${cliente.id}/pruebas`, { method: 'POST', body: { ...f, fecha: desdeInputFecha(f.fecha) } })}>
-      <Campo label="Unidad"><input value={f.unidad} onChange={set('unidad')} required placeholder="Modelo y versión" /></Campo>
-      <Campo label="Fecha y hora"><input type="datetime-local" value={f.fecha} onChange={set('fecha')} required /></Campo>
+    <Formulario titulo="Prueba de manejo" boton={ofrecida ? 'Guardar' : 'Agendar'} onCerrar={onCerrar} onListo={onListo}
+      enviar={() => { if (!eleccion) throw new Error('Seleccioná una unidad.'); return api(`/api/clientes/${cliente.id}/pruebas`, { method: 'POST', body: cuerpo() }); }}>
+      <Campo label="Unidad">
+        <select value={eleccion} onChange={(e) => setEleccion(e.target.value)} required aria-label="Unidad de la prueba">
+          <option value="">Seleccioná una unidad</option>
+          <option value="otro">Otro</option>
+          <option value="r:No disponible">🚫 Prueba ofrecida, unidad no disponible</option>
+          <option value="r:No aceptada">✖ Prueba ofrecida, no aceptada</option>
+          {ofrecidas.length > 0 && (
+            <optgroup label="Ofrecidas en presupuestos">
+              {ofrecidas.map((o) => <option key={o.unidad} value={`o:${o.unidad}`}>{o.unidad} ({o.tipo})</option>)}
+            </optgroup>
+          )}
+          <optgroup label="0km disponibles">
+            {(ceroKm.datos?.unidades || []).map((u) => <option key={`k${u.id}`} value={`k:${u.id}`}>{describirUnidad(u)}</option>)}
+          </optgroup>
+          <optgroup label="Usados en stock">
+            {(usados.datos?.unidades || []).map((u) => <option key={`u${u.id}`} value={`u:${u.id}`}>{describirUnidad(u)}</option>)}
+          </optgroup>
+        </select>
+      </Campo>
+      {eleccion === 'otro' && <Campo label="¿Qué unidad?"><input value={f.otro} onChange={set('otro')} required placeholder="Modelo, versión o plan de ahorro" /></Campo>}
+      {ofrecida && (
+        <Campo label="¿De qué unidad? (opcional)">
+          <input list="ofrecidas-prueba" value={f.unidadOfrecida} onChange={set('unidadOfrecida')} placeholder="Unidad ofrecida" />
+          <datalist id="ofrecidas-prueba">{ofrecidas.map((o) => <option key={o.unidad} value={o.unidad} />)}</datalist>
+        </Campo>
+      )}
+      {eleccion && !ofrecida && <Campo label="Fecha y hora"><input type="datetime-local" value={f.fecha} onChange={set('fecha')} required /></Campo>}
       <Campo label="Observaciones"><textarea value={f.observaciones} onChange={set('observaciones')} maxLength={1990} /></Campo>
-      <p className="muted">Queda en tu calendario. Antes de salir, pedile el registro de conducir vigente.</p>
+      <p className="muted">{ofrecida ? 'Queda registrado en el historial del cliente.' : 'Queda en tu calendario y en el historial. Antes de salir, pedile el registro de conducir vigente.'}</p>
     </Formulario>
   );
 }
@@ -343,7 +387,7 @@ export default function GestionesCliente({ cliente, puedeCargar, avisar, onCambi
     <div className="card">
       <h3>Presupuestos, pruebas y archivos</h3>
       <ErrorMsg error={error} />
-      {datos && <ListaGestiones {...datos} cliente={cliente} onCerrarPrueba={puedeCargar ? (p) => setModal({ prueba: p }) : null} onEnviar={puedeCargar ? enviarPres : null} />}
+      {datos && <ListaGestiones {...datos} cliente={cliente} onCerrarPrueba={puedeCargar ? (p) => setModal({ prueba: p }) : null} onEnviar={puedeCargar ? enviarPres : null} onPrueba={puedeCargar ? (u) => setModal({ probar: u }) : null} />}
       {puedeCargar && (
         <div className="acciones">
           <button type="button" className="btn ghost" onClick={() => setModal('presupuesto')}>Presupuesto</button>
@@ -352,7 +396,7 @@ export default function GestionesCliente({ cliente, puedeCargar, avisar, onCambi
         </div>
       )}
       {modal === 'presupuesto' && <NuevoPresupuesto cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Presupuesto guardado.')} />}
-      {modal === 'prueba' && <AgendarPrueba cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Prueba de manejo agendada.')} />}
+      {(modal === 'prueba' || modal?.probar) && <AgendarPrueba cliente={cliente} ofrecidas={ofrecidasDe(datos?.presupuestos)} inicial={modal?.probar || ''} onCerrar={() => setModal(null)} onListo={listo('Prueba de manejo registrada.')} />}
       {modal === 'adjunto' && <Adjuntar cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Archivo adjuntado.')} />}
       {modal?.prueba && <CerrarPrueba cliente={cliente} prueba={modal.prueba} onCerrar={() => setModal(null)} onListo={listo('Prueba de manejo cerrada.')} />}
     </div>

@@ -206,6 +206,18 @@ describe('presupuestos, pruebas de manejo y archivos', () => {
     const ok = await post(lucas, cerrar, { estado: 'Realizada', registroVerificado: true, resultado: 'Le encantó, pide presupuesto' });
     expect(ok.body.prueba).toMatchObject({ estado: 'Realizada', registroVerificado: true });
     expect((await post(lucas, cerrar, { estado: 'Cancelada' })).status).toBe(409);
+
+    // Ofrecida y no aceptada / sin unidad disponible: queda registrada al momento
+    const u = await Unidad.create({ vin: '9BGTEST0000000077', motor: 'M77', modelo: 'Montana', version: 'LT', categoria: 'Utilitario', color: 'Blanco', precio: 35000000, estado: 'Disponible' });
+    const na = await post(lucas, `/api/clientes/${c.id}/pruebas`, { resultado: 'No aceptada', unidadTipo: '0km', unidadId: u.id, observaciones: 'Ya la manejó un amigo' });
+    expect(na.body.prueba).toMatchObject({ estado: 'No aceptada', unidad: 'Montana LT Blanco' });
+    expect((await post(lucas, `/api/clientes/${c.id}/pruebas`, { resultado: 'No disponible' })).body.prueba).toMatchObject({ estado: 'No disponible', unidad: 'Sin especificar' });
+    const perfil = await get(gerente, `/api/clientes/${c.id}/perfil`);
+    expect(perfil.body.procesos[0].pruebas.map((p) => p.estado).sort()).toEqual(['No aceptada', 'No disponible', 'Realizada']);
+    expect(perfil.body.procesos[0].eventos.map((e) => e.detalle)).toEqual(expect.arrayContaining([
+      'Prueba de manejo ofrecida (Montana LT Blanco): el cliente no la quiso · Ya la manejó un amigo.',
+      'Prueba de manejo ofrecida: la unidad no estaba disponible.',
+    ]));
   });
 
   test('la prueba agendada aparece en el calendario del vendedor', async () => {
