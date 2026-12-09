@@ -173,6 +173,55 @@ async function reconsulta(id, datos, actor) {
   });
 }
 
+/**
+ * Reabrir un caso cerrado ("No compró" o "Dormido"), como en Tecnom.
+ * Desde ahí se opera igual que un cliente que entró nuevo: vuelve a "Lead nuevo", la demora se cuenta
+ * de nuevo y queda agendada la próxima acción. Recepción, Gerencia y el Dueño eligen el vendedor;
+ * el vendedor solo reabre sus propios casos y le quedan a él. Todo queda en el historial.
+ */
+const REABRIBLES = ['No compró', 'Dormido'];
+const REABREN = ['vendedor', 'recepcion', 'gerente', 'duenio'];
+async function reabrir(id, datos, actor) {
+  if (!REABREN.includes(actor.rol)) throw new ErrorCliente('Tu rol no puede reabrir casos.', 403);
+  const c = await buscarVisible(actor, id, { include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }] });
+  if (!REABRIBLES.includes(c.estado)) throw new ErrorCliente(`El cliente está "${c.estado}": solo se reabren casos cerrados como "No compró" o "Dormido".`);
+  const detalle = String(datos.detalle || '').trim().replace(/\.+$/, '');
+  if (detalle.length < 10) throw new ErrorCliente('Indicá la causa o los detalles de la reapertura (mínimo 10 caracteres).');
+  const prox = new Date(datos.proximoContacto);
+  if (Number.isNaN(prox.getTime()) || prox <= new Date()) throw new ErrorCliente('La próxima acción tiene que tener fecha y hora futuras.');
+  const proximaAccion = String(datos.proximaAccion || '').trim().slice(0, 120) || 'Realizar seguimiento';
+  const vendedorId = actor.rol === 'vendedor' ? actor.id : Number(datos.vendedorId);
+  const nuevo = await Usuario.findOne({ where: { id: vendedorId || -1, rol: 'vendedor', activo: true } });
+  if (!nuevo) throw new ErrorCliente('Seleccioná el vendedor al que le asignás el caso.');
+  // No se duplican datos: si el mismo celular ya tiene un caso abierto, se trabaja ese.
+  const otro = c.telefonoNormalizado && await Cliente.findOne({ where: { telefonoNormalizado: c.telefonoNormalizado, estado: VIGENTES, id: { [Op.ne]: c.id } }, include: [{ model: Usuario, as: 'vendedor', attributes: ['nombre'] }] });
+  if (otro) throw new ErrorCliente(`Este cliente ya tiene un caso abierto con ${otro.vendedor?.nombre || 'otro vendedor'} (${otro.estado}). Trabajá ese caso.`, 409);
+
+  const anterior = c.vendedor;
+  const cambia = nuevo.id !== c.vendedorId;
+  const estadoAntes = c.estado;
+  const motivoAntes = c.motivoNoCompra;
+  const f = (d) => new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' }).format(d);
+  return sequelize.transaction(async (transaction) => {
+    if (cambia) await registrarDerivacion(c, c.vendedorId, nuevo.id, actor, 'Caso reabierto', transaction);
+    const ahora = new Date();
+    await c.update({
+      estado: 'Lead nuevo', vendedorId: nuevo.id, asignadoEn: ahora, primerContactoEn: null, reconsultaEn: null,
+      cerradoEn: null, motivoNoCompra: null, proximoContacto: prox, proximaAccion,
+    }, { transaction });
+    const asignado = cambia ? `Se asignó a ${nuevo.nombre} (antes lo tenía ${anterior?.nombre || 'nadie'})` : `Sigue con ${nuevo.nombre}`;
+    await Evento.create({
+      clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre,
+      detalle: `Caso reabierto por ${actor.nombre} (estaba ${estadoAntes}${motivoAntes ? ` · ${motivoAntes}` : ''}). Causa: ${detalle}. ${asignado}. Vuelve a Lead nuevo.\nPlanificación: ${f(prox)} · ${proximaAccion}`,
+    }, { transaction });
+    await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Caso reabierto', detalle: `${c.nombre} · estaba ${estadoAntes} · ${cambia ? `${anterior?.nombre || '—'} → ${nuevo.nombre}` : `sigue con ${nuevo.nombre}`}` }, { transaction });
+    if (cambia) {
+      await Alerta.create({ tipo: 'Cliente pasado a otro vendedor', detalle: `${actor.nombre} reabrió el caso de ${c.nombre} y se lo dio a ${nuevo.nombre}. Lo tenía ${anterior?.nombre || 'nadie'} (${estadoAntes}).` }, { transaction });
+    }
+    return { cliente: c, vendedor: { id: nuevo.id, nombre: nuevo.nombre }, cambio: cambia };
+  });
+}
+
 async function editar(id, datos, actor) {
   const c = await buscarVisible(actor, id);
   const esJefe = ['duenio', 'gerente'].includes(actor.rol);
@@ -589,4 +638,4 @@ async function perfil(id, actor) {
   };
 }
 
-module.exports = { noVendidos, vendidosPorMes, derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
+module.exports = { reabrir, REABRIBLES, vendedoresActivos, noVendidos, vendidosPorMes, derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };

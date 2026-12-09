@@ -57,6 +57,15 @@ router.post('/:id/reconsulta', conErrores(async (req, res) => {
   res.json({ cliente: vista(r.cliente), vendedor: r.vendedor, cambio: r.cambio });
 }));
 
+router.post('/:id/reabrir', conErrores(async (req, res) => {
+  const r = await svc.reabrir(req.params.id, req.body || {}, req.user);
+  res.json({ cliente: vista(r.cliente), vendedor: r.vendedor, cambio: r.cambio });
+}));
+/** Vendedores activos, para elegir a quién se le da un caso (Recepción no ve la lista de usuarios). */
+router.get('/vendedores', requiereRol('recepcion', 'gerente', 'duenio', 'vendedor'), conErrores(async (_req, res) => {
+  res.json({ vendedores: (await svc.vendedoresActivos()).map((v) => ({ id: v.id, nombre: v.nombre })) });
+}));
+
 router.get('/:id/perfil', conErrores(async (req, res) => res.json(await svc.perfil(req.params.id, req.user))));
 
 router.get('/agenda', conErrores(async (req, res) => res.json(await svc.agenda(req.user, req.query))));

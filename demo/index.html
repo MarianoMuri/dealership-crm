@@ -403,6 +403,7 @@ function verCliCal(id){
       <span style="color:var(--muted)">Tipo venta / búsqueda</span><span>${esc(p.interesTipo||p.tipo||'Sin definir')}${p.interes?' · '+esc(p.interes):''}</span>
       <span style="color:var(--muted)">Unidad actual del cliente</span><span>${p.usado?`${esc(p.modeloUsado)} (${esc(p.patente)})`:'No posee unidad de permuta'}</span>
       <span style="color:var(--muted)">Estado</span><span>${pillEstado(p.estado)}${p.motivo?' '+esc(p.motivo):''}</span></div>
+      ${puedeReabrir(p)?`<div style="margin-top:10px"><button class="btn" onclick="abrirReabrir('${p.id}')">↺ Reabrir caso</button></div>`:''}
       ${bloqueConsulta(p.consulta)}${listaGestiones(p.id,false)}
       <div style="background:#4f86c6;color:#fff;font-weight:600;margin:14px -16px 6px;padding:8px 16px">Historial de eventos</div>
       ${evs(p).slice().reverse().map(ev).join('')||'<div class="hint">Sin eventos.</div>'}</div></details>`;};
@@ -631,7 +632,7 @@ function panelNoVendidos(mis,todos,vend){
     ${sec(`<span style="display:flex;justify-content:space-between">Cliente <button class="btn sm ghost" onclick="verCliCal('${c.id}')">Ver cliente</button></span>`,`<div>— <b>Descripción:</b> ${esc(c.nombre)}</div><div>— <b>Celular:</b> ${esc(c.tel)}</div>${c.email?`<div>— <b>Email:</b> ${esc(c.email)}</div>`:''}`)}
     ${sec('Origen',`<div>— ${esc(c.origen)}</div>`)}${vend?sec('Venta',`<div>— <b>Unidad:</b> ${esc(c.interes||(uniDe(c.id)?uniDe(c.id).modelo+' '+uniDe(c.id).color:'—'))}</div><div>— <b>Estado:</b> ${esc(c.estado)}</div>`):sec('Próxima acción',`<div>— <b>Detalle:</b> Finalizado - ${esc(c.motivo||'No vendido')}</div>`)}
     ${e?sec('Último evento',`<div>— <b>Fecha:</b> ${esc(e.fecha.slice(0,10))}</div><div style="white-space:pre-line">— <b>Descripción:</b> ${esc(e.desc)}</div>`):''}
-    <span style="color:var(--brand);cursor:pointer" onclick="verCliCal('${c.id}')">➕ Ver historial completo de acciones</span></div>`;};
+    <span style="color:var(--brand);cursor:pointer" onclick="verCliCal('${c.id}')">➕ Ver historial completo de acciones</span>${!vend&&puedeReabrir(c)?` <button class="btn sm" style="margin-left:12px" onclick="abrirReabrir('${c.id}')">↺ Reabrir caso</button>`:''}</div>`;};
   return `<div class="card" style="padding:0;margin-top:12px;overflow:hidden"><div style="background:${vend?'#5cb85c':'#e8513b'};color:#fff;padding:12px 16px;font-size:15px;font-weight:600">${vend?'Vendidos':'No vendidos'}${nvRango?` · del ${fmtF(nvRango.d)} al ${fmtF(nvRango.h)} (${lista.length})`:''}</div>
    ${Object.keys(meses).length?'':`<div class="hint" style="padding:10px 16px">No hay ${vend?'ventas':'no vendidos'} en este período.</div>`}
    ${Object.entries(meses).map(([k,l])=>`<div style="${fila}" onclick="nvMes=nvMes==='${k}'?null:'${k}';nvCli=null;render()"><span>$ <b>${MESES_ES[+k.slice(5)-1]}${k.slice(0,4)!=='2026'?' '+k.slice(0,4):''}</b></span>${bad(l.length)}</div>
@@ -944,6 +945,24 @@ function confirmarReconsulta(id,origen){const c=cli(id),v=$('#rcV').value,antes=
   if(v!==antes){(c.derivadoDe=c.derivadoDe||[]).push({de:antes,a:v,motivo:'Volvió a consultar'});c.vendedor=v;c.asignado='2026-11-13T22:00';audit('Cliente','Pasado a otro vendedor',`${c.nombre} volvió a consultar · ${antes} → ${v}`,'',true);}
   anotar(id,`Volvió a consultar (${origen}). Lo recibió ${quienSoy()} y ${v!==antes?`se lo dio a ${v} (antes lo tenía ${antes})`:`se lo dio de nuevo a ${v}`}.${com?' '+com+'.':''} ${c.estado==='Lead nuevo'&&estadoAntes!=='Lead nuevo'?'Vuelve a Lead nuevo (estaba '+(estadoAntes==='Consulta'?'En seguimiento':estadoAntes)+').':'Vuelve a Leads nuevos.'}`);
   cerrarModal();toast(`${c.nombre} volvió a consultar: pasó a Leads nuevos de ${v}.`);render();}
+// Reabrir un caso cerrado (como en Tecnom): vuelve a Leads nuevos y se trabaja como un cliente nuevo.
+const REABREN=['vendedor','recepcion','gerente','duenio'];
+function puedeReabrir(c){return ['Perdido','Dormido'].includes(c.estado)&&REABREN.includes(role())&&(role()!=='vendedor'||c.vendedor===quienSoy());}
+function abrirReabrir(id){const c=cli(id);if(!puedeReabrir(c))return;const elige=role()!=='vendedor';
+  modalForm('Reabrir caso',`<div class="hint">Estaba <b>${c.estado==='Perdido'?'No compró':esc(c.estado)}</b>${c.motivo?' · '+esc(c.motivo):''}. Vuelve a Leads nuevos y se trabaja como un cliente que entró nuevo.</div>
+   <label style="margin-top:10px;display:block">Causa o detalles de la reapertura</label><textarea class="f" id="raD" rows="3" maxlength="1990" placeholder="Ej.: volvió a llamar, ahora le interesa una Tracker"></textarea>
+   ${elige?`<label style="margin-top:10px;display:block">Vendedor al que le asignás el caso</label><select class="f" id="raV"><option value="">Seleccioná un vendedor</option>${vendActivos().map(v=>`<option value="${esc(v)}">${esc(v)}${v===c.vendedor?' (lo tenía)':''}</option>`).join('')}</select>`:'<div class="hint" style="margin-top:8px">El caso te queda a vos.</div>'}
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><div><label>Próxima acción · fecha</label><input class="f" id="raF" type="datetime-local" value="${fechaReal(1,'11:00')}"></div><div><label>Acción</label><input class="f" id="raA" value="Realizar seguimiento" maxlength="120"></div></div>`,'Guardar',`confirmarReabrir('${id}')`);}
+function confirmarReabrir(id){const c=cli(id),err=t=>{$('#mfErr').textContent=t;};
+  const det=$('#raD').value.trim().replace(/\.+$/,'');if(det.length<10)return err('Indicá la causa o los detalles de la reapertura (mínimo 10 caracteres).');
+  const v=role()==='vendedor'?c.vendedor:$('#raV').value;if(!v)return err('Seleccioná el vendedor al que le asignás el caso.');
+  const f=$('#raF').value;if(!f||f<fechaReal(0,new Date().toLocaleTimeString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hour:'2-digit',minute:'2-digit',hour12:false})))return err('La próxima acción tiene que ser en el futuro.');
+  const otro=S.clientes.find(x=>x.id!==c.id&&x.tel===c.tel&&CAL_ABIERTOS.includes(x.estado));if(otro)return err(`Este cliente ya tiene un caso abierto con ${otro.vendedor}. Trabajá ese caso.`);
+  const acc=$('#raA').value.trim()||'Realizar seguimiento',antes=c.vendedor,estAntes=c.estado==='Perdido'?'No compró':c.estado,mot=c.motivo;
+  if(v!==antes){(c.derivadoDe=c.derivadoDe||[]).push({de:antes,a:v,motivo:'Caso reabierto'});audit('Cliente','Pasado a otro vendedor',`${quienSoy()} reabrió el caso de ${c.nombre} · ${antes} → ${v}`,'',true);}
+  Object.assign(c,{estado:'Lead nuevo',vendedor:v,asignado:'2026-11-13T22:00',reconsulta:null,motivo:null,cierre:null,prox:f.slice(0,10),proxHora:f.slice(11,16),proxDetalle:acc});
+  anotar(id,`Caso reabierto por ${quienSoy()} (estaba ${estAntes}${mot?' · '+mot:''}). Causa: ${det}. ${v!==antes?`Se asignó a ${v} (antes lo tenía ${antes})`:`Sigue con ${v}`}. Vuelve a Lead nuevo.\nPlanificación: ${fmtF(f.slice(0,10))} ${f.slice(11,16)} · ${acc}`);
+  cerrarModal();toast(`Caso de ${esc(c.nombre)} reabierto: pasó a Leads nuevos de ${esc(v)}.`);render();}
 function altaCliente(e){e.preventDefault();if(!puede('altaCliente'))return;
   const telN=$('#cTel').value.replace(/\D/g,'').slice(-10),rep=S.clientes.find(c=>c.tel.replace(/\D/g,'').slice(-10)===telN&&CAL_ABIERTOS.includes(c.estado));
   if(rep){avisarReconsulta(rep.id,$('#cOri').value);return;}
