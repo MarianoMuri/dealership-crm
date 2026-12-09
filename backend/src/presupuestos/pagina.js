@@ -8,7 +8,7 @@ const fecha = (d) => new Intl.DateTimeFormat('es-AR', { timeZone: 'UTC', day: '2
 const soloDigitos = (t) => String(t || '').replace(/\D/g, '');
 const parrafos = (t) => esc(t).split(/\n+/).filter((l) => l.trim()).map((l) => `<p>${l}</p>`).join('');
 
-function pagina({ presupuesto: p, cliente, vendedor, concesionaria: k, vigente }, { nonce, token }) {
+function pagina({ presupuesto: p, cliente, vendedor, concesionaria: k, vigente, foto }, { nonce, token }) {
   const titulo = p.items.length === 1 ? p.items[0].unidad : `Presupuesto ${p.numero}`;
   const whatsapp = soloDigitos(vendedor?.telefono || k.whatsapp);
   const saludo = encodeURIComponent(`Hola${vendedor ? ` ${vendedor.nombre.split(' ')[0]}` : ''}, vi el presupuesto ${p.numero} y quería consultarte.`);
@@ -24,6 +24,8 @@ function pagina({ presupuesto: p, cliente, vendedor, concesionaria: k, vigente }
 .card{background:#fff;border:1px solid #dde1e7;border-radius:6px;overflow:hidden}
 .banda{background:#7a7d82;color:#fff;padding:22px 24px}.banda h1{margin:0;font-size:30px;line-height:1.15}.banda .sub{opacity:.9;margin-top:6px}
 .cuerpo{padding:18px 24px}
+.foto{background:#fff;border-bottom:1px solid #eceff3;display:flex;align-items:center;justify-content:center;height:380px;padding:16px}
+.foto img{max-width:100%;max-height:100%;object-fit:contain}.foto.logo img{max-height:150px}.foto .nomk{font-size:40px;font-weight:800;color:#5b616b}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #eceff3;vertical-align:top}th{font-size:13px;color:#6b7280;font-weight:600}
 td.n,th.n{text-align:right;white-space:nowrap}.total{font-weight:700}
 .estado{display:inline-block;border-radius:12px;padding:3px 10px;font-size:13px;font-weight:600}.vig{background:#e5f4e8;color:#24733a}.venc{background:#fde7e5;color:#b3261e}
@@ -37,7 +39,7 @@ h2{font-size:15px;margin:0;padding:12px 18px;background:#f6f7f9;border-bottom:1p
 .acciones{max-width:1180px;margin:0 auto;padding:0 16px 20px;display:flex;gap:10px;justify-content:flex-end}
 .acciones button{font:inherit;padding:10px 16px;border-radius:5px;border:1px solid #c9ced6;background:#fff;cursor:pointer}
 .pie{color:#8a909a;font-size:12px;text-align:center;padding:0 0 24px}
-@media (max-width:860px){.pag{display:flex;flex-direction:column;padding:10px}.pag>main,.pag>aside{display:contents}.o-marca{order:0}.o-presu{order:1}.o-vend{order:2}.o-com{order:3}.o-gen{order:4}.pag .card{margin-top:0!important}.banda{padding:18px}.banda h1{font-size:22px}.cuerpo{padding:14px}.dl{grid-template-columns:1fr}.dl dt{margin-top:6px}.acciones{padding:0 10px 16px}.acciones button{width:100%}
+@media (max-width:860px){.foto{height:240px}.foto .nomk{font-size:28px}.pag{display:flex;flex-direction:column;padding:10px}.pag>main,.pag>aside{display:contents}.o-marca{order:0}.o-presu{order:1}.o-vend{order:2}.o-com{order:3}.o-gen{order:4}.pag .card{margin-top:0!important}.banda{padding:18px}.banda h1{font-size:22px}.cuerpo{padding:14px}.dl{grid-template-columns:1fr}.dl dt{margin-top:6px}.acciones{padding:0 10px 16px}.acciones button{width:100%}
  thead{display:none}table,tbody,tr,td{display:block;width:100%}tr{border:1px solid #eceff3;border-radius:6px;margin-bottom:10px;padding:4px 0}td{border:0;padding:6px 12px;display:flex;justify-content:space-between;gap:12px}td::before{content:attr(data-et);color:#6b7280;font-size:13px;text-align:left}td.uni{font-weight:700;display:block}td.uni::before{content:none}}
 @media print{body{background:#fff}.acciones,.btn,.pie{display:none}.pag{grid-template-columns:1fr 280px;padding:0}.card{break-inside:avoid}}
 </style></head><body>
@@ -45,6 +47,8 @@ h2{font-size:15px;margin:0;padding:12px 18px;background:#f6f7f9;border-bottom:1p
  <main>
   <div class="card o-presu">
    <div class="banda"><h1>${esc(titulo)}</h1><div class="sub">Presupuesto ${esc(p.numero)} · para ${esc(cliente.nombre)}</div></div>
+   ${foto ? `<div class="foto"><img src="${esc(foto)}" alt="${esc(titulo)}"></div>`
+    : `<div class="foto logo">${k.logo ? `<img src="${esc(k.logo)}" alt="${esc(k.nombre)}">` : `<span class="nomk">${esc(k.nombre)}</span>`}</div>`}
    <div class="cuerpo">
     <p><span class="estado ${vigente ? 'vig' : 'venc'}">${vigente ? `Válido hasta el ${fecha(p.validoHasta)}` : `Venció el ${fecha(p.validoHasta)}`}</span>
     ${vigente ? '' : ' <span>Pedile al vendedor un presupuesto actualizado.</span>'}</p>

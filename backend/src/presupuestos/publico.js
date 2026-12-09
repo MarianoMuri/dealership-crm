@@ -1,7 +1,16 @@
 const config = require('../config');
 const {
-  Presupuesto, Cliente, Usuario, Evento, Concesionaria, Notificacion,
+  Presupuesto, Cliente, Usuario, Evento, Concesionaria, Notificacion, Foto,
 } = require('../db');
+const { linkFirmado } = require('../stock/fotos');
+
+/** Una sola foto, la del frente (la primera que se cargó) de la primera unidad, si es un usado del stock con fotos. */
+async function fotoPrincipal(p) {
+  const primera = (p.items || [])[0];
+  if (p.unidadTipo !== 'Usado' || !primera?.unidadId) return null;
+  const f = await Foto.findOne({ where: { usadoId: primera.unidadId }, order: [['createdAt', 'ASC'], ['id', 'ASC']] });
+  return f ? linkFirmado(f.id) : null;
+}
 
 /** Condiciones generales por defecto (cada concesionaria las cambia en "Datos de la concesionaria"). */
 const CONDICIONES_GENERALES = [
@@ -61,6 +70,7 @@ async function datosPublicos(token) {
     cliente: { nombre: p.Cliente.nombre },
     vendedor: p.Cliente.vendedor ? { nombre: p.Cliente.vendedor.nombre, email: p.Cliente.vendedor.email, telefono: p.Cliente.vendedor.telefono } : null,
     concesionaria: await datosConcesionaria(),
+    foto: await fotoPrincipal(p),
     vigente: String(p.validoHasta) >= hoy,
     registro: p,
   };

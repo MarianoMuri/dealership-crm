@@ -42,7 +42,8 @@ describe('presupuesto por link', () => {
     expect(r.headers['content-security-policy']).toMatch(/script-src 'nonce-/);
     expect(r.text).toContain('Automotores del Sur');
     expect(r.text).toContain('Av. Siempreviva 742');
-    expect(r.text).toContain('data:image/png;base64,iVBORw0KGgo=');
+    // 0km sin foto: en el lugar de la foto va el logo de la concesionaria.
+    expect(r.text).toMatch(/<div class="foto logo"><img src="data:image\/png;base64,iVBORw0KGgo="/);
     expect(r.text).toContain('Lucas Gómez');
     expect(r.text).toContain('https://wa.me/2914123456');
     expect(r.text).toContain('Tracker LTZ &lt;b&gt;Gris&lt;/b&gt;'); // escapado
@@ -92,6 +93,11 @@ describe('presupuesto por link', () => {
     expect(r.status).toBe(200);
     expect(r.body.usuario.telefono).toBe('291 499-8877');
     expect((await api().patch(`/api/usuarios/${lucas.u.id}`).set('Authorization', gerente.auth).send({ telefono: '123' })).status).toBe(400);
+  });
+
+  test('sin logo ni foto, en el lugar de la foto va el nombre de la concesionaria', async () => {
+    const r = await api().get(`/p/${presupuesto.link.split('/p/')[1]}`);
+    expect(r.text).toMatch(/<div class="foto logo"><span class="nomk">Concesionaria Demo<\/span>/);
   });
 
   test('el link vencido avisa que no está vigente', async () => {
