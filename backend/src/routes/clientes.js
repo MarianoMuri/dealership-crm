@@ -94,6 +94,10 @@ router.put('/:id/preventa', conErrores(async (req, res) => {
   await sequelize.transaction((transaction) => preventas.guardar(c, req.body, req.user, transaction));
   res.json({ preventa: await preventas.ver(c, req.user) });
 }));
+router.post('/:id/preventa/observaciones', conErrores(async (req, res) => {
+  const c = await svc.buscarVisible(req.user, req.params.id);
+  res.status(201).json({ preventa: await preventas.observar(c, req.body?.texto, req.user) });
+}));
 router.post('/:id/preventa/firmas', conErrores(async (req, res) => {
   const c = await svc.buscarVisible(req.user, req.params.id);
   res.json({ preventa: await preventas.firmar(c, req.body?.sector, req.user) });

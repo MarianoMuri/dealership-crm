@@ -222,10 +222,14 @@ async function guardar(cliente, datos, actor, transaction) {
   if (actual) {
     const firmas = await PreventaFirma.count({ where: { preventaId: actual.id }, transaction });
     const obsAntes = actual.gastos?.observacion || null;
+    const observacionesAntes = actual.observaciones || null;
     await actual.update({ ...d, autor: actor.nombre }, { transaction });
     if (firmas) await PreventaFirma.destroy({ where: { preventaId: actual.id }, transaction });
     await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Preventa ${numeroPV(actual.numero)} corregida${firmas ? ': se borró la firma del gerente, hay que volver a firmar' : ''}.` }, { transaction });
     if (d.gastos.observacion !== obsAntes) await registrarObservacion(cliente, actual.numero, d.gastos.observacion, actor, transaction);
+    if (d.observaciones && d.observaciones !== observacionesAntes) {
+      await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Preventa ${numeroPV(actual.numero)} · observaciones de ${actor.nombre}: ${d.observaciones}` }, { transaction });
+    }
     p = actual;
   } else {
     const numero = await proximoNumero(transaction);
@@ -235,9 +239,28 @@ async function guardar(cliente, datos, actor, transaction) {
       detalle: `Preventa ${numeroPV(numero)} cargada${d.sucursal ? ` (${d.sucursal})` : ''}: ${unidadTxt}${d.unidad.stockId ? ` (${d.unidad.stockTipo === '0km' ? `0km interno ${d.unidad.stockId}` : `usado ${d.unidad.dominio}`})` : ''} · lista ${$(d.precioLista)} · descuento ${$(d.descuento)} · venta ${$(d.precioVenta)} · gastos ${$(totalGastos(d.gastos))}.`,
     }, { transaction });
     if (d.gastos.observacion) await registrarObservacion(cliente, numero, d.gastos.observacion, actor, transaction);
+    if (d.observaciones) await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Preventa ${numeroPV(numero)} · observaciones de ${actor.nombre}: ${d.observaciones}` }, { transaction });
   }
   await Auditoria.create({ usuario: actor.nombre, area: 'Preventa', accion: actual ? 'Preventa corregida' : 'Preventa cargada', detalle: `${numeroPV(p.numero)} · ${cliente.nombre} · ${unidadTxt} · venta ${$(d.precioVenta)}` }, { transaction });
   return p;
+}
+
+const ROL = { duenio: 'Dueño', gerente: 'Gerente', admin: 'Administración', recepcion: 'Recepción', caja: 'Caja', usados: 'Usados', vendedor: 'Vendedor' };
+/**
+ * Observaciones de la preventa: cualquiera que ve al cliente puede escribir una. Se agregan (no se editan ni se
+ * borran), quedan con nombre, rol y hora, y también en el historial. No tocan la firma: no cambian la operación.
+ */
+async function observar(cliente, texto, actor) {
+  const t = String(texto || '').trim().replace(/\s+\n/g, '\n').slice(0, 1000);
+  if (t.length < 2) throw new ErrorPreventa('Escribí la observación.');
+  const p = await Preventa.findOne({ where: { clienteId: cliente.id } });
+  if (!p) throw new ErrorPreventa('Todavía no hay preventa cargada.', 404);
+  await sequelize.transaction(async (transaction) => {
+    const notas = [...(p.notas || []), { autor: actor.nombre, rol: ROL[actor.rol] || actor.rol, fecha: new Date().toISOString(), texto: t }];
+    await p.update({ notas }, { transaction });
+    await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Preventa ${numeroPV(p.numero)} · observación de ${actor.nombre} (${ROL[actor.rol] || actor.rol}): ${t}` }, { transaction });
+  });
+  return ver(cliente, actor);
 }
 
 async function ver(cliente, actor) {
@@ -262,4 +285,4 @@ async function firmar(cliente, sector, actor) {
   return ver(cliente, actor);
 }
 
-module.exports = { ErrorPreventa, guardar, ver, firmar, stockParaVender, FIRMAN, GASTOS };
+module.exports = { ErrorPreventa, guardar, ver, firmar, observar, stockParaVender, FIRMAN, GASTOS };

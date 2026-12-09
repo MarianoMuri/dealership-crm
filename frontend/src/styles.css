@@ -216,6 +216,8 @@ button.link{background:none;border:0;color:var(--brand,#1f4fd8);cursor:pointer;f
 .pv-total{font-size:13px;margin:4px 0 8px;color:#334155}.pv-total.mal{color:#b91c1c}.pv-total.bien b{color:#0f172a}
 .pv-cuenta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;margin:6px 0 10px}
 .pv-cuenta.mal{border-color:#fca5a5;background:#fef2f2}.pv-cuenta.bien .pv-dif{color:#15803d}.pv-cuenta.mal .pv-dif{color:#b91c1c;font-weight:600}.pv-dif{margin-left:auto}
+.pv-notas{list-style:none;padding:0;margin:0 0 8px;font-size:13px}.pv-notas li{border-left:3px solid #e2e8f0;padding:4px 10px;margin-bottom:6px;white-space:pre-line}
+.pv-nota{display:flex;gap:8px;align-items:flex-end;margin-bottom:6px}.pv-nota textarea{flex:1;min-height:44px}
 .pv-check{align-self:end;padding-bottom:10px}
 .pv-firmas{display:grid;grid-template-columns:minmax(0,260px);gap:8px;margin-bottom:10px}
 .pv-firma{border:1px dashed #cbd5e1;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:13px;min-height:62px}

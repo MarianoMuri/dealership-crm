@@ -22,6 +22,7 @@ module.exports = {
         hojaDeRuta: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
         financiacion: { type: DataTypes.JSON },
         observaciones: { type: DataTypes.TEXT },
+        notas: { type: DataTypes.JSON },
         autor: { type: DataTypes.STRING, allowNull: false },
         createdAt: { type: DataTypes.DATE, allowNull: false },
         updatedAt: { type: DataTypes.DATE, allowNull: false },

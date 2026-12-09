@@ -536,6 +536,7 @@ const Preventa = sequelize.define('Preventa', {
   hojaDeRuta: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   financiacion: { type: DataTypes.JSON }, // {entidad,capital,plazo,cuotas,tasa,interes,prenda,valorPrimeraCuota,primerVencimiento}
   observaciones: { type: DataTypes.TEXT },
+  notas: { type: DataTypes.JSON }, // observaciones que va escribiendo cada uno: [{autor, rol, fecha, texto}] (no se borran)
   autor: { type: DataTypes.STRING, allowNull: false },
 }, { tableName: 'preventas' });
 Cliente.hasOne(Preventa, { foreignKey: { name: 'clienteId', allowNull: false, unique: true } });

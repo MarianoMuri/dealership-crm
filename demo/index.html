@@ -728,7 +728,7 @@ function pvCuerpo(v,c){v=v||{unidad:{},pagos:{},usado:{},gastos:{},fin:{},vend:[
   <div id="pvFiBox"><b style="display:block;margin-top:10px">Financiación</b><div style="${g4}">${i('pvFEnt','Entidad',v.fin.entidad)}${i('pvFCap','Capital',v.fin.capital,'number')}${i('pvFPla','Plazo',v.fin.plazo)}${i('pvFCuo','Cuotas',v.fin.cuotas,'number')}
    ${i('pvFTasa','Tasa',v.fin.tasa)}${i('pvFInt','% de interés',v.fin.interes,'number')}${i('pvF1C','Valor 1ª cuota',v.fin.c1,'number')}${i('pvF1V','1º vencimiento',v.fin.v1,'date')}</div>
    <label class="in"><input type="checkbox" id="pvFPre" ${v.fin.prenda?'checked':''}> Con prenda</label></div>
-  <label>Observaciones de la preventa</label><textarea id="pvObs" maxlength="2000" style="min-height:60px">${esc(v.obs||'')}</textarea>`;}
+  <label>Observaciones de la preventa (quedan en el historial con tu nombre)</label><textarea id="pvObs" maxlength="2000" style="min-height:60px">${esc(v.obs||'')}</textarea>`;}
 function pvElegir(){const id=$('#pvStock').value,u=S.unidades.find(x=>x.id===id);
  const set=(k,v,ro)=>{const e=$('#'+k);e.value=v??'';e.readOnly=!!ro;};
  if(u){set('pvInt',u.id,1);set('pvMod',u.modelo,1);set('pvC1',u.color,1);set('pvLis',u.precio,1);if(!$('#pvPre').value)$('#pvPre').value=u.precio;}
@@ -767,7 +767,13 @@ function seccionPvDemo(c){const p=c.preventa;if(!p)return '';const r=role(),firm
    ${p.usado?`<br>Usado que entrega: ${esc(p.usado.marca)} ${esc(p.usado.modelo)} · ${esc(p.usado.dominio)}`:''}<br>Vendedores: ${p.vend.map(x=>esc(x.n)).join(' y ')} · Gastos ${money(pvTotG(p))}${p.gastos.obs?' ('+esc(p.gastos.obs)+')':''} · patenta ${p.patenta==='Cliente'?'el cliente':'la concesionaria'}${p.fin?`<br>Financiación: ${esc(p.fin.entidad)}${p.fin.cuotas?' · '+esc(p.fin.cuotas)+' cuotas':''}`:''}</span></div>
   <div style="display:grid;grid-template-columns:minmax(0,240px);gap:6px;margin:8px 0">${SECTORES_PV.map(([s,roles])=>{const f=p.firmas[s];
    return `<div style="border:1px ${f?'solid #86c79a;background:#f0faf2':'dashed var(--line)'};border-radius:6px;padding:6px 8px;font-size:12px"><b style="font-size:11px;text-transform:uppercase;color:var(--muted)">Firma del ${s.toLowerCase()}</b><br>${f?`✔ Firmó ${esc(f.quien)}`:roles.includes(r)?`<button class="btn sm" style="margin-top:4px" onclick="firmarPv('${c.id}','${s}')">Firmar</button>`:'<span style="color:var(--muted)">Pendiente</span>'}</div>`;}).join('')}</div>
+  <div style="font-weight:600;margin:10px 0 4px">Observaciones</div>
+  <div style="font-size:13px">${p.obs?`<div style="border-left:3px solid var(--line);padding:3px 8px;margin-bottom:5px"><b>${esc(p.autor)}</b> <span style="color:var(--muted)">al cargarla</span><br>${esc(p.obs)}</div>`:''}${(p.notas||[]).map(x=>`<div style="border-left:3px solid var(--line);padding:3px 8px;margin-bottom:5px"><b>${esc(x.autor)}</b> <span style="color:var(--muted)">(${esc(x.rol)}) · ${esc(x.fecha)}</span><br>${esc(x.texto)}</div>`).join('')||(!p.obs?'<span class="hint">Sin observaciones.</span>':'')}</div>
+  <div style="display:flex;gap:6px;align-items:flex-end;margin:6px 0 8px"><textarea id="pvNota" maxlength="1000" placeholder="Escribí una observación (queda con tu nombre en el historial)" style="flex:1;min-height:40px"></textarea><button class="btn sm" onclick="notaPv('${c.id}')">Agregar observación</button></div>
   <button class="btn sm ghost" onclick="hojaPv('${c.id}')">🖨 Ver e imprimir hoja</button> ${edita?`<button class="btn sm ghost" onclick="corregirPv('${c.id}')">Corregir preventa</button>`:''}`;}
+function notaPv(id){const c=cli(id),p=c.preventa,t=($('#pvNota').value||'').trim();if(t.length<2){toast('Escribí la observación.');return;}
+ (p.notas=p.notas||[]).push({autor:quienSoy(),rol:ROLES[role()].n.replace(/ \(.*\)/,''),fecha:'13/11/2026 22:00',texto:t});
+ evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${p.numero} · observación de ${quienSoy()}: ${t}`,quien:quienSoy()});toast('Observación agregada.');refrescarFicha(c);}
 function refrescarFicha(c){const enPerfil=$('#modal').innerHTML.includes('Perfil del cliente');render();if(enPerfil)verCliCal(c.id);}
 function firmarPv(id,s){const c=cli(id),p=c.preventa;if(p.firmas[s]){toast('Ya está firmado.');return;}
  p.firmas[s]={quien:quienSoy(),fecha:'13/11/2026 22:00'};evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${p.numero} firmada por ${quienSoy()} (${role()==='duenio'?'dueño':'gerente'}).`,quien:quienSoy()});audit('Preventa','Firma',c.nombre+' · '+s);
@@ -798,7 +804,7 @@ function hojaPv(id){const c=cli(id),p=c.preventa,w=window.open('','_blank');if(!
   ${t('Vendedores',p.vend.map((x,k)=>f('Vendedor '+(k+1),esc(x.n)+' · comisión '+money(x.com))).join(''))}
   ${t('Gastos',GASTOS_PV.map(([k,l])=>f(k==='cedula'?`${l} (${p.gastos.cant||0})`:l,money(p.gastos[k]))).join('')+f('Total gastos','<b>'+money(pvTotG(p))+'</b>')+(p.gastos.obs?f('Observación',esc(p.gastos.obs)):'')+f('Patenta',p.patenta)+f('Hoja de ruta',p.hojaRuta?'Sí':'No'))}
   ${p.fin?t('Financiación',f('Entidad',esc(p.fin.entidad))+f('Capital / plazo / cuotas',[money(p.fin.capital),esc(p.fin.plazo),p.fin.cuotas&&esc(p.fin.cuotas)+' cuotas'].filter(Boolean).join(' · '))+f('Tasa / % interés',esc([p.fin.tasa,p.fin.interes&&p.fin.interes+' %'].filter(Boolean).join(' · ')))+f('Prenda',p.fin.prenda?'Sí':'No')+f('1ª cuota / 1º vencimiento',[money(p.fin.c1),fd(p.fin.v1)].filter(Boolean).join(' · '))):''}
-  ${p.obs?t('Observaciones',`<tr><td>${esc(p.obs)}</td></tr>`):''}</div>
+  ${p.obs||(p.notas||[]).length?t('Observaciones',(p.obs?f(esc(p.autor),esc(p.obs)):'')+(p.notas||[]).map(x=>f(`${esc(x.autor)} (${esc(x.rol)}) · ${esc(x.fecha)}`,esc(x.texto))).join('')):''}</div>
   <div class="firmas">${SECTORES_PV.map(([s])=>`<div><span>${p.firmas[s]?'✔ '+esc(p.firmas[s].quien):''}</span>Firma del ${s.toLowerCase()}</div>`).join('')}</div></body></html>`);w.document.close();}
 // ---------- Titulares: se cargan una vez y se reusan (se buscan por DNI, CUIT/CUIL o apellido; no se duplican) ----------
 let ventaTit=[],titForm=null,titRes=null,baseQ='';
@@ -852,6 +858,7 @@ function informarVenta(id){const c=cli(id);
  const pv=leerPv(c);if(!pv)return;
  c.preventa={...pv,numero:'PV-'+String(++S.pvNum).padStart(6,'0'),firmas:{},autor:quienSoy()};
  evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${c.preventa.numero} cargada (${pv.sucursal}): ${pv.unidad.marca} ${pv.unidad.modelo} · lista ${money(pv.lista)} · descuento ${money(pv.desc)} · venta ${money(pv.precio)} · gastos ${money(pvTotG(pv))}.`,quien:quienSoy()});
+ if(pv.obs)evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${c.preventa.numero} · observaciones de ${quienSoy()}: ${pv.obs}`,quien:quienSoy()});
  if(pv.gastos.obs)evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${c.preventa.numero} · observación de gastos de ${quienSoy()}: ${pv.gastos.obs}`,quien:quienSoy()});
  c.titulares=ventaTit.map(x=>({...x,pct:+x.pct}));evs(c).push({fecha:'13/11/2026 22:00',desc:'Titulares: '+c.titulares.map(x=>`${titDe(x.id).nombre} (${x.rol==='Comprador'?'comprador':'condómino'}, ${x.pct} %)`).join(' · ')+'.',quien:quienSoy()});
  c.estado='Venta informada';c.interes=u;c.tipo=t;c.interesTipo=t;

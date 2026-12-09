@@ -243,7 +243,7 @@ export function CamposPreventa({ valor: v, onCambio }) {
           <label className="check"><input type="checkbox" checked={!!v.financiacion.prenda} onChange={(e) => set('financiacion', 'prenda')(e.target.checked)} /> Con prenda</label>
         </>
       )}
-      <Campo label="Observaciones de la preventa"><textarea value={v.observaciones} onChange={(e) => onCambio({ ...v, observaciones: e.target.value })} maxLength={2000} /></Campo>
+      <Campo label="Observaciones de la preventa (quedan en el historial con tu nombre)"><textarea value={v.observaciones} onChange={(e) => onCambio({ ...v, observaciones: e.target.value })} maxLength={2000} /></Campo>
     </div>
   );
 }
@@ -353,7 +353,15 @@ function HojaPreventa({ p, titulares, cliente, onCerrar }) {
           </tbody></table>
         </>
       )}
-      {p.observaciones && <><h5>Observaciones</h5><p>{p.observaciones}</p></>}
+      {(p.observaciones || p.notas?.length > 0) && (
+        <>
+          <h5>Observaciones</h5>
+          <table className="hp-t"><tbody>
+            {p.observaciones && fila(p.autor, p.observaciones)}
+            {(p.notas || []).map((x) => <tr key={x.fecha}><th>{x.autor} ({x.rol}) · {fechaHora(x.fecha)}</th><td>{x.texto}</td></tr>)}
+          </tbody></table>
+        </>
+      )}
       </div>
       <div className="hp-firmas">
         {p.firmas.map((x) => (
@@ -380,6 +388,11 @@ export function SeccionPreventa({ cliente, puedeEditar, version, avisar }) {
     avisar?.('Preventa firmada.');
     recargar();
   });
+  const [nota, setNota] = useState('');
+  const observar = useAccion(async () => {
+    await api(`/api/clientes/${cliente.id}/preventa/observaciones`, { method: 'POST', body: { texto: nota } });
+    setNota(''); avisar?.('Observación agregada.'); recargar();
+  });
   const p = datos?.preventa;
   if (!p) return null;
   const firmadas = p.firmas.filter((f) => f.usuario).length;
@@ -397,6 +410,17 @@ export function SeccionPreventa({ cliente, puedeEditar, version, avisar }) {
         <dt>Total a pagar</dt><dd><b>{pesos(p.totalAPagar)}</b></dd>
         {p.financiacion && <><dt>Financiación</dt><dd>{p.financiacion.entidad}{p.financiacion.cuotas ? ` · ${p.financiacion.cuotas} cuotas` : ''}</dd></>}
       </dl>
+      <h4 className="sub-tit">Observaciones</h4>
+      <ul className="pv-notas">
+        {p.observaciones && <li><b>{p.autor}</b> <span className="muted">al cargarla</span><br />{p.observaciones}</li>}
+        {(p.notas || []).map((x) => <li key={x.fecha}><b>{x.autor}</b> <span className="muted">({x.rol}) · {fechaHora(x.fecha)}</span><br />{x.texto}</li>)}
+        {!p.observaciones && !p.notas?.length && <li className="muted">Sin observaciones.</li>}
+      </ul>
+      <form className="pv-nota" onSubmit={(e) => { e.preventDefault(); observar.ejecutar(); }}>
+        <textarea value={nota} onChange={(e) => setNota(e.target.value)} maxLength={1000} placeholder="Escribí una observación (queda con tu nombre en el historial)" aria-label="Nueva observación" />
+        <button className="btn sm" disabled={observar.enviando || nota.trim().length < 2}>Agregar observación</button>
+      </form>
+      <ErrorMsg error={observar.error} />
       <h4 className="sub-tit">Firma</h4>
       <div className="pv-firmas">
         {p.firmas.map((f) => (

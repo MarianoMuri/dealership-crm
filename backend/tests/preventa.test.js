@@ -142,6 +142,27 @@ describe('preventa', () => {
     ]));
   });
 
+  test('observaciones: cualquiera que ve al cliente escribe, queda quién y no borra la firma', async () => {
+    await vender(hoja({ observaciones: 'Entrega antes de fin de mes.' }));
+    await post(gerente, `/api/clientes/${cliente.id}/preventa/firmas`, {});
+    const url = `/api/clientes/${cliente.id}/preventa/observaciones`;
+    expect((await post(caja, url, { texto: ' ' })).status).toBe(400);
+    expect((await post(caja, url, { texto: 'Seña recibida en efectivo.' })).status).toBe(201);
+    const r = await post(lucas, url, { texto: 'El cliente pide la unidad lavada.' });
+    expect(r.body.preventa.notas).toEqual([
+      expect.objectContaining({ autor: 'Carla Caja', rol: 'Caja', texto: 'Seña recibida en efectivo.' }),
+      expect.objectContaining({ autor: 'Lucas Gómez', rol: 'Vendedor', texto: 'El cliente pide la unidad lavada.' }),
+    ]);
+    expect(r.body.preventa.firmas[0].usuario).toBe('Marcelo Ríos'); // la firma sigue
+    expect((await post(sofia, url, { texto: 'hola' })).status).toBe(404);
+    const ev = (await Evento.findAll({ where: { clienteId: cliente.id } })).map((e) => e.detalle);
+    expect(ev).toEqual(expect.arrayContaining([
+      'Preventa PV-000001 · observaciones de Lucas Gómez: Entrega antes de fin de mes.',
+      'Preventa PV-000001 · observación de Carla Caja (Caja): Seña recibida en efectivo.',
+      'Preventa PV-000001 · observación de Lucas Gómez (Vendedor): El cliente pide la unidad lavada.',
+    ]));
+  });
+
   test('otro vendedor no la ve ni la toca', async () => {
     await vender(hoja());
     expect((await get(sofia, `/api/clientes/${cliente.id}/preventa`)).status).toBe(404);
