@@ -141,9 +141,9 @@ describe('historial: queda quién hizo cada paso', () => {
 
     const evs = await Evento.findAll({ where: { clienteId: id }, order: [['id', 'ASC']] });
     expect(evs.map((e) => e.detalle)).toEqual(expect.arrayContaining([
-      expect.stringMatching(/^Alta \(Salón\)\. Lo recibió Paula Vega y se asignó a /),
-      expect.stringMatching(/^Volvió a consultar \(Teléfono\)\. Lo recibió Paula Vega y se lo dio de nuevo a .*Pregunta por Tracker\./),
-      expect.stringMatching(new RegExp(`^Volvió a consultar \\(Salón\\)\\. Lo recibió Paula Vega y se lo dio a ${otro.u.nombre} \\(antes lo tenía `)),
+      expect.stringMatching(/^Alta \(Salón\)\. Lo cargó Recepción \(Paula Vega\) y se asignó a /),
+      expect.stringMatching(/^Volvió a consultar \(Teléfono\)\. Lo recibió Recepción \(Paula Vega\) y se lo dio de nuevo a .*Pregunta por Tracker\./),
+      expect.stringMatching(new RegExp(`^Volvió a consultar \\(Salón\\)\\. Lo recibió Recepción \\(Paula Vega\\) y se lo dio a ${otro.u.nombre} \\(antes lo tenía `)),
     ]));
   });
 });

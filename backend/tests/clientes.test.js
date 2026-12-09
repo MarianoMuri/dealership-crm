@@ -82,9 +82,25 @@ describe('alta de clientes', () => {
     expect(r.status).toBe(201); // se ignora el pedido y se asigna por turno
   });
 
-  test('vendedor y caja no cargan clientes', async () => {
-    expect((await alta({}, lucas)).status).toBe(403);
-    expect((await alta({}, caja)).status).toBe(403);
+  test('todos cargan clientes; lo que carga el vendedor le queda a él', async () => {
+    const r = await alta({ vendedorId: sofia.u.id }, lucas);
+    expect(r.status).toBe(201);
+    expect(r.body.cliente.vendedorId).toBe(lucas.u.id);
+    const ev = await Evento.findOne({ where: { clienteId: r.body.cliente.id } });
+    expect(ev.detalle).toMatch(/Lo cargó el vendedor Lucas Gómez y le quedó a él/);
+    // Mismo celular: si es suyo, lo manda a la ficha; si es de otro, a Recepción (sin ver los datos del otro).
+    const propio = await alta({}, lucas);
+    expect(propio.status).toBe(409);
+    expect(propio.body.error).toMatch(/ya es tu cliente/);
+    const ajeno = await alta({}, sofia);
+    expect(ajeno.status).toBe(409);
+    expect(ajeno.body.error).toMatch(/ya es cliente de Lucas Gómez\. Pedile a Recepción/);
+    expect(ajeno.body.coincidencia).toBeUndefined();
+    // Caja también carga: se reparte por turno.
+    const deCaja = await alta({ nombre: 'Rosa Paz', telefono: '291 477-1100' }, caja);
+    expect(deCaja.status).toBe(201);
+    const evCaja = await Evento.findOne({ where: { clienteId: deCaja.body.cliente.id } });
+    expect(evCaja.detalle).toMatch(/Lo cargó Caja \(Andrea López\) y se asignó a/);
   });
 });
 

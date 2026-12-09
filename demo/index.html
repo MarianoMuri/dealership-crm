@@ -196,7 +196,7 @@ function toast(t){const el=$('#toast');el.innerHTML=t;el.classList.add('show');c
 function enviarMsg(cid,txt){const c=cli(cid);S.mensajes.unshift({fecha:'2026-11-13',a:c.nombre,txt});toast('📲 WhatsApp automático enviado a <b>'+esc(c.nombre)+'</b> desde el número de la empresa');}
 const role = () => $('#role').value;
 const puede = (accion) => ({
-  altaCliente:['recepcion','gerente','duenio'],
+  altaCliente:['recepcion','gerente','duenio','vendedor','admin','caja','usados'], // todos cargan oportunidades
   tasar:['usados'],
   pagar:['caja'],
   usados:['usados'],
@@ -439,7 +439,7 @@ const ROLES={
 const tabsRol=()=>{const t=ROLES[role()].tabs;return t==='*'?TABS:TABS.filter(([k])=>t.includes(k));};
 function renderNav(){
   const n=calcularAlertas().length;
-  if(!tabsRol().some(([k])=>k===tab)) tab='inicio';
+  if(tab!=='nueva'&&!tabsRol().some(([k])=>k===tab)) tab='inicio';
   const r=ROLES[role()];
   $('#rolebar').innerHTML=`<b>Viendo como: ${r.n}</b> · <span style="color:var(--ok)">✔ ${r.si}</span> <span style="color:var(--bad)">✖ ${r.no}</span>`;
   $('#nav').innerHTML=tabsRol().map(([k,l])=>`<button class="${k===tab?'active':''}" onclick="go('${k}')">${l}${k==='alertas'?`<span class="badge">${n}</span>`:''}</button>`).join('');
@@ -710,7 +710,7 @@ tablero(){
    <div>${tile('➜]',sg.leads.reduce((a,g)=>a+g.lista.length,0),'Leads nuevos','#f4f4f4','#1c2230','',"panAbierto.leads=!panAbierto.leads;subAbierto=null;render()")}${panel('leads','Leads nuevos','#f3c04f',sg.leads)}</div>
    <div>${tile('📂',mis.filter(c=>c.estado==='Consulta'&&!c.reconsulta).length,'Oportunidades en seguimiento','#6fcff5','#fff','',"panAbierto.seg=!panAbierto.seg;subAbierto=null;render()")}${panel('seg','Oportunidades en seguimiento','#6fcff5',sg.seg)}</div>
    <div class="card" style="grid-row:span 2">
-    <button class="btn" style="width:100%;margin:0 0 10px;background:#5cb85c" onclick="go('clientes')">＋ Crear oportunidad</button>
+    <button class="btn" style="width:100%;margin:0 0 10px;background:#5cb85c" onclick="go('nueva')">＋ Crear oportunidad</button>
     ${esR?'':`<button class="btn ghost" style="width:100%;margin:0 0 10px" onclick="go('calendario')">📅 Calendario</button>`}
     <button class="btn ghost" style="width:100%;margin:0 0 10px" onclick="go('stock')">🚗 Ver stock completo</button>
     <div class="hint" style="margin-top:4px">Las oportunidades nuevas quedan registradas en la empresa, con la pregunta del usado obligatoria. Teléfono y usado no se pueden editar después.</div>
@@ -778,22 +778,33 @@ altas(){
   ${es0?`<div class="card" style="margin-top:16px"><h3>Pendientes de recepción (${pendRec.length})</h3><div class="sub">Dadas de alta pero todavía no llegaron a la playa. No se pueden vender hasta marcarlas como recibidas (llaves, kit, km y daños controlados).</div>
    ${pendRec.length?`<div style="overflow-x:auto"><table><tr><th>Unidad</th><th>VIN</th><th>Motor</th><th>Precio</th><th>Alta</th><th></th></tr>${pendRec.map(u=>`<tr><td><b>${esc(u.modelo)}</b> <small>${esc(u.color)}</small></td><td>${esc(u.vin)}</td><td>${esc(u.motor)}</td><td style="white-space:nowrap">${money(u.precio)}</td><td><small>${esc(u.alta||'')}</small></td><td><button class="btn sm" onclick="recibir('${u.id}')" ${ok?'':'disabled'}>Marcar recibida</button></td></tr>`).join('')}</table></div>`:'<div class="hint">No hay unidades pendientes.</div>'}</div>`:''}`;
 },
+nueva(){
+  const jefe=['gerente','duenio'].includes(role()),esV=role()==='vendedor';
+  return `<div style="max-width:900px;margin:0 auto"><span style="color:var(--brand);cursor:pointer" onclick="go(role()==='vendedor'?'tablero':'clientes')">← Volver</span>
+  <h2 style="margin-top:8px">Nueva oportunidad</h2>
+  <form onsubmit="altaCliente(event)">
+   <div class="card" style="border-left:4px solid #4f86c6"><h3 style="color:#4f86c6">Datos personales y de contacto</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>Nombre y apellido</label><input id="cNom" required placeholder="Ej: Ana López"></div><div><label>Celular</label><input id="cTel" required placeholder="291 ..."></div></div>
+    <label>Email (opcional)</label><input id="cMail" type="email"></div>
+   <div class="card" style="border-left:4px solid #5cb85c;margin-top:12px">
+    <div style="display:flex;justify-content:flex-end;gap:14px;flex-wrap:wrap;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 12px"><b>Presupuestar:</b>${['0km','Usado','Plan de Ahorro'].map(t=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:15px;color:var(--ink);font-weight:500"><input type="radio" name="cPres" value="${t}" style="width:auto;margin:0"> ${t}</label>`).join('')}<label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:15px;color:var(--ink);font-weight:500;background:#5cb85c;color:#fff;border-radius:6px;padding:6px 12px"><input type="radio" name="cPres" value="" checked style="width:auto;margin:0"> No presupuestar</label></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px"><div><label>El cliente llegó por</label><select class="f" id="cOri"><option>Salón</option><option>WhatsApp</option><option>Web</option><option>Teléfono</option><option>Referido</option><option>Instagram</option><option>Facebook</option></select></div>
+     <div><label>Está interesado en</label><input id="cInt" placeholder="Modelo, versión…"></div></div>
+    <label>¿Tiene usado para entregar?</label><select class="f" id="cUsado" onchange="document.getElementById('usadoBox').style.display=this.value==='si'?'block':'none'"><option value="no">No</option><option value="si">Sí</option></select>
+    <div id="usadoBox" style="display:none"><label>Patente</label><input id="cPat" placeholder="AA 123 BB"><label>Modelo y año</label><input id="cMod" placeholder="Ej: Gol 2018"></div>
+    ${jefe?`<label>Vendedor</label><select class="f" id="cVend"><option value="">Por turno</option>${vendActivos().map(v=>`<option>${esc(v)}</option>`).join('')}</select>`:''}
+    <div class="hint" style="margin-top:8px">${esV?'Te queda asignado a vos.':jefe?'':'El sistema le asigna el vendedor por turno.'} En el historial queda que lo cargaste vos.</div>
+    <div style="text-align:right;margin-top:10px"><button class="btn" style="background:#5cb85c">Guardar cliente</button></div>
+   </div>
+  </form></div>`;
+},
 clientes(){
   const esVend=role()==='vendedor';
   // El vendedor también ve los "datos derivados" (los que tenía y pasaron a otro), solo para mirar.
   const lista=esVend?S.clientes.filter(c=>c.vendedor==='Lucas Gómez'||(c.derivadoDe||[]).some(d=>d.de==='Lucas Gómez')):S.clientes;
-  return `<h2>Ingreso de clientes</h2><p class="lead">El cliente se carga en el primer contacto, con la pregunta del usado. El sistema reparte al vendedor.</p>
-  <div class="grid g2">
-   <div class="card"><h3>Nuevo cliente</h3><div class="sub">Lo carga Recepción o entra solo desde la web / WhatsApp de la empresa.</div>
-    ${puede('altaCliente')?'':lockMsg('Recepción')}
-    <form onsubmit="altaCliente(event)">
-     <label>Nombre y apellido</label><input id="cNom" required placeholder="Ej: Ana López">
-     <label>Teléfono</label><input id="cTel" required placeholder="291 ...">
-     <label>Origen</label><select class="f" id="cOri"><option>Salón</option><option>WhatsApp</option><option>Web</option><option>Teléfono</option><option>Referido</option><option>Instagram</option><option>Facebook</option></select>
-     <label>¿Tiene usado para entregar?</label><select class="f" id="cUsado" onchange="document.getElementById('usadoBox').style.display=this.value==='si'?'block':'none'"><option value="no">No</option><option value="si">Sí</option></select>
-     <div id="usadoBox" style="display:none"><label>Patente</label><input id="cPat" placeholder="AA 123 BB"><label>Modelo y año</label><input id="cMod" placeholder="Ej: Gol 2018"></div>
-     <button class="btn" ${puede('altaCliente')?'':'disabled'}>Registrar y asignar vendedor</button>
-    </form></div>
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>Ingreso de clientes</h2><p class="lead">El cliente se carga en el primer contacto, con la pregunta del usado.</p></div><button class="btn" style="background:#5cb85c" onclick="go('nueva')">＋ Crear oportunidad</button></div>
+  <div>
+
    <div class="card"><h3>${esVend?'Mis clientes':'Clientes'}</h3><div class="sub">${esVend?'El vendedor solo ve los suyos y no puede editar teléfono ni usado. Tocá un cliente para ver su historial.':'Todos los contactos quedan en la empresa. Tocá un cliente para ver su historial.'}</div>
     <table><tr><th>Cliente</th><th>Vendedor</th><th>Usado</th><th>Estado</th></tr>
     ${lista.map(c=>`<tr style="cursor:pointer" title="Ver el historial del cliente" onclick="verCliCal('${c.id}')"><td><b style="color:var(--brand)">${esc(c.nombre)}</b>${esVend&&c.vendedor!=='Lucas Gómez'?' <span style="background:#ede3f6;color:#5b2d82;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600">Dato derivado</span>':''}<br><small style="color:var(--muted)">${esc(c.tel)} · ${c.origen}</small></td><td>${c.vendedor}</td><td>${c.usado?`${esc(c.modeloUsado)}<br><small>${esc(c.patente)}</small>`:'<span class="pill p-mute">No</span>'}</td><td>${pillEstado(c.estado)}</td></tr>`).join('')}
@@ -964,14 +975,25 @@ function confirmarReabrir(id){const c=cli(id),err=t=>{$('#mfErr').textContent=t;
   anotar(id,`Caso reabierto por ${quienSoy()} (estaba ${estAntes}${mot?' · '+mot:''}). Causa: ${det}. ${v!==antes?`Se asignó a ${v} (antes lo tenía ${antes})`:`Sigue con ${v}`}. Vuelve a Lead nuevo.\nPlanificación: ${fmtF(f.slice(0,10))} ${f.slice(11,16)} · ${acc}`);
   cerrarModal();toast(`Caso de ${esc(c.nombre)} reabierto: pasó a Leads nuevos de ${esc(v)}.`);render();}
 function altaCliente(e){e.preventDefault();if(!puede('altaCliente'))return;
+  const esV=role()==='vendedor';
   const telN=$('#cTel').value.replace(/\D/g,'').slice(-10),rep=S.clientes.find(c=>c.tel.replace(/\D/g,'').slice(-10)===telN&&CAL_ABIERTOS.includes(c.estado));
-  if(rep){avisarReconsulta(rep.id,$('#cOri').value);return;}
-  const act=vendActivos();const v=act[rr++%act.length];const id='C'+(S.clientes.length+1);const usado=$('#cUsado').value==='si';
-  S.clientes.push({id,nombre:$('#cNom').value,tel:$('#cTel').value,origen:$('#cOri').value,vendedor:v,usado,patente:usado?$('#cPat').value:'',modeloUsado:usado?$('#cMod').value:'',estado:'Consulta',fecha:'2026-11-13'});
-  anotar(id,`Alta (${$('#cOri').value}). Lo recibió ${quienSoy()} y se asignó a ${v}.${usado?` Declara usado: ${$('#cMod').value} (${$('#cPat').value}).`:' Sin usado.'}`);
+  if(rep){
+    // El vendedor no se queda con un cliente que ya tiene otro: se lo pasa Recepción.
+    if(esV){toast(rep.vendedor===quienSoy()?`${esc(rep.nombre)} ya es tu cliente: trabajalo desde su ficha.`:`Ese celular ya es cliente de ${esc(rep.vendedor)}. Pedile a Recepción que lo pase como "volvió a consultar".`);return;}
+    avisarReconsulta(rep.id,$('#cOri').value);return;}
+  const elegido=$('#cVend')?$('#cVend').value:'';
+  const act=vendActivos();const v=esV?quienSoy():(elegido||act[rr++%act.length]);const id='C'+(S.clientes.length+1);const usado=$('#cUsado').value==='si';
+  const pres=(document.querySelector('input[name="cPres"]:checked')||{}).value||'';
+  const nom=$('#cNom').value,ori=$('#cOri').value,int=$('#cInt').value.trim();
+  S.clientes.push({id,nombre:nom,tel:$('#cTel').value,email:$('#cMail').value.trim(),origen:ori,vendedor:v,usado,patente:usado?$('#cPat').value:'',modeloUsado:usado?$('#cMod').value:'',estado:'Lead nuevo',fecha:'2026-11-13',asignado:'2026-11-13T22:00',interes:int||undefined,interesTipo:pres||undefined,eventos:[]});
+  const quien=esV?`Lo cargó el vendedor ${quienSoy()} y le quedó a él`:`Lo cargó ${ROLES[role()].n}${QUIEN[role()]!==ROLES[role()].n?' ('+QUIEN[role()]+')':''} y se asignó a ${v}`;
+  anotar(id,`Alta (${ori}). ${quien}.${usado?` Declara usado: ${$('#cMod').value} (${$('#cPat').value}).`:' Sin usado.'}`);
   if(usado)S.tasaciones.push({id:'T'+(S.tasaciones.length+1),cliente:id,patente:$('#cPat').value,modelo:$('#cMod').value,tasado:null,mercado:12000000,tasador:'',fecha:'2026-11-13',resultado:'Pendiente'});
-  enviarMsg(id,`Hola ${$('#cNom').value.split(' ')[0]}, gracias por consultar. Te va a atender ${v}. Recordá: todos los pagos se hacen solo en Caja o por transferencia a la cuenta de la empresa, siempre con recibo oficial.`);
-  render();}
+  enviarMsg(id,`Hola ${nom.split(' ')[0]}, gracias por consultar. Te va a atender ${v}. Recordá: todos los pagos se hacen solo en Caja o por transferencia a la cuenta de la empresa, siempre con recibo oficial.`);
+  toast(esV?`${esc(nom)} quedó cargado a tu nombre.`:`${esc(nom)} quedó asignado a ${esc(v)}.`);
+  go(esV?'tablero':'clientes');
+  if(pres&&(esV||['gerente','duenio'].includes(role()))){abrirPres(id);const r=[...document.querySelectorAll('input[name="prTipo"]')].find(x=>x.parentElement.textContent.trim()===pres);if(r){r.checked=true;r.dispatchEvent(new Event('change'));}}
+}
 function tasar(id){if(!puede('tasar'))return;const t=S.tasaciones.find(x=>x.id===id);const v=+$('#tv_'+id).value;if(!v){toast('Ingresá un valor');return;}
   t.tasado=v;t.tasador='Usados – Raúl';t.resultado='No tomado';anotar(t.cliente,`Tasación de su usado ${t.modelo} (${t.patente}) cargada.`);toast('Tasación guardada. Queda registrada aunque el cliente no entregue el auto.');render();}
 function registrarPago(e){e.preventDefault();if(!puede('pagar'))return;
@@ -1272,7 +1294,7 @@ S.usuarios=[
 ];
 const vendActivos=()=>{const a=S.usuarios.filter(u=>u.rol==='vendedor'&&u.activo).map(u=>u.nombre);return a.length?a:VENDEDORES;};
 function syncVend(){S.usuarios.filter(u=>u.rol==='vendedor').forEach(u=>{if(!VENDEDORES.includes(u.nombre))VENDEDORES.push(u.nombre);});}
-const PERMS=[['Cargar clientes',['recepcion','gerente','duenio']],['Tasar y vender usados',['usados']],['Cobrar y registrar pagos',['caja']],['Emitir facturas',['caja','admin']],['Alta de 0km',['admin']],['Alta de usados',['usados']],['Cambiar precio 0km',['gerente','duenio']],['Subir precio usados (bajar: con aprobación)',['usados','gerente','duenio']],['Poner el precio final de la operación y aprobar bajas de precio',['gerente','duenio']],['Pedir financiación',['vendedor']],['Tramitar financiación y documentación',['admin','gerente','duenio']],['Entregar unidades',['gerente','duenio']],['Ver comisiones propias',['vendedor']],['Ver detalle de comisiones de todos',['gerente','duenio']],['Ver panel del dueño, reportes e historial',['gerente','duenio']],['Crear y desactivar usuarios',['duenio','gerente']]];
+const PERMS=[['Cargar clientes',['recepcion','gerente','duenio','vendedor','admin','caja','usados']],['Tasar y vender usados',['usados']],['Cobrar y registrar pagos',['caja']],['Emitir facturas',['caja','admin']],['Alta de 0km',['admin']],['Alta de usados',['usados']],['Cambiar precio 0km',['gerente','duenio']],['Subir precio usados (bajar: con aprobación)',['usados','gerente','duenio']],['Poner el precio final de la operación y aprobar bajas de precio',['gerente','duenio']],['Pedir financiación',['vendedor']],['Tramitar financiación y documentación',['admin','gerente','duenio']],['Entregar unidades',['gerente','duenio']],['Ver comisiones propias',['vendedor']],['Ver detalle de comisiones de todos',['gerente','duenio']],['Ver panel del dueño, reportes e historial',['gerente','duenio']],['Crear y desactivar usuarios',['duenio','gerente']]];
 const puedeUsr=()=>['duenio','gerente'].includes(role());
 const rolesQueAsigna=()=>role()==='duenio'?Object.keys(ROL_N):Object.keys(ROL_N).filter(r=>!['duenio','gerente'].includes(r));
 function crearUsuario(e){e.preventDefault();if(!puedeUsr())return;const n=$('#usN').value.trim(),m=$('#usM').value.trim(),r=$('#usR').value;

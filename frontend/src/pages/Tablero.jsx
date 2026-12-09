@@ -249,7 +249,10 @@ export default function Tablero() {
           <h2 style={{ margin: 0 }}>Tablero{todos ? ' · todos los vendedores' : ''}</h2>
           <p className="lead" style={{ margin: 0 }}>{todos ? 'La suma de los leads y seguimientos de todos los vendedores.' : 'Leads para atender y seguimientos del día.'}</p>
         </div>
-        {!recepcion && <Link className="btn ghost" to="/calendario">📅 Calendario</Link>}
+        <div className="acciones" style={{ margin: 0 }}>
+          <Link className="btn ok" to="/clientes/nueva">+ Crear oportunidad</Link>
+          {!recepcion && <Link className="btn ghost" to="/calendario">📅 Calendario</Link>}
+        </div>
       </div>
       {!vendedor && !recepcion && (
         <div className="barra">
