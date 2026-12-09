@@ -61,7 +61,7 @@ export default function BaseClientes() {
         ? 'Todos los clientes de la concesionaria, para saber si ya existen. Los datos completos los ves de tus clientes; los demás se eligen al marcar "Vendido".'
         : 'Todos los clientes (titulares) en orden alfabético, con sus datos para patentar o transferir y sus compras.'}</p>
       <form className="barra" onSubmit={(e) => { e.preventDefault(); setPagina(1); setBusqueda(q.trim()); }}>
-        <Campo label="Buscar"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Apellido, nombre, DNI, CUIT/CUIL o localidad" /></Campo>
+        <Campo label="Buscar"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre y apellido, DNI, CUIT/CUIL, celular o localidad" /></Campo>
         <button className="btn ghost">Buscar</button>
         {busqueda && <button type="button" className="btn ghost" onClick={() => { setQ(''); setBusqueda(''); setPagina(1); }}>Ver todos</button>}
       </form>

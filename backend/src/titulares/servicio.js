@@ -139,17 +139,39 @@ async function puedeVer(actor, titularId, token, transaction) {
 }
 
 /** Buscar por DNI, CUIT/CUIL o apellido. Devuelve pocos resultados y solo lo necesario para elegir. */
+const sinAcentos = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const esPg = () => sequelize.getDialect() === 'postgres';
+/** Columna en minúsculas y sin acentos (en PostgreSQL), para buscar "perez" y encontrar "Pérez". */
+const colNormal = (campo) => (esPg()
+  ? sequelize.fn('translate', sequelize.fn('lower', sequelize.col(`Titular.${campo}`)), 'áéíóúüñàèìòù', 'aeiouunaeiou')
+  : sequelize.fn('lower', sequelize.col(`Titular.${campo}`)));
+/** Palabras buscadas: cada una tiene que estar, en cualquier orden ("juan perez" encuentra "Pérez, Juan Carlos"). */
+const palabrasDe = (texto) => (esPg() ? sinAcentos(texto.toLowerCase()) : texto.toLowerCase()).replace(/[%_\\,.;]/g, ' ').split(/\s+/).filter((x) => x.length >= 2).slice(0, 5);
+/** El celular solo con números (se compara por los últimos 7: sirve con o sin 0, 15, 54 9 o característica). */
+const celularDigitos = () => (esPg()
+  ? sequelize.fn('regexp_replace', sequelize.col('Titular.celular'), '\\D', '', 'g')
+  : ['-', ' ', '(', ')', '+', '.'].reduce((acc, ch) => sequelize.fn('replace', acc, ch, ''), sequelize.col('Titular.celular')));
+
 async function buscar(q, actor) {
   const texto = String(q || '').trim();
   const digitos = texto.replace(/\D/g, '');
   let where;
-  if (digitos.length >= 7 && digitos.length === texto.replace(/[\s.-]/g, '').length) {
-    where = { [Op.or]: [{ dni: digitos }, { cuit: digitos }, ...(digitos.length <= 8 ? [{ cuit: { [Op.like]: `__${digitos.padStart(8, '0')}_` } }] : [])] };
+  if (digitos.length >= 7 && digitos.length === texto.replace(/[\s.()+-]/g, '').length) {
+    // Números: DNI, CUIT/CUIL (también el DNI dentro del CUIT) o celular.
+    where = {
+      [Op.or]: [
+        { dni: digitos }, { cuit: digitos },
+        ...(digitos.length <= 8 ? [{ cuit: { [Op.like]: `__${digitos.padStart(8, '0')}_` } }] : []),
+        sequelize.where(celularDigitos(), { [Op.like]: `%${digitos.slice(-7)}` }),
+      ],
+    };
   } else if (texto.replace(/\s/g, '').length >= 3) {
-    const op = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
-    where = { nombre: { [op]: `%${texto.replace(/[%_\\]/g, '')}%` } };
+    // Nombre o apellido: cada palabra, en cualquier orden y sin importar acentos ni mayúsculas.
+    const palabras = palabrasDe(texto);
+    if (!palabras.length) throw new ErrorTitular('Buscá por DNI, CUIT/CUIL, celular o al menos 3 letras del apellido.');
+    where = { [Op.and]: palabras.map((x) => sequelize.where(colNormal('nombre'), { [Op.like]: `%${x}%` })) };
   } else {
-    throw new ErrorTitular('Buscá por DNI, CUIT/CUIL o al menos 3 letras del apellido.');
+    throw new ErrorTitular('Buscá por DNI, CUIT/CUIL, celular o al menos 3 letras del apellido.');
   }
   const filas = await Titular.findAll({ where, order: [['nombre', 'ASC']], limit: MAX_RESULTADOS + 1 });
   await Auditoria.create({ usuario: actor.nombre, area: 'Titular', accion: 'Búsqueda de titular', detalle: `"${texto.slice(0, 60)}" · ${Math.min(filas.length, MAX_RESULTADOS)} resultado(s)` });
@@ -172,10 +194,13 @@ const POR_PAGINA = 50;
 async function listar(actor, { q, pagina } = {}) {
   const texto = String(q || '').trim();
   const digitos = texto.replace(/\D/g, '');
-  const op = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
   let where = {};
-  if (digitos.length >= 4 && digitos.length === texto.replace(/[\s.-]/g, '').length) where = { [Op.or]: [{ dni: { [Op.like]: `%${digitos}%` } }, { cuit: { [Op.like]: `%${digitos}%` } }] };
-  else if (texto) where = { [Op.or]: [{ nombre: { [op]: `%${texto.replace(/[%_\\]/g, '')}%` } }, { localidad: { [op]: `%${texto.replace(/[%_\\]/g, '')}%` } }] };
+  if (digitos.length >= 4 && digitos.length === texto.replace(/[\s.()+-]/g, '').length) {
+    where = { [Op.or]: [{ dni: { [Op.like]: `%${digitos}%` } }, { cuit: { [Op.like]: `%${digitos}%` } }, sequelize.where(celularDigitos(), { [Op.like]: `%${digitos.slice(-7)}%` })] };
+  } else if (texto) {
+    // Cada palabra tiene que estar en el nombre o en la localidad, en cualquier orden y sin importar acentos.
+    where = { [Op.and]: palabrasDe(texto).map((x) => ({ [Op.or]: [sequelize.where(colNormal('nombre'), { [Op.like]: `%${x}%` }), sequelize.where(colNormal('localidad'), { [Op.like]: `%${x}%` })] })) };
+  }
   const p = Math.max(1, Number.parseInt(pagina, 10) || 1);
   const { rows, count } = await Titular.findAndCountAll({
     where, order: [['nombre', 'ASC'], ['id', 'ASC']], limit: POR_PAGINA, offset: (p - 1) * POR_PAGINA,

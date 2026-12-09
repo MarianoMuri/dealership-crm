@@ -137,7 +137,7 @@ export function FormTitular({ titular, acceso, onCerrar, onGuardado }) {
   );
 }
 
-/** Buscar por DNI, CUIT/CUIL o apellido. Si no existe, se crea. Nunca se duplica. */
+/** Buscar por DNI, CUIT/CUIL, celular o nombre y apellido (en cualquier orden, sin importar acentos). Si no existe, se crea. Nunca se duplica. */
 export function BuscarTitular({ onElegir, onNuevo, excluir = [] }) {
   const [q, setQ] = useState('');
   const [r, setR] = useState(null);
@@ -146,7 +146,7 @@ export function BuscarTitular({ onElegir, onNuevo, excluir = [] }) {
     <div className="buscar-titular">
       <Campo label="Buscar titular">
         <div className="lupa">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="DNI, CUIT/CUIL o apellido"
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="DNI, CUIT/CUIL, celular o nombre y apellido"
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (q.trim()) buscar.ejecutar(); } }} />
           <button type="button" title="Buscar si ya existe" aria-label="Buscar" disabled={!q.trim() || buscar.enviando} onClick={() => buscar.ejecutar()}>🔍</button>
           <button type="button" className="lupa-mas" title="Cargar un cliente nuevo (queda en la Base de clientes)" aria-label="Cargar titular nuevo" onClick={onNuevo}>+</button>
