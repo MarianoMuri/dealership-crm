@@ -33,4 +33,22 @@ function normalizarCelularAR(entrada) {
   return `549${d}`;
 }
 
-module.exports = { normalizarCelularAR };
+/**
+ * Regla para cargar un celular a mano: 10 números, con la característica sin el 0 y el número sin el 15,
+ * sin espacios, guiones ni puntos. Ej.: 2915145142. Devuelve el motivo si está mal, o null si está bien.
+ * (Los leads que llegan solos de la web o de Meta no pasan por acá: esos se normalizan.)
+ */
+const EJEMPLO_CEL = 'Ej.: 2915145142';
+function errorCelular(entrada, etiqueta = 'El celular') {
+  const v = String(entrada ?? '').trim();
+  if (!v) return `${etiqueta} es obligatorio. ${EJEMPLO_CEL}.`;
+  if (/\D/.test(v)) return `${etiqueta} va solo con números, sin espacios, guiones, puntos ni +. ${EJEMPLO_CEL}.`;
+  if (v.startsWith('0')) return `${etiqueta} va sin el 0 adelante: característica sin 0 + número. ${EJEMPLO_CEL}.`;
+  if (v.length === 12 && normalizarCelularAR(v)) return `${etiqueta} va sin el 15. ${EJEMPLO_CEL}.`;
+  if (v.startsWith('54')) return `${etiqueta} va sin el 54 ni el 9 del código de país. ${EJEMPLO_CEL}.`;
+  if (v.length !== 10) return `${etiqueta} tiene que tener 10 números (característica sin 0 + número sin 15); tiene ${v.length}. ${EJEMPLO_CEL}.`;
+  if (v.startsWith('15')) return `${etiqueta} va con la característica (sin el 15). ${EJEMPLO_CEL}.`;
+  return null;
+}
+
+module.exports = { normalizarCelularAR, errorCelular };

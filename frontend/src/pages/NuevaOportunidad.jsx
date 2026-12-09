@@ -4,7 +4,7 @@ import { api } from '../lib/api';
 import { useAccion, useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
 import { esJefe } from '../lib/formato';
-import { Campo, Cargando, ErrorMsg, Pill, useAviso } from '../components/ui';
+import { Campo, CampoCelular, Cargando, ErrorMsg, Pill, useAviso } from '../components/ui';
 import { CamposPresupuesto, abrirVentanas, guardarPresupuesto, usePresupuesto, validarPresupuesto } from '../components/GestionesCliente';
 
 /** El cliente ya es de un vendedor: no se duplica. Recepción se lo da al mismo o elige otro, y vuelve a "Leads nuevos". */
@@ -104,7 +104,7 @@ export default function NuevaOportunidad() {
           <h3>Datos personales y de contacto</h3>
           <div className="grid g2">
             <Campo label="Nombre y apellido"><input value={f.nombre} onChange={set('nombre')} required={!co} autoFocus /></Campo>
-            <Campo label="Celular" ayuda="Con código de área, ej. 291 412 3456"><input value={f.telefono} onChange={(e) => { set('telefono')(e); setCo(null); }} onBlur={revisar} inputMode="tel" required /></Campo>
+            <CampoCelular valor={f.telefono} onCambio={(x) => { setF({ ...f, telefono: x }); setCo(null); }} onBlur={revisar} required />
           </div>
           <Campo label="Mail (opcional)"><input type="email" value={f.email} onChange={set('email')} /></Campo>
         </div>

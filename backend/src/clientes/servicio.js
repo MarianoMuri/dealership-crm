@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const { sequelize, Usuario, Cliente, Evento, Alerta, Auditoria, Derivacion, ORIGENES, MOTIVOS_NO_COMPRA } = require('../db');
-const { normalizarCelularAR } = require('../whatsapp/telefono');
+const { normalizarCelularAR, errorCelular } = require('../whatsapp/telefono');
 const { notificar } = require('../notificaciones');
 const { diaLocal } = require('../util/fechas');
 
@@ -59,8 +59,10 @@ async function proximoVendedor(transaction) {
 async function crear(datos, actor) {
   const nombre = String(datos.nombre || '').trim();
   if (nombre.length < 3) throw new ErrorCliente('Cargá nombre y apellido.');
+  // Cargado a mano: 10 números, sin 0, sin 15 y sin espacios ni guiones (ej.: 2915145142).
+  const malCel = errorCelular(datos.telefono);
+  if (malCel) throw new ErrorCliente(malCel);
   const telefonoNormalizado = normalizarCelularAR(datos.telefono);
-  if (!telefonoNormalizado) throw new ErrorCliente('El celular no es válido (incluí el código de área).');
   const origen = datos.origen || 'Salón';
   if (!ORIGENES.includes(origen)) throw new ErrorCliente('Origen inválido.');
 
@@ -253,8 +255,9 @@ async function editar(id, datos, actor) {
 
   if (datos.telefono !== undefined) {
     if (!puedeDatos) throw new ErrorCliente('El teléfono solo lo cambia Recepción o Gerencia.', 403);
+    const malCel = errorCelular(datos.telefono);
+    if (malCel) throw new ErrorCliente(malCel);
     const n = normalizarCelularAR(datos.telefono);
-    if (!n) throw new ErrorCliente('El celular no es válido.');
     if (n !== c.telefonoNormalizado) { cambios.telefono = String(datos.telefono).trim(); cambios.telefonoNormalizado = n; detalle.push(`teléfono ${c.telefono} → ${cambios.telefono}`); }
   }
   if (datos.email !== undefined && puedeDatos) cambios.email = datos.email ? String(datos.email).trim().toLowerCase() : null;

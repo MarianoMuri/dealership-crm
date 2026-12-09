@@ -77,10 +77,10 @@ const USUARIOS = [
 
   // Clientes: Recepción carga; se asignan por turno entre los vendedores.
   const alta = (d) => clientes.crear({ origen: 'Salón', ...d }, u.recepcion);
-  const c1 = await alta({ nombre: 'Ana Gómez', telefono: '291 412 3456', interes: 'SUV 1.2 Turbo', tieneUsado: true, usadoPatente: 'AA 111 BB', usadoModelo: 'Hatch 1.2 2016' });
-  const c2 = await alta({ nombre: 'Jorge Pereyra', telefono: '291 455 7788', interes: 'Pick-up 2.8', tieneUsado: false, origen: 'WhatsApp' });
-  const c3 = await alta({ nombre: 'Sofía Herrera', telefono: '291 466 9900', interes: 'Sedán 1.6 LT', tieneUsado: false, origen: 'Web' });
-  await alta({ nombre: 'Ramiro Díaz', telefono: '291 477 1122', interes: 'Hatch 1.0', tieneUsado: true, usadoPatente: 'AB 222 CC', usadoModelo: 'Sedán 1.4 2014', origen: 'Teléfono' });
+  const c1 = await alta({ nombre: 'Ana Gómez', telefono: '2914123456', interes: 'SUV 1.2 Turbo', tieneUsado: true, usadoPatente: 'AA 111 BB', usadoModelo: 'Hatch 1.2 2016' });
+  const c2 = await alta({ nombre: 'Jorge Pereyra', telefono: '2914557788', interes: 'Pick-up 2.8', tieneUsado: false, origen: 'WhatsApp' });
+  const c3 = await alta({ nombre: 'Sofía Herrera', telefono: '2914669900', interes: 'Sedán 1.6 LT', tieneUsado: false, origen: 'Web' });
+  await alta({ nombre: 'Ramiro Díaz', telefono: '2914771122', interes: 'Hatch 1.0', tieneUsado: true, usadoPatente: 'AB 222 CC', usadoModelo: 'Sedán 1.4 2014', origen: 'Teléfono' });
 
   // Peritaje del usado de Ana, esperando que Gerencia cotice la toma.
   await peritajes.crear({
@@ -93,30 +93,39 @@ const USUARIOS = [
   const manana = new Date(Date.now() + 26 * 3600 * 1000).toISOString();
   await clientes.seguimiento(c1.id, { tipo: 'VISITA', detalle: 'Vino al salón, probó la SUV. Quiere cotización con su usado.', proximaAccion: 'Pasar cotización', proximoContacto: manana, proximoAVender: true }, await vend(c1));
   await clientes.seguimiento(c3.id, { tipo: 'LLAMADO', detalle: 'Confirmó que compra el sedán LT, viene a señar.', proximaAccion: 'Señar en Caja', proximoContacto: manana }, await vend(c3));
-  await clientes.informarVenta(c3.id, { unidad: 'Sedán 1.6 LT blanco' }, await vend(c3));
+  // El titular se carga una vez (queda en la Base de clientes) y se usa en la venta.
+  // eslint-disable-next-line global-require
+  const titulares = require('../src/titulares/servicio');
+  const vc3 = await vend(c3);
+  const tit = await titulares.crear({
+    nombre: 'Herrera, Sofía', dni: '30123456', cuit: '27301234568', fechaNacimiento: '1985-06-20', condicionIva: 'Consumidor final', estadoCivil: 'Soltero/a',
+    profesion: 'Docente', calle: 'Zelarrayán', numero: '1450', codigoPostal: '8000', localidad: 'Bahía Blanca', provincia: 'Buenos Aires',
+    celular: '2914669900', consentimientoEmail: true, consentimientoTelefono: true,
+  }, vc3);
+  await clientes.informarVenta(c3.id, { unidad: 'Sedán 1.6 LT blanco', titulares: [{ titularId: tit.id, rol: 'Comprador', porcentaje: 100, acceso: tit.acceso }] }, vc3);
   // Seña en Caja: reserva el 0km y le avisa al cliente por WhatsApp (simulado sin credenciales de Meta).
   await caja.registrarPago({ clienteId: c3.id, concepto: 'Seña', monto: 2000000, medio: 'Transferencia', unidadTipo: '0km', unidadId: ceroKm[0].id, observaciones: 'Transfirió desde su cuenta del Banco Nación. Saldo con crédito prendario.' }, u.caja);
   await clientes.seguimiento(c2.id, { tipo: 'WHATSAPP', detalle: 'Pidió financiación para la pick-up, le paso opciones.', proximaAccion: 'Enviar simulación de crédito', proximoContacto: manana }, await vend(c2));
 
   // Cliente que vuelve: el primer vendedor lo cerró como "no compró"; ahora lo atiende otro, que ve todo el historial.
-  const d1 = await alta({ nombre: 'Diego Joaquín Oliver', telefono: '291 455 4833', interes: 'Hatch 1.0', tieneUsado: false, origen: 'Teléfono' });
+  const d1 = await alta({ nombre: 'Diego Joaquín Oliver', telefono: '2914554833', interes: 'Hatch 1.0', tieneUsado: false, origen: 'Teléfono' });
   await clientes.seguimiento(d1.id, { tipo: 'LLAMADO', detalle: 'Solo averigua precios, todavía no decide. Le paso lista de precios.', proximaAccion: 'Volver a llamar', proximoContacto: manana }, await vend(d1));
   await clientes.noCompro(d1.id, { motivo: 'Postergó la compra', comentario: 'Solo averigua, vuelve el año que viene.' }, await vend(d1));
   const otroVendedor = (await Usuario.findAll({ where: { rol: 'vendedor' } })).find((x) => x.id !== d1.vendedorId);
-  const d2 = await clientes.crear({ nombre: 'Diego Joaquín Oliver', telefono: '291 455 4833', interes: 'SUV 1.2 Turbo', tieneUsado: false, origen: 'Web', vendedorId: otroVendedor.id }, u.gerente);
+  const d2 = await clientes.crear({ nombre: 'Diego Joaquín Oliver', telefono: '2914554833', interes: 'SUV 1.2 Turbo', tieneUsado: false, origen: 'Web', vendedorId: otroVendedor.id }, u.gerente);
   await clientes.seguimiento(d2.id, { tipo: 'WHATSAPP', detalle: 'Volvió a consultar, ahora por la SUV. Le mando fotos y precio.', proximaAccion: 'Realizar seguimiento', proximoContacto: manana }, await vend(d2));
   // Un seguimiento que quedó vencido, para ver los atrasados en el calendario.
   await Cliente.update({ proximoContacto: new Date(Date.now() - 3 * 24 * 3600 * 1000) }, { where: { id: d2.id } });
   // Lead nuevo que ya había consultado antes con otro vendedor: "Ver coincidencia" muestra esa gestión.
-  const v1 = await alta({ nombre: 'Víctor Guardiola', telefono: '291 642 3853', interes: 'Pick-up 4x4', tieneUsado: false, origen: 'Salón' });
+  const v1 = await alta({ nombre: 'Víctor Guardiola', telefono: '2916423853', interes: 'Pick-up 4x4', tieneUsado: false, origen: 'Salón' });
   await clientes.seguimiento(v1.id, { tipo: 'VISITA', detalle: 'Vino al salón, le coticé la pick-up. Lo piensa con la familia.', proximaAccion: 'Llamar', proximoContacto: manana }, await vend(v1));
   await clientes.noCompro(v1.id, { motivo: 'Compró en otra agencia', comentario: 'Consiguió mejor precio en otra agencia.' }, await vend(v1));
   const otroV = (await Usuario.findAll({ where: { rol: 'vendedor' } })).find((x) => x.id !== v1.vendedorId);
-  await clientes.crear({ nombre: 'Víctor Guardiola', telefono: '291 642 3853', interes: 'Pick-up 4x4', tieneUsado: false, origen: 'Salón', vendedorId: otroV.id }, u.gerente);
+  await clientes.crear({ nombre: 'Víctor Guardiola', telefono: '2916423853', interes: 'Pick-up 4x4', tieneUsado: false, origen: 'Salón', vendedorId: otroV.id }, u.gerente);
 
   // Lead que entró solo por un formulario de Instagram (Meta Lead Ads), con campaña y anuncio.
   await leads.ingresarLead({
-    nombre: 'Rocío Paz', telefono: '291 411 2233', email: 'rocio.paz@mail.com', origen: 'Instagram',
+    nombre: 'Rocío Paz', telefono: '2914112233', email: 'rocio.paz@mail.com', origen: 'Instagram',
     consulta: { plataforma: 'Instagram', campana: 'SUV 0km diciembre', conjunto: 'Bahía 25-45', anuncio: 'Video SUV Premier', producto: 'SUV 1.2 Turbo', mensaje: '¿Tienen financiación en cuotas fijas?' },
   }, 'Meta Lead Ads');
   // Presupuesto, prueba de manejo agendada y un archivo adjunto del cliente que vuelve.

@@ -14,8 +14,8 @@ let gerente; let lucas; let cliente; let presupuesto;
 beforeEach(async () => {
   await sequelize.sync({ force: true });
   gerente = await crearUsuario('gerente', 'Marcelo Ríos');
-  lucas = await crearUsuario('vendedor', 'Lucas Gómez', { telefono: '291 412-3456' });
-  cliente = await Cliente.create({ nombre: 'Diego Oliver', telefono: '291 455-4833', telefonoNormalizado: '5492914554833', estado: 'En seguimiento', vendedorId: lucas.u.id });
+  lucas = await crearUsuario('vendedor', 'Lucas Gómez', { telefono: '2914123456' });
+  cliente = await Cliente.create({ nombre: 'Diego Oliver', telefono: '2914554833', telefonoNormalizado: '5492914554833', estado: 'En seguimiento', vendedorId: lucas.u.id });
   const r = await post(lucas, `/api/clientes/${cliente.id}/presupuestos`, {
     unidadTipo: '0km', validoHasta: enUnaSemana(), condiciones: 'Entrega $10.000.000\n18 cuotas fijas', anticipo: 1000000,
     items: [{ unidad: 'Tracker LTZ <b>Gris</b>', precio: 40000000 }],
@@ -30,7 +30,7 @@ describe('presupuesto por link', () => {
     expect(presupuesto.link).toMatch(/\/p\/[A-Za-z0-9_-]{24}$/);
     expect((await api().put('/api/concesionaria').set('Authorization', lucas.auth).send({ nombre: 'X' })).status).toBe(403);
     const k = await api().put('/api/concesionaria').set('Authorization', gerente.auth).send({
-      nombre: 'Automotores del Sur', direccion: 'Av. Siempreviva 742', telefono: '291 400-0000', web: 'www.ejemplo.com',
+      nombre: 'Automotores del Sur', direccion: 'Av. Siempreviva 742', telefono: '2914000000', web: 'www.ejemplo.com',
       logo: 'data:image/png;base64,iVBORw0KGgo=', condicionesGenerales: 'a) Condición uno.\nb) Condición dos.',
     });
     expect(k.status).toBe(200);
@@ -98,9 +98,9 @@ describe('presupuesto por link', () => {
   });
 
   test('Gerencia carga el celular del vendedor', async () => {
-    const r = await api().patch(`/api/usuarios/${lucas.u.id}`).set('Authorization', gerente.auth).send({ telefono: '291 499-8877' });
+    const r = await api().patch(`/api/usuarios/${lucas.u.id}`).set('Authorization', gerente.auth).send({ telefono: '2914998877' });
     expect(r.status).toBe(200);
-    expect(r.body.usuario.telefono).toBe('291 499-8877');
+    expect(r.body.usuario.telefono).toBe('2914998877');
     expect((await api().patch(`/api/usuarios/${lucas.u.id}`).set('Authorization', gerente.auth).send({ telefono: '123' })).status).toBe(400);
   });
 
