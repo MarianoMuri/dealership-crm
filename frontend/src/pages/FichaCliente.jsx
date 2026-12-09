@@ -95,6 +95,36 @@ function Seguimiento({ cliente, onCerrar, onListo }) {
   );
 }
 
+/** Reabrir un caso cerrado, como en Tecnom: después se trabaja como un cliente que entró nuevo. */
+function ReabrirCaso({ cliente, eligeVendedor, onCerrar, onListo }) {
+  const vendedores = useDatos(eligeVendedor ? '/api/clientes/vendedores' : null);
+  const [f, setF] = useState({ detalle: '', vendedorId: '', proximoContacto: mananaALas(11), proximaAccion: 'Realizar seguimiento' });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Accion titulo="Reabrir caso" boton="Guardar" onCerrar={onCerrar} onListo={onListo}
+      enviar={() => api(`/api/clientes/${cliente.id}/reabrir`, {
+        method: 'POST',
+        body: { ...f, vendedorId: f.vendedorId ? Number(f.vendedorId) : undefined, proximoContacto: desdeInputFecha(f.proximoContacto) },
+      })}>
+      <p className="muted">Estaba "{cliente.estado}"{cliente.motivoNoCompra ? ` · ${cliente.motivoNoCompra}` : ''}. Vuelve a Leads nuevos y se trabaja como un cliente nuevo.</p>
+      <Campo label="Causa o detalles de la reapertura"><textarea value={f.detalle} onChange={set('detalle')} minLength={10} maxLength={1990} required /></Campo>
+      {eligeVendedor ? (
+        <Campo label="Vendedor al que le asignás el caso">
+          <select value={f.vendedorId} onChange={set('vendedorId')} required>
+            <option value="">Seleccioná un vendedor</option>
+            {(vendedores.datos?.vendedores || []).map((v) => <option key={v.id} value={v.id}>{v.nombre}{v.id === cliente.vendedorId ? ' (lo tenía)' : ''}</option>)}
+          </select>
+        </Campo>
+      ) : <p className="muted">El caso te queda a vos.</p>}
+      <div className="grid g2">
+        <Campo label="Próxima acción · fecha y hora"><input type="datetime-local" value={f.proximoContacto} onChange={set('proximoContacto')} required /></Campo>
+        <Campo label="Acción"><input value={f.proximaAccion} onChange={set('proximaAccion')} maxLength={120} /></Campo>
+      </div>
+      <ErrorMsg error={vendedores.error} />
+    </Accion>
+  );
+}
+
 function NoCompro({ cliente, motivos, onCerrar, onListo }) {
   const [motivo, setMotivo] = useState('');
   const [comentario, setComentario] = useState('');
@@ -274,6 +304,8 @@ export default function FichaCliente() {
   const abierto = ABIERTOS.includes(cliente.estado);
   const seguible = abierto || Boolean(cliente.reconsultaEn); // si volvió a consultar, se lo atiende aunque esté reservado
   const conUnidad = CON_UNIDAD.includes(cliente.estado);
+  const eligeVendedor = jefe || usuario.rol === 'recepcion';
+  const puedeReabrir = ['No compró', 'Dormido'].includes(cliente.estado) && (eligeVendedor || (usuario.rol === 'vendedor' && esSuyo));
   const listo = (texto) => () => { setModal(null); avisar(texto); recargar(); setVersion((v) => v + 1); };
 
   return (
@@ -303,6 +335,7 @@ export default function FichaCliente() {
               {atiende && ['Lead nuevo', 'En seguimiento', 'Próximo a vender'].includes(cliente.estado) && <button type="button" className="btn ok" onClick={() => setModal('venta')}>✔ Vendido</button>}
               {(atiende || ['admin', 'caja'].includes(usuario.rol)) && !['Entregado', 'No compró'].includes(cliente.estado) && <button type="button" className="btn ghost" onClick={() => setModal('financiacion')}>Pedir financiación</button>}
               {atiende && abierto && <button type="button" className="btn red" onClick={() => setModal('nocompro')}>No compró</button>}
+              {puedeReabrir && <button type="button" className="btn" onClick={() => setModal('reabrir')}>Reabrir caso</button>}
               {cliente.estado === 'Reservado' && jefe && <button type="button" className="btn ok" onClick={entregar.ejecutar} disabled={entregar.enviando}>Autorizar entrega</button>}
             </div>
             <ErrorMsg error={entregar.error} />
@@ -350,6 +383,7 @@ export default function FichaCliente() {
         </Modal>
       )}
       {modal === 'nocompro' && opciones.datos && <NoCompro cliente={cliente} motivos={opciones.datos.motivosNoCompra} onCerrar={() => setModal(null)} onListo={listo('Cliente cerrado como "no compró".')} />}
+      {modal === 'reabrir' && puedeReabrir && <ReabrirCaso cliente={cliente} eligeVendedor={eligeVendedor} onCerrar={() => setModal(null)} onListo={listo('Caso reabierto: vuelve a Leads nuevos.')} />}
       {modal === 'venta' && <InformarVenta cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Venta informada. Falta la seña en Caja.')} />}
       {modal === 'financiacion' && <PedirFinanciacion cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Carpeta de financiación iniciada.')} />}
     </>

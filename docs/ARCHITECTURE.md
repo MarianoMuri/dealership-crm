@@ -410,3 +410,6 @@ Recepción entra al mismo tablero que el vendedor, pero con la suma de todos: le
 
 ### 59. El vendedor no pide descuentos: el precio final lo ponen Gerencia o el Dueño
 Cuando se cierra el negocio y la unidad está reservada, Gerencia o el Dueño ponen el precio final de la operación (puede ser menor o mayor que la lista). Queda como un ajuste aprobado que toman el estado de cuenta y la factura, con quién lo hizo en el historial del cliente y en la auditoría. Ya facturada, no se puede cambiar.
+
+### 60. Reabrir un caso cerrado: se trabaja como un cliente nuevo
+Un caso cerrado como "No compró" o "Dormido" se puede reabrir, como en Tecnom. Se carga la causa (obligatoria), el vendedor y la próxima acción (por defecto, mañana a las 11 hs). El cliente vuelve a "Lead nuevo", sin primer contacto, con la demora contada desde la reapertura, y sale de "No vendidos". Recepción, Gerencia y el Dueño eligen el vendedor; el vendedor solo reabre sus propios casos y le quedan a él (así no puede pasarse clientes ajenos). Si cambia de vendedor, el anterior lo sigue viendo como dato derivado y Gerencia recibe la alerta. Si ese celular ya tiene un caso abierto no se reabre: se trabaja el abierto (no se duplican datos). Todo queda en el historial y en la auditoría.

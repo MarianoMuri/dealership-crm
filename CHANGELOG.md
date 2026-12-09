@@ -9,6 +9,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Tests: en PostgreSQL la base se vacía con TRUNCATE entre tests en lugar de recrear todas las tablas. Antes, en GitHub, a veces se pasaba de 5 segundos y fallaban tests sin motivo; ahora la suite tarda unos 30 s en lugar de 90.
 
 ### Agregado
+- Reabrir caso, como en Tecnom: un cliente que estaba "No compró" o "Dormido" se reabre con la causa, el vendedor y la próxima acción. Vuelve a Leads nuevos y se trabaja como un cliente que entró nuevo. El vendedor reabre solo sus casos; Recepción, Gerencia y el Dueño eligen a quién dárselo (si cambia, el anterior lo ve como dato derivado y Gerencia recibe el aviso). Queda todo en el historial.
 - Prueba de manejo como en Tecnom: se elige "Otro", "Prueba ofrecida, unidad no disponible", "Prueba ofrecida, no aceptada", una de las unidades ofrecidas en los presupuestos o el stock disponible (0km o usado). Cada unidad presupuestada tiene su botón de prueba. Todo queda en el historial de "Ver cliente".
 - Presupuestos sin bonificación: el vendedor presupuesta a precio de lista; el precio final lo ponen Gerencia o el Dueño al cerrar el negocio.
 - Precio final de la operación: el vendedor ya no pide descuentos. Con la unidad reservada, Gerencia o el Dueño ponen el precio final desde el estado de cuenta; lo toman el estado de cuenta y la factura, y queda en el historial.
