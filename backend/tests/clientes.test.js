@@ -87,7 +87,7 @@ describe('alta de clientes', () => {
     expect(r.status).toBe(201);
     expect(r.body.cliente.vendedorId).toBe(lucas.u.id);
     const ev = await Evento.findOne({ where: { clienteId: r.body.cliente.id } });
-    expect(ev.detalle).toMatch(/Lo cargó el vendedor Lucas Gómez y le quedó a él/);
+    expect(ev.detalle).toMatch(/Lo cargó el vendedor Lucas Gómez y le quedó asignado/);
     // Mismo celular: si es suyo, lo manda a la ficha; si es de otro, a Recepción (sin ver los datos del otro).
     const propio = await alta({}, lucas);
     expect(propio.status).toBe(409);

@@ -171,52 +171,76 @@ function ElegirUnidades({ tipo, items, setItems }) {
   );
 }
 
-function NuevoPresupuesto({ cliente, tipoInicial = '', onCerrar, onListo }) {
+/** Estado del formulario de presupuesto (se usa en el modal y dentro de "Crear oportunidad"). */
+export function usePresupuesto(cliente, tipoInicial = '') {
   const [tipo, setTipo] = useState(tipoInicial);
   const [items, setItems] = useState([]);
   const [f, setF] = useState({ tipoOperacion: '', condiciones: '', anticipo: '', validoHasta: paraInputFecha(new Date(Date.now() + 7 * 86400000)).slice(0, 10) });
   const [sinUsado, setSinUsado] = useState(!cliente.tieneUsado);
   const [u, setU] = useState({ marca: '', modelo: cliente.usadoModelo || '', anio: '', km: '', dominio: cliente.usadoPatente || '', permuta: Boolean(cliente.tieneUsado), otros: '', toma: '' });
   const [enviarPor, setEnviarPor] = useState({ whatsapp: false, email: false, imprimir: false });
+  const elegirTipo = (t) => { setTipo(t); setItems([]); };
+  return { tipo, elegirTipo, items, setItems, f, setF, sinUsado, setSinUsado, u, setU, enviarPor, setEnviarPor };
+}
+
+/** Revisa lo mínimo antes de guardar (así no queda el cliente cargado y el presupuesto a medias). */
+export function validarPresupuesto(p, cliente) {
+  if (!p.tipo) throw new Error('Seleccioná un tipo de unidad: 0km, usado o plan de ahorro.');
+  if (!p.items.length) throw new Error('Seleccioná al menos una unidad para presupuestar.');
+  if (p.items.some((i) => !String(i.unidad || '').trim() || !(Number(i.precio) > 0))) throw new Error('Completá la unidad y el precio de las que agregaste a mano.');
+  if (!p.f.validoHasta) throw new Error('Indicá hasta cuándo es válido el presupuesto.');
+  if (p.enviarPor.email && !cliente.email) throw new Error('El cliente no tiene mail cargado: destildá "Email" o cargale el mail.');
+}
+
+/** Guarda el presupuesto y lo manda por los canales elegidos. */
+/** Las ventanas de imprimir y WhatsApp se abren con el clic; si se abren después de esperar a la API, el navegador las bloquea. */
+export const abrirVentanas = (enviarPor) => ({
+  vImprimir: enviarPor.imprimir ? window.open('', '_blank', 'width=900,height=900') : null,
+  vWhatsApp: enviarPor.whatsapp ? window.open('', '_blank') : null,
+});
+
+export async function guardarPresupuesto(p, cliente, ventanas = null) {
+  const { tipo, items, f, sinUsado, u, enviarPor } = p;
+  if (!tipo) throw new Error('Seleccioná un tipo de unidad: 0km, usado o plan de ahorro.');
+  if (enviarPor.email && !cliente.email) throw new Error('El cliente no tiene mail cargado: destildá "Email" o cargale el mail.');
+  const toma = !sinUsado && u.permuta ? n(u.toma) : 0;
+  const { vImprimir, vWhatsApp } = ventanas || abrirVentanas(enviarPor);
+  try {
+    const { presupuesto } = await api(`/api/clientes/${cliente.id}/presupuestos`, {
+      method: 'POST',
+      body: {
+        unidadTipo: tipo, tipoOperacion: f.tipoOperacion || undefined, condiciones: f.condiciones, anticipo: f.anticipo, validoHasta: f.validoHasta,
+        items: items.map((i) => ({ unidadId: i.unidadId || undefined, unidad: i.unidad, precio: i.precio })),
+        usadoCliente: sinUsado ? null : { marca: u.marca, modelo: u.modelo, anio: u.anio || null, km: u.km === '' ? null : u.km, dominio: u.dominio, permuta: u.permuta, otros: u.otros },
+        tomaUsado: toma,
+      },
+    });
+    const avisos = [];
+    if (vImprimir) { imprimirPresupuesto(presupuesto, cliente, vImprimir); await api(`/api/clientes/${cliente.id}/presupuestos/${presupuesto.id}/enviar`, { method: 'POST', body: { canal: 'imprimir' } }); }
+    if (vWhatsApp) { const r = await api(`/api/clientes/${cliente.id}/presupuestos/${presupuesto.id}/enviar`, { method: 'POST', body: { canal: 'whatsapp' } }); vWhatsApp.location.href = r.link; }
+    if (enviarPor.email) { await api(`/api/clientes/${cliente.id}/presupuestos/${presupuesto.id}/enviar`, { method: 'POST', body: { canal: 'email' } }); avisos.push(`mail enviado a ${cliente.email}`); }
+    return { presupuesto, avisos };
+  } catch (e) {
+    vImprimir?.close(); vWhatsApp?.close();
+    throw e;
+  }
+}
+
+/** Los campos del presupuesto, como en Tecnom. Con conTipo=false el tipo se elige afuera (en "Crear oportunidad"). */
+export function CamposPresupuesto({ p, conTipo = true }) {
+  const { tipo, elegirTipo, items, setItems, f, setF, sinUsado, setSinUsado, u, setU, enviarPor, setEnviarPor } = p;
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const setUs = (k) => (e) => setU({ ...u, [k]: e.target.value });
   const toma = !sinUsado && u.permuta ? n(u.toma) : 0;
-  const elegirTipo = (t) => { setTipo(t); setItems([]); };
-
-  const enviar = async () => {
-    if (!tipo) throw new Error('Seleccioná un tipo de unidad: 0km, usado o plan de ahorro.');
-    if (enviarPor.email && !cliente.email) throw new Error('El cliente no tiene mail cargado: destildá "Email" o cargale el mail.');
-    // Las ventanas se abren ahora (con el clic); si no, el navegador las bloquea.
-    const vImprimir = enviarPor.imprimir ? window.open('', '_blank', 'width=900,height=900') : null;
-    const vWhatsApp = enviarPor.whatsapp ? window.open('', '_blank') : null;
-    try {
-      const { presupuesto } = await api(`/api/clientes/${cliente.id}/presupuestos`, {
-        method: 'POST',
-        body: {
-          unidadTipo: tipo, tipoOperacion: f.tipoOperacion || undefined, condiciones: f.condiciones, anticipo: f.anticipo, validoHasta: f.validoHasta,
-          items: items.map((i) => ({ unidadId: i.unidadId || undefined, unidad: i.unidad, precio: i.precio })),
-          usadoCliente: sinUsado ? null : { marca: u.marca, modelo: u.modelo, anio: u.anio || null, km: u.km === '' ? null : u.km, dominio: u.dominio, permuta: u.permuta, otros: u.otros },
-          tomaUsado: toma,
-        },
-      });
-      const avisos = [];
-      if (vImprimir) { imprimirPresupuesto(presupuesto, cliente, vImprimir); await api(`/api/clientes/${cliente.id}/presupuestos/${presupuesto.id}/enviar`, { method: 'POST', body: { canal: 'imprimir' } }); }
-      if (vWhatsApp) { const r = await api(`/api/clientes/${cliente.id}/presupuestos/${presupuesto.id}/enviar`, { method: 'POST', body: { canal: 'whatsapp' } }); vWhatsApp.location.href = r.link; }
-      if (enviarPor.email) { await api(`/api/clientes/${cliente.id}/presupuestos/${presupuesto.id}/enviar`, { method: 'POST', body: { canal: 'email' } }); avisos.push(`mail enviado a ${cliente.email}`); }
-      return { presupuesto, avisos };
-    } catch (e) {
-      vImprimir?.close(); vWhatsApp?.close();
-      throw e;
-    }
-  };
-
   return (
-    <Formulario titulo="Nuevo presupuesto" boton="Guardar" onCerrar={onCerrar} onListo={onListo} enviar={enviar} ancho={1100}>
+    <>
       <div className="presu-hd">
         <h3>Datos de la relación comercial</h3>
-        <div className="opciones" role="radiogroup" aria-label="Tipo de unidad">
-          {['0km', 'Usado', 'Plan de Ahorro'].map((t) => <label key={t}><input type="radio" name="tipoUnidad" checked={tipo === t} onChange={() => elegirTipo(t)} /> {t}</label>)}
-        </div>
+        {conTipo && (
+          <div className="opciones" role="radiogroup" aria-label="Tipo de unidad">
+            {['0km', 'Usado', 'Plan de Ahorro'].map((t) => <label key={t}><input type="radio" name="tipoUnidad" checked={tipo === t} onChange={() => elegirTipo(t)} /> {t}</label>)}
+          </div>
+        )}
       </div>
       {!tipo && <p className="presu-falta">*Seleccioná un tipo de unidad</p>}
       <div className="presu-grid">
@@ -279,6 +303,15 @@ function NuevoPresupuesto({ cliente, tipoInicial = '', onCerrar, onListo }) {
           <label key={k} className="check"><input type="checkbox" checked={enviarPor[k]} onChange={(e) => setEnviarPor({ ...enviarPor, [k]: e.target.checked })} /> {l}</label>
         ))}
       </div>
+    </>
+  );
+}
+
+function NuevoPresupuesto({ cliente, tipoInicial = '', onCerrar, onListo }) {
+  const p = usePresupuesto(cliente, tipoInicial);
+  return (
+    <Formulario titulo="Nuevo presupuesto" boton="Guardar" onCerrar={onCerrar} onListo={onListo} enviar={() => guardarPresupuesto(p, cliente)} ancho={1100}>
+      <CamposPresupuesto p={p} />
     </Formulario>
   );
 }

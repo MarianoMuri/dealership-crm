@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAccion, useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
 import { esJefe } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Pill, useAviso } from '../components/ui';
+import { CamposPresupuesto, abrirVentanas, guardarPresupuesto, usePresupuesto, validarPresupuesto } from '../components/GestionesCliente';
 
 /** El cliente ya es de un vendedor: no se duplica. Recepción se lo da al mismo o elige otro, y vuelve a "Leads nuevos". */
 function VolvioAConsultar({ co, f, onListo }) {
@@ -53,23 +54,43 @@ export default function NuevaOportunidad() {
   const vendedores = useDatos(jefe ? '/api/clientes/vendedores' : null);
   const [f, setF] = useState({ nombre: '', telefono: '', email: '', origen: 'Salón', interes: '', tieneUsado: null, usadoPatente: '', usadoModelo: '', vendedorId: '' });
   const [presupuestar, setPresupuestar] = useState('');
+  const presu = usePresupuesto({ tieneUsado: false });
   const [co, setCo] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const elegirPresupuesto = (t) => { setPresupuestar(t); if (t) presu.elegirTipo(t); };
+  // El usado que declara el cliente pasa a "Datos de la unidad actual" del presupuesto.
+  const { setSinUsado, setU } = presu;
+  useEffect(() => {
+    setSinUsado(f.tieneUsado !== true);
+    setU((u) => ({ ...u, modelo: f.usadoModelo, dominio: f.usadoPatente, permuta: f.tieneUsado === true }));
+  }, [f.tieneUsado, f.usadoModelo, f.usadoPatente, setSinUsado, setU]);
   // Apenas carga el celular, Recepción y los jefes ven si ya es cliente de alguien.
   const revisar = async () => {
     if (esVendedor || String(f.telefono).replace(/\D/g, '').length < 8) { setCo(null); return; }
     try { setCo((await api(`/api/clientes/coincidencia?telefono=${encodeURIComponent(f.telefono)}`)).coincidencia); } catch { /* lo revisa igual al guardar */ }
   };
-  const ir = (c) => navegar(`/clientes/${c.id}${presupuestar ? `?presupuestar=${encodeURIComponent(presupuestar)}` : ''}`);
   const crear = useAccion(async () => {
     if (f.tieneUsado === null) throw new Error('Respondé si entrega un usado.');
+    if (presupuestar) validarPresupuesto(presu, { email: f.email.trim() });
+    const ventanas = presupuestar ? abrirVentanas(presu.enviarPor) : null;
+    let cliente;
     try {
-      const r = await api('/api/clientes', { method: 'POST', body: { ...f, vendedorId: f.vendedorId ? Number(f.vendedorId) : undefined } });
-      avisar(esVendedor ? `${r.cliente.nombre} quedó cargado a tu nombre.` : `${r.cliente.nombre} quedó asignado a ${r.cliente.vendedor?.nombre}.`);
-      ir(r.cliente);
+      cliente = (await api('/api/clientes', { method: 'POST', body: { ...f, vendedorId: f.vendedorId ? Number(f.vendedorId) : undefined } })).cliente;
     } catch (e) {
+      ventanas?.vImprimir?.close(); ventanas?.vWhatsApp?.close();
       if (e.datos?.coincidencia) { setCo(e.datos.coincidencia); return; }
       throw e;
+    }
+    const quien = esVendedor ? `${cliente.nombre} quedó cargado a tu nombre` : `${cliente.nombre} quedó asignado a ${cliente.vendedor?.nombre}`;
+    if (!presupuestar) { avisar(`${quien}.`); navegar(`/clientes/${cliente.id}`); return; }
+    try {
+      const r = await guardarPresupuesto(presu, cliente, ventanas);
+      avisar(`${quien}, con su presupuesto.${r.avisos.length ? ` ${r.avisos.join(' · ')}.` : ''}`);
+      navegar(`/clientes/${cliente.id}`);
+    } catch (e) {
+      // El cliente ya quedó cargado: se abre su ficha con el presupuesto para corregirlo.
+      avisar(`${quien}, pero el presupuesto no se guardó: ${e.message}`);
+      navegar(`/clientes/${cliente.id}?presupuestar=${encodeURIComponent(presupuestar)}`);
     }
   });
   if (!opciones.datos) return <><ErrorMsg error={opciones.error} /><Cargando /></>;
@@ -90,8 +111,8 @@ export default function NuevaOportunidad() {
         <div className="card">
           <Campo label="Presupuestar">
             <div className="opciones" role="radiogroup" aria-label="Presupuestar">
-              {PRESUPUESTAR.map((t) => <label key={t}><input type="radio" name="presupuestar" checked={presupuestar === t} onChange={() => setPresupuestar(t)} />{t}</label>)}
-              <label><input type="radio" name="presupuestar" checked={presupuestar === ''} onChange={() => setPresupuestar('')} />No presupuestar</label>
+              {PRESUPUESTAR.map((t) => <label key={t}><input type="radio" name="presupuestar" checked={presupuestar === t} onChange={() => elegirPresupuesto(t)} />{t}</label>)}
+              <label><input type="radio" name="presupuestar" checked={presupuestar === ''} onChange={() => elegirPresupuesto('')} />No presupuestar</label>
             </div>
           </Campo>
           <div className="grid g2">
@@ -123,12 +144,21 @@ export default function NuevaOportunidad() {
                 </Campo>
               )}
               <p className="muted">{esVendedor ? 'Te queda asignado a vos.' : jefe ? '' : 'El sistema le asigna el vendedor por turno.'} En el historial queda que lo cargaste vos.</p>
-              <ErrorMsg error={crear.error} />
-              {crear.error?.datos?.clienteId && <p><Link to={`/clientes/${crear.error.datos.clienteId}`}>Ir a la ficha del cliente</Link></p>}
-              <div className="acciones"><button className="btn ok" disabled={crear.enviando}>{presupuestar ? 'Guardar y presupuestar' : 'Guardar cliente'}</button></div>
             </>
           )}
         </div>
+        {presupuestar && !co && (
+          <div className="card presu-inline">
+            <CamposPresupuesto p={presu} conTipo={false} />
+          </div>
+        )}
+        {!co && (
+          <div className="card">
+            <ErrorMsg error={crear.error} />
+            {crear.error?.datos?.clienteId && <p><Link to={`/clientes/${crear.error.datos.clienteId}`}>Ir a la ficha del cliente</Link></p>}
+            <div className="acciones"><button className="btn ok" disabled={crear.enviando}>{presupuestar ? 'Guardar cliente y presupuesto' : 'Guardar cliente'}</button></div>
+          </div>
+        )}
       </form>
     </>
   );

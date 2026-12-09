@@ -70,9 +70,9 @@ input,select.f{width:100%;padding:8px 10px;border:1px solid var(--line);border-r
 .md .hd{background:#555;color:#fff;padding:14px 18px;font-size:18px;font-weight:600;display:flex;justify-content:space-between;border-radius:10px 10px 0 0}
 .md .bx{background:#f5f5f5;border:1px solid var(--line);border-radius:6px;padding:14px;margin:14px 18px}
 .md .bx h4{text-align:right;margin:0 0 10px;font-size:16px}
-.md textarea{width:100%;min-height:80px;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit}
-.md label.in{display:inline-flex;gap:5px;align-items:center;margin:0 10px 0 0;color:var(--ink);font-weight:500;font-size:14px;white-space:nowrap}
-.md label.in input{width:auto;margin:0;flex:none}
+.md textarea,#cPresBox textarea{width:100%;min-height:80px;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.md label.in,#cPresBox label.in{display:inline-flex;gap:5px;align-items:center;margin:0 10px 0 0;color:var(--ink);font-weight:500;font-size:14px;white-space:nowrap}
+.md label.in input,#cPresBox label.in input{width:auto;margin:0;flex:none}
 .md .rad label{display:inline-flex;gap:4px;align-items:center;margin:0 10px 6px 0;color:var(--ink);font-weight:500}
 .md .ft{display:flex;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}
 .tb{grid-template-columns:1fr 1fr 300px;align-items:start}
@@ -302,13 +302,13 @@ function modalForm(titulo,cuerpo,boton,accion){
 }
 let presItems=[],presTipo='';
 const presStock=t=>t==='0km'?S.unidades.filter(u=>u.estado==='Disponible').map((u,i)=>({k:'k'+i,unidad:u.modelo+' '+u.color,precio:u.precio})):t==='Usado'?S.usados.filter(u=>u.estado==='En stock').map((u,i)=>({k:'u'+i,unidad:u.modelo+' ('+u.patente+')',precio:u.precio||u.lista||u.mercado})):[];
-function abrirPres(id){const c=cli(id);presItems=[];presTipo='';
-  modalForm('Nuevo presupuesto · '+esc(c.nombre),`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><b style="font-size:16px">Datos de la relación comercial</b>
-   <span>${['0km','Usado','Plan de Ahorro'].map(t=>`<label class="in"><input type="radio" name="prTipo" onchange="presTipo='${t}';presItems=[];dibujarPres()"> ${t}</label>`).join('')}</span></div>
+// Campos del presupuesto: en el modal y dentro de "Crear oportunidad" (ahí el tipo se elige arriba).
+function presCuerpo(c,conTipo){return `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><b style="font-size:16px">Datos de la relación comercial</b>
+   ${conTipo?`<span>${['0km','Usado','Plan de Ahorro'].map(t=>`<label class="in"><input type="radio" name="prTipo" onchange="presTipo='${t}';presItems=[];dibujarPres()"> ${t}</label>`).join('')}</span>`:''}</div>
    <div id="prFalta" style="color:var(--bad);text-align:right;font-size:13px">*Seleccioná un tipo de unidad</div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px"><div><label>Tipo de operación</label><select class="f" id="prOp"><option value="">Elegí</option><option>Contado</option><option>Financiado</option><option>Contado y financiado</option><option>Leasing</option></select>
     <div id="prUn" style="margin-top:8px"></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label>Anticipo</label><input class="f" id="prA" type="number" min="0" oninput="totalPres()"></div><div><label>Válido hasta</label><input class="f" id="prV" type="date" value="2026-11-20" min="2026-11-13"></div></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label>Anticipo</label><input class="f" id="prA" type="number" min="0" oninput="totalPres()"></div><div><label>Válido hasta</label><input class="f" id="prV" type="date" value="${fechaReal(7,'').slice(0,10)}" min="${fechaReal(0,'').slice(0,10)}"></div></div></div>
     <div><label>Condiciones comerciales</label><textarea class="f" id="prO" style="min-height:220px" placeholder="Indicá las condiciones comerciales"></textarea></div></div>
    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><b style="font-size:16px">Datos de la unidad actual del cliente</b><label class="in"><input type="checkbox" id="prSin" ${c.usado?'':'checked'} onchange="$('#prUs').style.display=this.checked?'none':'block';totalPres()"> No tiene unidad actual</label></div>
    <div id="prUs" style="display:${c.usado?'block':'none'}"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px">
@@ -318,7 +318,9 @@ function abrirPres(id){const c=cli(id);presItems=[];presTipo='';
     <div style="grid-column:span 2"><label>¿Permuta?</label><div><label class="in"><input type="radio" name="usPe" value="si" checked onchange="totalPres()"> Permuta</label> &nbsp; <label class="in"><input type="radio" name="usPe" value="no" onchange="totalPres()"> No permuta</label></div></div></div>
     <label style="margin-top:6px;display:block">Otros datos</label><input class="f" id="usOt"></div>
    <div id="prTot" style="margin-top:10px;background:#eef7ee;border-radius:6px;padding:8px 12px;display:none"></div>
-   <div style="margin-top:12px;text-align:right">Enviar presupuesto por &nbsp; <label class="in"><input type="checkbox" id="enWa"> WhatsApp</label> &nbsp; <label class="in"><input type="checkbox" id="enMa"> Email</label> &nbsp; <label class="in"><input type="checkbox" id="enIm"> Imprimir</label></div>`,'Guardar',`guardarPres('${id}')`);
+   <div style="margin-top:12px;text-align:right">Enviar presupuesto por &nbsp; <label class="in"><input type="checkbox" id="enWa"> WhatsApp</label> &nbsp; <label class="in"><input type="checkbox" id="enMa"> Email</label> &nbsp; <label class="in"><input type="checkbox" id="enIm"> Imprimir</label></div>`;}
+function abrirPres(id){const c=cli(id);presItems=[];presTipo='';
+  modalForm('Nuevo presupuesto · '+esc(c.nombre),presCuerpo(c,true),'Guardar',`guardarPres('${id}')`);
   document.querySelector('#modal .md').style.maxWidth='1000px';dibujarPres();}
 function dibujarPres(){const b=$('#prUn');if(!b)return;$('#prFalta').style.display=presTipo?'none':'block';
   if(!presTipo){b.innerHTML='<div style="background:#f3f4f6;border:1px solid var(--line);border-radius:6px;padding:14px">Seleccioná al menos una unidad para presupuestar</div>';totalPres();return;}
@@ -331,7 +333,7 @@ function alternarPres(k){const i=presItems.findIndex(x=>x.k===k);if(i>=0)presIte
 const tomaPres=()=>$('#prSin')?.checked||document.querySelector('input[name=usPe]:checked')?.value==='no'?0:(+$('#prT')?.value||0);
 function totalPres(){const t=$('#prTot');if(!t)return;if(!presItems.length){t.style.display='none';return;}const a=+$('#prA').value||0,tm=tomaPres();t.style.display='block';
   t.innerHTML=presItems.map(i=>`${esc(i.unidad||'Unidad')}: a pagar <b>${money((i.precio||0)-(i.bonif||0)-tm)}</b>${a?` · saldo <b>${money((i.precio||0)-(i.bonif||0)-tm-a)}</b>`:''}`).join('<br>');}
-function guardarPres(id){const c=cli(id),err=m=>$('#mfErr').textContent=m;
+function guardarPres(id,op={}){const c=op.cli||cli(id),err=m=>{$('#mfErr').textContent=m;return false;};
   if(!presTipo)return err('Seleccioná un tipo de unidad: 0km, usado o plan de ahorro.');
   if(!presItems.length)return err('Seleccioná al menos una unidad para presupuestar.');
   for(const i of presItems){if(!i.unidad||!(i.precio>0))return err('Completá unidad y precio de las que no están en stock.');}
@@ -340,12 +342,13 @@ function guardarPres(id){const c=cli(id),err=m=>$('#mfErr').textContent=m;
   if($('#enMa').checked&&!c.email)return err('El cliente no tiene mail cargado: destildá "Email".');
   const usado=sin?null:{marca:$('#usMa').value,modelo:$('#usMo').value.trim(),anio:$('#usAn').value,dominio:$('#usDo').value.trim().toUpperCase(),permuta:document.querySelector('input[name=usPe]:checked').value==='si',otros:$('#usOt').value.trim()};
   if(usado&&!usado.modelo&&!usado.dominio)return err('Unidad actual del cliente: cargá modelo o dominio, o marcá que no tiene.');
+  if(op.validar)return true;
   const p={numero:'P-'+String(S.presupuestos.length+1).padStart(6,'0'),cli:id,tipo:presTipo,items:presItems.map(i=>({unidad:i.unidad,precio:i.precio,bonif:i.bonif||0})),toma,anticipo,operacion:$('#prOp').value,condiciones:$('#prO').value.trim(),usado,valido:$('#prV').value,autor:c.vendedor,fecha:'13/11/2026 22:00'};
   S.presupuestos.push(p);
   evs(c).push({fecha:'13/11/2026 22:00',desc:`Presupuesto ${p.numero} (${p.tipo}, ${p.items.length} unidad${p.items.length===1?'':'es'})${p.operacion?' · '+p.operacion:''}${anticipo?' · anticipo '+money(anticipo):''} · ${usado?'unidad actual '+[usado.modelo,usado.dominio&&'('+usado.dominio+')'].filter(Boolean).join(' ')+(usado.permuta?' · permuta':' · no permuta'):'sin unidad actual'} · válido hasta ${fmtF(p.valido)}\n`+p.items.map(i=>`${i.unidad}: ${money(i.precio)}${i.bonif?' − bonif. '+money(i.bonif):''}${toma?' − toma '+money(toma):''} = ${money(i.precio-i.bonif-toma)}`).join('\n')+(p.condiciones?'\nCondiciones: '+p.condiciones.replace(/\s*\n\s*/g,' '):''),quien:c.vendedor});
   const canales=[['enWa','whatsapp'],['enMa','email'],['enIm','imprimir']].filter(([k])=>$('#'+k).checked).map(x=>x[1]);
-  cerrarModal();canales.forEach(k=>enviarPresDemo(p.numero,k));
-  if(!canales.length)toast('Presupuesto '+p.numero+' guardado'+'.');render();}
+  if(!op.inline)cerrarModal();canales.forEach(k=>enviarPresDemo(p.numero,k));
+  if(!canales.length&&!op.inline)toast('Presupuesto '+p.numero+' guardado'+'.');if(!op.inline)render();return true;}
 function abrirPrueba(id,inicial){const c=cli(id);
   const ofr=[...new Set(S.presupuestos.filter(p=>p.cli===id).flatMap(p=>p.items.map(i=>i.unidad+'|'+p.tipo)))].map(x=>{const [u,t]=x.split('|');return {u,t};});
   const st0=S.unidades.filter(u=>u.estado==='Disponible'),stU=S.usados.filter(u=>u.estado==='En stock');
@@ -787,15 +790,16 @@ nueva(){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>Nombre y apellido</label><input id="cNom" required placeholder="Ej: Ana López"></div><div><label>Celular</label><input id="cTel" required placeholder="291 ..."></div></div>
     <label>Email (opcional)</label><input id="cMail" type="email"></div>
    <div class="card" style="border-left:4px solid #5cb85c;margin-top:12px">
-    <div style="display:flex;justify-content:flex-end;gap:14px;flex-wrap:wrap;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 12px"><b>Presupuestar:</b>${['0km','Usado','Plan de Ahorro'].map(t=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:15px;color:var(--ink);font-weight:500"><input type="radio" name="cPres" value="${t}" style="width:auto;margin:0"> ${t}</label>`).join('')}<label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:15px;color:var(--ink);font-weight:500;background:#5cb85c;color:#fff;border-radius:6px;padding:6px 12px"><input type="radio" name="cPres" value="" checked style="width:auto;margin:0"> No presupuestar</label></div>
+    <div style="display:flex;justify-content:flex-end;gap:14px;flex-wrap:wrap;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 12px"><b>Presupuestar:</b>${['0km','Usado','Plan de Ahorro'].map(t=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:15px;color:var(--ink);font-weight:500"><input type="radio" name="cPres" value="${t}" style="width:auto;margin:0" onchange="presInline('${t}')"> ${t}</label>`).join('')}<label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:15px;color:var(--ink);font-weight:500;background:#5cb85c;color:#fff;border-radius:6px;padding:6px 12px"><input type="radio" name="cPres" value="" checked style="width:auto;margin:0" onchange="presInline('')"> No presupuestar</label></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px"><div><label>El cliente llegó por</label><select class="f" id="cOri"><option>Salón</option><option>WhatsApp</option><option>Web</option><option>Teléfono</option><option>Referido</option><option>Instagram</option><option>Facebook</option></select></div>
      <div><label>Está interesado en</label><input id="cInt" placeholder="Modelo, versión…"></div></div>
-    <label>¿Tiene usado para entregar?</label><select class="f" id="cUsado" onchange="document.getElementById('usadoBox').style.display=this.value==='si'?'block':'none'"><option value="no">No</option><option value="si">Sí</option></select>
-    <div id="usadoBox" style="display:none"><label>Patente</label><input id="cPat" placeholder="AA 123 BB"><label>Modelo y año</label><input id="cMod" placeholder="Ej: Gol 2018"></div>
+    <label>¿Tiene usado para entregar?</label><select class="f" id="cUsado" onchange="document.getElementById('usadoBox').style.display=this.value==='si'?'block':'none';syncUsadoPres()"><option value="no">No</option><option value="si">Sí</option></select>
+    <div id="usadoBox" style="display:none"><label>Patente</label><input id="cPat" placeholder="AA 123 BB" oninput="syncUsadoPres()"><label>Modelo y año</label><input id="cMod" placeholder="Ej: Gol 2018" oninput="syncUsadoPres()"></div>
     ${jefe?`<label>Vendedor</label><select class="f" id="cVend"><option value="">Por turno</option>${vendActivos().map(v=>`<option>${esc(v)}</option>`).join('')}</select>`:''}
     <div class="hint" style="margin-top:8px">${esV?'Te queda asignado a vos.':jefe?'':'El sistema le asigna el vendedor por turno.'} En el historial queda que lo cargaste vos.</div>
-    <div style="text-align:right;margin-top:10px"><button class="btn" style="background:#5cb85c">Guardar cliente</button></div>
    </div>
+   <div id="cPresBox" class="card" style="margin-top:12px;display:none;border-left:4px solid #f0ad4e"></div>
+   <div class="card" style="margin-top:12px"><div id="mfErr" style="color:var(--bad)"></div><div style="text-align:right"><button class="btn" id="cGuardar" style="background:#5cb85c">Guardar cliente</button></div></div>
   </form></div>`;
 },
 clientes(){
@@ -974,6 +978,12 @@ function confirmarReabrir(id){const c=cli(id),err=t=>{$('#mfErr').textContent=t;
   Object.assign(c,{estado:'Lead nuevo',vendedor:v,asignado:'2026-11-13T22:00',reconsulta:null,motivo:null,cierre:null,prox:f.slice(0,10),proxHora:f.slice(11,16),proxDetalle:acc});
   anotar(id,`Caso reabierto por ${quienSoy()} (estaba ${estAntes}${mot?' · '+mot:''}). Causa: ${det}. ${v!==antes?`Se asignó a ${v} (antes lo tenía ${antes})`:`Sigue con ${v}`}. Vuelve a Lead nuevo.\nPlanificación: ${fmtF(f.slice(0,10))} ${f.slice(11,16)} · ${acc}`);
   cerrarModal();toast(`Caso de ${esc(c.nombre)} reabierto: pasó a Leads nuevos de ${esc(v)}.`);render();}
+// Al elegir qué presupuestar en "Crear oportunidad", los campos del presupuesto aparecen ahí mismo.
+function usadoDelForm(){const u=$('#cUsado')?.value==='si';return {usado:u,modeloUsado:u?$('#cMod').value:'',patente:u?$('#cPat').value:'',email:($('#cMail')?.value||'').trim()};}
+function syncUsadoPres(){if(!$('#prSin'))return;const u=usadoDelForm();$('#prSin').checked=!u.usado;$('#prUs').style.display=u.usado?'block':'none';$('#usMo').value=u.modeloUsado;$('#usDo').value=u.patente;totalPres();}
+function presInline(t){const box=$('#cPresBox');if(!box)return;presItems=[];presTipo=t;
+  if(!t){box.style.display='none';box.innerHTML='';$('#cGuardar').textContent='Guardar cliente';return;}
+  box.style.display='block';box.innerHTML=presCuerpo(usadoDelForm(),false);dibujarPres();$('#cGuardar').textContent='Guardar cliente y presupuesto';}
 function altaCliente(e){e.preventDefault();if(!puede('altaCliente'))return;
   const esV=role()==='vendedor';
   const telN=$('#cTel').value.replace(/\D/g,'').slice(-10),rep=S.clientes.find(c=>c.tel.replace(/\D/g,'').slice(-10)===telN&&CAL_ABIERTOS.includes(c.estado));
@@ -984,15 +994,16 @@ function altaCliente(e){e.preventDefault();if(!puede('altaCliente'))return;
   const elegido=$('#cVend')?$('#cVend').value:'';
   const act=vendActivos();const v=esV?quienSoy():(elegido||act[rr++%act.length]);const id='C'+(S.clientes.length+1);const usado=$('#cUsado').value==='si';
   const pres=(document.querySelector('input[name="cPres"]:checked')||{}).value||'';
+  if(pres&&!guardarPres(null,{validar:true,cli:{...usadoDelForm(),id:'nuevo'}}))return;
   const nom=$('#cNom').value,ori=$('#cOri').value,int=$('#cInt').value.trim();
   S.clientes.push({id,nombre:nom,tel:$('#cTel').value,email:$('#cMail').value.trim(),origen:ori,vendedor:v,usado,patente:usado?$('#cPat').value:'',modeloUsado:usado?$('#cMod').value:'',estado:'Lead nuevo',fecha:'2026-11-13',asignado:'2026-11-13T22:00',interes:int||undefined,interesTipo:pres||undefined,eventos:[]});
-  const quien=esV?`Lo cargó el vendedor ${quienSoy()} y le quedó a él`:`Lo cargó ${ROLES[role()].n}${QUIEN[role()]!==ROLES[role()].n?' ('+QUIEN[role()]+')':''} y se asignó a ${v}`;
+  const quien=esV?`Lo cargó el vendedor ${quienSoy()} y le quedó asignado`:`Lo cargó ${ROLES[role()].n}${QUIEN[role()]!==ROLES[role()].n?' ('+QUIEN[role()]+')':''} y se asignó a ${v}`;
   anotar(id,`Alta (${ori}). ${quien}.${usado?` Declara usado: ${$('#cMod').value} (${$('#cPat').value}).`:' Sin usado.'}`);
   if(usado)S.tasaciones.push({id:'T'+(S.tasaciones.length+1),cliente:id,patente:$('#cPat').value,modelo:$('#cMod').value,tasado:null,mercado:12000000,tasador:'',fecha:'2026-11-13',resultado:'Pendiente'});
   enviarMsg(id,`Hola ${nom.split(' ')[0]}, gracias por consultar. Te va a atender ${v}. Recordá: todos los pagos se hacen solo en Caja o por transferencia a la cuenta de la empresa, siempre con recibo oficial.`);
-  toast(esV?`${esc(nom)} quedó cargado a tu nombre.`:`${esc(nom)} quedó asignado a ${esc(v)}.`);
+  if(pres)guardarPres(id,{inline:true});
+  toast((esV?`${esc(nom)} quedó cargado a tu nombre`:`${esc(nom)} quedó asignado a ${esc(v)}`)+(pres?', con su presupuesto.':'.'));
   go(esV?'tablero':'clientes');
-  if(pres&&(esV||['gerente','duenio'].includes(role()))){abrirPres(id);const r=[...document.querySelectorAll('input[name="prTipo"]')].find(x=>x.parentElement.textContent.trim()===pres);if(r){r.checked=true;r.dispatchEvent(new Event('change'));}}
 }
 function tasar(id){if(!puede('tasar'))return;const t=S.tasaciones.find(x=>x.id===id);const v=+$('#tv_'+id).value;if(!v){toast('Ingresá un valor');return;}
   t.tasado=v;t.tasador='Usados – Raúl';t.resultado='No tomado';anotar(t.cliente,`Tasación de su usado ${t.modelo} (${t.patente}) cargada.`);toast('Tasación guardada. Queda registrada aunque el cliente no entregue el auto.');render();}

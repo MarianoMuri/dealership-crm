@@ -112,7 +112,7 @@ async function crear(datos, actor) {
       estado: 'Lead nuevo', vendedorId: vendedor.id, asignadoEn: new Date(), cargadoPor: actor.nombre,
     }, { transaction });
 
-    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Alta (${origen}). ${actor.rol === 'vendedor' ? `Lo cargó el vendedor ${actor.nombre} y le quedó a él` : `Lo cargó ${ROL_NOMBRE[actor.rol] || actor.rol} (${actor.nombre}) y se asignó a ${vendedor.nombre}`}.${c.tieneUsado ? ` Declara usado: ${c.usadoModelo} (${c.usadoPatente}).` : ' Sin usado.'}` }, { transaction });
+    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Alta (${origen}). ${actor.rol === 'vendedor' ? `Lo cargó el vendedor ${actor.nombre} y le quedó asignado` : `Lo cargó ${ROL_NOMBRE[actor.rol] || actor.rol} (${actor.nombre}) y se asignó a ${vendedor.nombre}`}.${c.tieneUsado ? ` Declara usado: ${c.usadoModelo} (${c.usadoPatente}).` : ' Sin usado.'}` }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Alta de cliente', detalle: `${nombre} · ${origen} · asignado a ${vendedor.nombre}${c.tieneUsado ? ` · usado ${c.usadoPatente}` : ''}` }, { transaction });
     c.vendedor = vendedor;
     return c;
