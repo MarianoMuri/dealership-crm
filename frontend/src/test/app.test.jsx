@@ -16,6 +16,8 @@ function apiFalsa(usuario) {
       const { clave } = JSON.parse(op.body);
       return clave === 'Concesionaria2026' ? json(200, { accessToken: 'A', refreshToken: 'R', usuario }) : json(401, { error: 'Mail o contraseña incorrectos.' });
     }
+    if (url.startsWith('/api/notificaciones/leidas')) return json(200, { ok: true });
+    if (url.startsWith('/api/notificaciones')) return json(200, { noLeidas: 1, notificaciones: [{ id: 1, tipo: 'Presupuesto visto', texto: 'Ana Gómez vio el presupuesto P-000007.', clienteId: 7, leida: false, createdAt: '2026-12-09T13:00:00Z' }] });
     if (url.startsWith('/api/clientes/opciones')) return json(200, { origenes: ['Salón'], estados: ['Lead nuevo'], motivosNoCompra: [] });
     if (url.startsWith('/api/clientes')) return json(200, { total: 1, pagina: 1, clientes: [{ id: 7, nombre: 'Ana Gómez', telefono: '291 555', estado: 'Lead nuevo', tieneUsado: true, usadoPatente: 'AB123CD', origen: 'Salón', vendedor: { nombre: 'Luis' } }] });
     if (url.startsWith('/api/tablero')) return json(200, { leadsNuevos: { cantidad: 0, demorados: { cantidad: 0, clientes: [] }, derivadosRecientemente: { cantidad: 0, clientes: [] } }, enSeguimiento: { atrasados: { cantidad: 0, clientes: [] }, paraHoy: { cantidad: 0, clientes: [] }, proximosDias: { cantidad: 0, clientes: [] } }, proximosAVender: 0, vendidos: 0, ranking: [], posicion: 1 });
@@ -55,6 +57,15 @@ describe('App', () => {
     expect(screen.queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument();
     // Todos los usuarios cargan oportunidades.
     expect(screen.getByRole('link', { name: '+ Crear oportunidad' })).toHaveAttribute('href', '/clientes/nueva');
+  });
+
+  test('la campanita avisa cuando el cliente vio el presupuesto', async () => {
+    vi.stubGlobal('fetch', apiFalsa({ id: 3, nombre: 'Lucas Gómez', rol: 'vendedor' }));
+    montar('/clientes');
+    await ingresar();
+    const campana = await screen.findByRole('button', { name: 'Avisos: 1 sin leer' });
+    await userEvent.click(campana);
+    expect(await screen.findByRole('link', { name: /Ana Gómez vio el presupuesto P-000007/ })).toHaveAttribute('href', '/clientes/7');
   });
 
   test('"Crear oportunidad" muestra solo los campos y la opción de presupuestar', async () => {

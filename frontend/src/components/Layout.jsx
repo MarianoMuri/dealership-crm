@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { useSesion } from '../lib/sesion';
 import { seccionesDe } from '../lib/menu';
 import { ROLES } from '../lib/formato';
+import Campanita from './Campanita';
 
 export default function Layout() {
   const { usuario, salir } = useSesion();
@@ -10,6 +11,7 @@ export default function Layout() {
       <header>
         <div className="logo">Dealership <span>CRM</span></div>
         <div className="role">
+          <Campanita />
           <span>{usuario.nombre} · <b>{ROLES[usuario.rol]}</b></span>
           <button type="button" className="btn sm ghost-dark" onClick={salir}>Salir</button>
         </div>

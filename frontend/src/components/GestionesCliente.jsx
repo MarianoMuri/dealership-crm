@@ -28,24 +28,10 @@ export function ConsultaWeb({ consulta }) {
 
 const descUsado = (u) => (u ? `${[u.marca, u.modelo, u.anio].filter(Boolean).join(' ')}${u.dominio ? ` (${u.dominio})` : ''}${u.km != null ? ` · ${Number(u.km).toLocaleString('es-AR')} km` : ''}` : '');
 
-/** Escribe el presupuesto en una ventana lista para imprimir o guardar como PDF. */
-export function imprimirPresupuesto(p, cliente, ventana = null) {
-  const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const w = ventana || window.open('', '_blank', 'width=900,height=900');
-  if (!w) return;
-  const conBonif = p.items.some((i) => i.bonificacion); // presupuestos viejos
-  const filas = p.items.map((i) => `<tr><td>${esc(i.unidad)}</td><td>${esc(pesos(i.precio))}</td>${conBonif ? `<td>${i.bonificacion ? `− ${esc(pesos(i.bonificacion))}` : '—'}</td>` : ''}${p.tomaUsado ? `<td>− ${esc(pesos(p.tomaUsado))}</td>` : ''}<td><b>${esc(pesos(i.aPagar))}</b></td>${p.anticipo ? `<td>${esc(pesos(i.saldo))}</td>` : ''}</tr>`).join('');
-  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Presupuesto ${esc(p.numero)}</title>
-  <style>body{font-family:system-ui,sans-serif;margin:40px;color:#111}h1{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:18px 0}th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left}th{background:#f3f3f3}.m{color:#666}.c{white-space:pre-wrap}</style></head><body>
-  <h1>Presupuesto ${esc(p.numero)}</h1><div class="m">${esc(fecha(p.createdAt))} · Válido hasta ${esc(fecha(`${p.validoHasta}T12:00:00`))} · Vendedor: ${esc(p.autor)}</div>
-  <p><b>Cliente:</b> ${esc(cliente.nombre)} · ${esc(cliente.telefono || '')}${cliente.email ? ` · ${esc(cliente.email)}` : ''}</p>
-  <p><b>Tipo:</b> ${esc(p.unidadTipo)}${p.formaPago ? ` · <b>Operación:</b> ${esc(p.formaPago)}` : ''}</p>
-  <table><tr><th>Unidad</th><th>Precio</th>${conBonif ? '<th>Bonificación</th>' : ''}${p.tomaUsado ? '<th>Toma de su usado</th>' : ''}<th>A pagar</th>${p.anticipo ? `<th>Saldo (anticipo ${esc(pesos(p.anticipo))})</th>` : ''}</tr>${filas}</table>
-  ${p.usadoCliente ? `<p><b>Unidad actual:</b> ${esc(descUsado(p.usadoCliente))} · ${p.usadoCliente.permuta ? 'Permuta' : 'No permuta'}${p.usadoCliente.otros ? ` · ${esc(p.usadoCliente.otros)}` : ''}</p>` : ''}
-  ${p.observaciones ? `<p><b>Condiciones comerciales:</b></p><div class="c">${esc(p.observaciones)}</div>` : ''}
-  <p class="m">Precios sujetos a disponibilidad de la unidad.${p.tomaUsado ? ' La toma del usado queda sujeta a la revisión final del vehículo.' : ''}</p>
-  <script>window.onload=()=>window.print()</script></body></html>`);
-  w.document.close();
+/** Abre el presupuesto tal como lo ve el cliente (con los datos de la concesionaria), listo para imprimir o guardar como PDF. */
+export function imprimirPresupuesto(p, _cliente, ventana = null) {
+  const url = `/p/${p.token}?imprimir=1`;
+  if (ventana) ventana.location.href = url; else window.open(url, '_blank');
 }
 
 /** Manda un presupuesto ya hecho: WhatsApp abre el chat con el texto listo; el mail lo manda el sistema. */
@@ -78,11 +64,17 @@ export function ListaGestiones({ presupuestos = [], pruebas = [], adjuntos = [],
             {p.usadoCliente ? ` · unidad actual: ${descUsado(p.usadoCliente)} (${p.usadoCliente.permuta ? 'permuta' : 'no permuta'})` : ''}
           </div>
           {p.observaciones && <div className="muted presu-cond">{p.observaciones}</div>}
+          {cliente && p.token && (
+            <div className={p.vistas ? 'presu-visto' : 'muted'}>
+              {p.vistas ? `👁 El cliente lo abrió ${p.vistas === 1 ? '1 vez' : `${p.vistas} veces`} · la última: ${fechaHora(p.ultimaVistaEn)}` : 'El cliente todavía no abrió el link.'}
+            </div>
+          )}
           {cliente && (
             <div className="acciones-chicas">
               <button type="button" className="btn sm ghost" onClick={() => { imprimirPresupuesto(p, cliente); if (onEnviar) api(`/api/clientes/${cliente.id}/presupuestos/${p.id}/enviar`, { method: 'POST', body: { canal: 'imprimir' } }).catch(() => {}); }}>Imprimir / PDF</button>
               {onEnviar && <button type="button" className="btn sm ghost" onClick={() => onEnviar(p, 'whatsapp')}>WhatsApp</button>}
               {onEnviar && <button type="button" className="btn sm ghost" onClick={() => onEnviar(p, 'email')}>Email</button>}
+              {p.token && <a className="btn sm ghost" href={`/p/${p.token}`} target="_blank" rel="noreferrer">Ver como el cliente</a>}
             </div>
           )}
         </div>

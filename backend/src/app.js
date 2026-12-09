@@ -8,6 +8,9 @@ const config = require('./config');
 const { autenticar } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
 const usuarios = require('./routes/usuarios');
+const presupuestoPublico = require('./routes/presupuestoPublico');
+const concesionaria = require('./routes/concesionaria');
+const notificaciones = require('./routes/notificaciones');
 const pagos = require('./routes/pagos');
 const clientes = require('./routes/clientes');
 const tablero = require('./routes/tablero');
@@ -37,6 +40,8 @@ function crearApp() {
   app.get('/salud', (_req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes);
   app.use('/api/usuarios', autenticar, usuarios);
+  app.use('/api/concesionaria', autenticar, concesionaria);
+  app.use('/api/notificaciones', autenticar, notificaciones);
   app.use('/api/clientes/:id', autenticar, gestiones); // presupuestos, pruebas de manejo y archivos
   app.use('/api/clientes', autenticar, clientes);
   app.use('/api/tablero', autenticar, tablero);
@@ -50,6 +55,7 @@ function crearApp() {
   app.use('/api/asistente', autenticar, asistente);
   app.use('/api/ia', autenticar, ia);
   app.use('/api', autenticar, control); // /ventas, /panel, /alertas, /auditoria, /comisiones
+  app.use('/p', presupuestoPublico); // link del presupuesto para el cliente (sin login)
   app.use('/webhooks/leads', leads); // formularios web y de Instagram/Facebook
   app.use('/webhooks/whatsapp', webhook); // lo llama Meta: se valida con la firma, no con login
 
@@ -60,7 +66,7 @@ function crearApp() {
       index: false,
       setHeaders: (res, archivo) => res.setHeader('Cache-Control', archivo.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache'),
     }));
-    app.get(/^\/(?!api\/|webhooks\/|salud$).*/, (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(index));
+    app.get(/^\/(?!api\/|webhooks\/|p\/|salud$).*/, (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(index));
   }
 
   app.use((_req, res) => res.status(404).json({ error: 'No encontrado.' }));

@@ -185,3 +185,14 @@ button.link{background:none;border:0;color:var(--brand,#1f4fd8);cursor:pointer;f
 .nv .lista-c{padding:0 16px;margin:0}
 .nv-hd.v{background:#5cb85c}.nv-hd.p{background:#6f9ec4}.pill-vendido{background:#5cb85c;color:#fff;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600}
 .kpi-boton.ok.activo,.kpi-boton.ok:hover{box-shadow:0 0 0 2px #5cb85c inset}
+/* Campanita de avisos */
+.campanita{position:relative}
+.campanita .btn{position:relative}
+.campanita-n{position:absolute;top:-6px;right:-6px;background:#e8513b;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;font-weight:700}
+.campanita-lista{position:absolute;right:0;top:calc(100% + 8px);width:340px;max-height:420px;overflow:auto;background:#fff;color:var(--ink,#1f2430);border:1px solid #dde1e7;border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.18);z-index:50;padding:6px}
+.campanita-lista a{display:flex;flex-direction:column;gap:2px;padding:9px 10px;border-radius:6px;color:inherit;text-decoration:none;font-size:14px}
+.campanita-lista a:hover{background:#f3f5f8}
+.campanita-lista a.nueva{background:#eef4fd}
+.campanita-lista p{margin:10px}
+.presu-visto{color:#24733a;font-weight:600;font-size:13px;margin-top:4px}
+.logo-preview{max-width:220px;max-height:90px;display:block;margin:6px 0;border:1px solid #dde1e7;border-radius:6px;padding:6px;background:#fff}

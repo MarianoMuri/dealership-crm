@@ -126,6 +126,7 @@ const Usuario = sequelize.define('Usuario', {
   intentosFallidos: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   bloqueadoHasta: { type: DataTypes.DATE },
   ultimoIngreso: { type: DataTypes.DATE },
+  telefono: { type: DataTypes.STRING(30) }, // celular del vendedor: el cliente le escribe desde el presupuesto
 }, {
   tableName: 'usuarios',
   defaultScope: { attributes: { exclude: ['claveHash'] } },
@@ -412,7 +413,24 @@ const Presupuesto = sequelize.define('Presupuesto', {
   validoHasta: { type: DataTypes.DATEONLY, allowNull: false },
   observaciones: { type: DataTypes.TEXT }, // condiciones comerciales
   autor: { type: DataTypes.STRING, allowNull: false },
+  // Link para el cliente (/p/:token): no se puede adivinar. Cada vez que lo abre se le avisa al vendedor.
+  token: { type: DataTypes.STRING(40), unique: true },
+  vistas: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  ultimaVistaEn: { type: DataTypes.DATE },
 }, { tableName: 'presupuestos', updatedAt: false });
+Presupuesto.addHook('beforeValidate', (p) => { if (!p.token) p.token = require('crypto').randomBytes(18).toString('base64url'); });
+
+// Datos de la concesionaria que salen en el presupuesto (los carga el Dueño o Gerencia). Una sola fila.
+const Concesionaria = sequelize.define('Concesionaria', {
+  nombre: { type: DataTypes.STRING },
+  direccion: { type: DataTypes.STRING },
+  telefono: { type: DataTypes.STRING(40) },
+  whatsapp: { type: DataTypes.STRING(40) },
+  email: { type: DataTypes.STRING },
+  web: { type: DataTypes.STRING },
+  logo: { type: DataTypes.TEXT }, // imagen como data URL (PNG/JPG, chica)
+  condicionesGenerales: { type: DataTypes.TEXT },
+}, { tableName: 'concesionaria' });
 
 // No aceptada / No disponible: se ofreció la prueba y el cliente no la quiso, o no había unidad para hacerla.
 const ESTADOS_PRUEBA = ['Agendada', 'Realizada', 'Cancelada', 'No aceptada', 'No disponible'];
@@ -442,6 +460,16 @@ const Derivacion = sequelize.define('Derivacion', {
   autor: { type: DataTypes.STRING, allowNull: false },
   motivo: { type: DataTypes.STRING },
 }, { tableName: 'derivaciones', updatedAt: false, indexes: [{ fields: ['deVendedorId'] }] });
+
+// Avisos para un usuario (la campanita): por ejemplo, "el cliente vio el presupuesto".
+const Notificacion = sequelize.define('Notificacion', {
+  tipo: { type: DataTypes.STRING(40), allowNull: false },
+  texto: { type: DataTypes.STRING(300), allowNull: false },
+  clienteId: { type: DataTypes.INTEGER },
+  leida: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+}, { tableName: 'notificaciones', updatedAt: false, indexes: [{ fields: ['usuarioId', 'leida'] }] });
+Usuario.hasMany(Notificacion, { foreignKey: { name: 'usuarioId', allowNull: false } });
+Notificacion.belongsTo(Usuario, { foreignKey: 'usuarioId' });
 
 for (const M of [Presupuesto, PruebaManejo, Adjunto, Derivacion]) {
   Cliente.hasMany(M, { foreignKey: { name: 'clienteId', allowNull: false } });
@@ -476,5 +504,5 @@ module.exports = {
   Unidad, Usado, CambioPrecio, Gasto, Foto, Peritaje, ESTADOS_PERITAJE, VTV, CUBIERTAS,
   Derivacion, Presupuesto, TIPOS_PRESUPUESTO, TIPOS_OPERACION, PruebaManejo, ESTADOS_PRUEBA, Adjunto,
   Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, LineaFinanciacion, ResumenDiario,
-  Documento, Configuracion,
+  Documento, Configuracion, Concesionaria, Notificacion,
 };

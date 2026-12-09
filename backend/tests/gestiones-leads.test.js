@@ -190,7 +190,8 @@ describe('presupuestos, pruebas de manejo y archivos', () => {
     // Enviar: por WhatsApp arma el link; por mail exige el mail del cliente.
     const w = await post(lucas, `${url}/${p.id}/enviar`, { canal: 'whatsapp' });
     expect(w.body.link).toMatch(/^https:\/\/wa\.me\/5492914554833\?text=/);
-    expect(w.body.texto).toMatch(/Tracker LTZ Gris: \$40\.000\.000, toma de tu usado \$6\.000\.000\. A pagar: \$34\.000\.000/);
+    // Va el link al presupuesto (como en Tecnom), no el texto largo.
+    expect(w.body.texto).toMatch(/te paso el presupuesto P-\d+ de .* \(3 unidades\)\.\s+Lo podés ver acá: http:\/\/crm\.test\/p\/[A-Za-z0-9_-]{24}/);
     expect((await post(lucas, `${url}/${p.id}/enviar`, { canal: 'email' })).body.error).toMatch(/no tiene mail/);
     await c.update({ email: 'diego@mail.com' });
     expect((await post(lucas, `${url}/${p.id}/enviar`, { canal: 'email' })).status).toBe(200);

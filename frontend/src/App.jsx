@@ -8,6 +8,7 @@ import DefinirClave from './pages/DefinirClave';
 import Tablero from './pages/Tablero';
 import Clientes from './pages/Clientes';
 import NuevaOportunidad from './pages/NuevaOportunidad';
+import Concesionaria from './pages/Concesionaria';
 import FichaCliente from './pages/FichaCliente';
 import Stock from './pages/Stock';
 import FichaUnidad from './pages/FichaUnidad';
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="/caja" element={<Seccion ruta="/caja"><Caja /></Seccion>} />
           <Route path="/comisiones" element={<Seccion ruta="/comisiones"><Comisiones /></Seccion>} />
           <Route path="/auditoria" element={<Seccion ruta="/auditoria"><Auditoria /></Seccion>} />
+          <Route path="/concesionaria" element={<Seccion ruta="/concesionaria"><Concesionaria /></Seccion>} />
           <Route path="/usuarios" element={<Seccion ruta="/usuarios"><Usuarios /></Seccion>} />
           <Route path="/asistente" element={<Seccion ruta="/asistente"><Asistente /></Seccion>} />
           <Route path="/financiacion" element={<Seccion ruta="/financiacion"><Financiacion /></Seccion>} />
