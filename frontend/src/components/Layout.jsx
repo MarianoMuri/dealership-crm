@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useSesion } from '../lib/sesion';
-import { seccionesDe } from '../lib/menu';
+import { menuDe } from '../lib/menu';
 import { ROLES } from '../lib/formato';
 import Campanita from './Campanita';
 
@@ -17,7 +17,7 @@ export default function Layout() {
         </div>
       </header>
       <nav aria-label="Secciones">
-        {seccionesDe(usuario.rol).map((s) => (
+        {menuDe(usuario.rol).map((s) => (
           <NavLink key={s.ruta} to={s.ruta} className={({ isActive }) => (isActive ? 'active' : undefined)}>{s.titulo}</NavLink>
         ))}
       </nav>

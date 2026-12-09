@@ -21,5 +21,11 @@ export const SECCIONES = [
 ];
 
 export const seccionesDe = (rol) => SECCIONES.filter((s) => s.roles.includes(rol));
+/** Lo que va en el encabezado: quien tiene Tablero entra al Calendario desde el botón del Tablero (a la derecha), no desde el menú. */
+export const menuDe = (rol) => {
+  const s = seccionesDe(rol);
+  const conTablero = s.some((x) => x.ruta === '/tablero');
+  return s.filter((x) => !(conTablero && x.ruta === '/calendario'));
+};
 export const inicioDe = (rol) => seccionesDe(rol)[0]?.ruta || '/clientes';
 export const puedeVer = (rol, ruta) => SECCIONES.some((s) => s.ruta === ruta && s.roles.includes(rol));
