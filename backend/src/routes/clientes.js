@@ -46,7 +46,7 @@ router.get('/', conErrores(async (req, res) => {
   });
 }));
 
-router.post('/', requiereRol('recepcion', 'gerente', 'duenio'), conErrores(async (req, res) => {
+router.post('/', conErrores(async (req, res) => {
   const c = await svc.crear(req.body || {}, req.user);
   res.status(201).json({ cliente: vista(c) });
 }));

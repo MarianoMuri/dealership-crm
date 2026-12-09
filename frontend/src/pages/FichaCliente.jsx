@@ -344,6 +344,7 @@ export default function FichaCliente() {
           </div>
           {usuario.rol !== 'usados' && (
             <GestionesCliente key={`ges${version}`} cliente={cliente} avisar={avisar} onCambio={() => { recargar(); setVersion((v) => v + 1); }}
+              presupuestar={busqueda.get('presupuestar') || ''} onPresupuestoAbierto={() => { if (busqueda.get('presupuestar')) setBusqueda({}, { replace: true }); }}
               puedeCargar={atiende && (abierto || cliente.estado === 'Reservado')} />
           )}
           {ia.datos?.disponible && atiende && <AyudaVendedor key={`ia${version}`} clienteId={cliente.id} puedeEnviar={jefe || esSuyo} avisar={avisar} onEnviado={() => setVersion((v) => v + 1)} />}

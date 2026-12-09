@@ -171,8 +171,8 @@ function ElegirUnidades({ tipo, items, setItems }) {
   );
 }
 
-function NuevoPresupuesto({ cliente, onCerrar, onListo }) {
-  const [tipo, setTipo] = useState('');
+function NuevoPresupuesto({ cliente, tipoInicial = '', onCerrar, onListo }) {
+  const [tipo, setTipo] = useState(tipoInicial);
   const [items, setItems] = useState([]);
   const [f, setF] = useState({ tipoOperacion: '', condiciones: '', anticipo: '', validoHasta: paraInputFecha(new Date(Date.now() + 7 * 86400000)).slice(0, 10) });
   const [sinUsado, setSinUsado] = useState(!cliente.tieneUsado);
@@ -377,9 +377,9 @@ function Adjuntar({ cliente, onCerrar, onListo }) {
 }
 
 /** Presupuestos, pruebas de manejo y archivos del cliente, en su ficha. */
-export default function GestionesCliente({ cliente, puedeCargar, avisar, onCambio }) {
+export default function GestionesCliente({ cliente, puedeCargar, avisar, onCambio, presupuestar = '', onPresupuestoAbierto }) {
   const { datos, error, recargar } = useDatos(`/api/clientes/${cliente.id}/gestiones`);
-  const [modal, setModal] = useState(null);
+  const [modal, setModal] = useState(puedeCargar && presupuestar ? 'presupuesto' : null);
   const listo = (t) => (r) => { setModal(null); avisar(r?.avisos?.length ? `${t} ${r.avisos.join(' · ')}.` : t); recargar(); onCambio?.(); };
   const enviarPres = (p, canal) => enviarPresupuestoPor(cliente.id, p, canal, avisar, () => { recargar(); onCambio?.(); });
   return (
@@ -394,7 +394,7 @@ export default function GestionesCliente({ cliente, puedeCargar, avisar, onCambi
           <button type="button" className="btn ghost" onClick={() => setModal('adjunto')}>Adjuntar archivo</button>
         </div>
       )}
-      {modal === 'presupuesto' && <NuevoPresupuesto cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Presupuesto guardado.')} />}
+      {modal === 'presupuesto' && <NuevoPresupuesto cliente={cliente} tipoInicial={['0km', 'Usado', 'Plan de Ahorro'].includes(presupuestar) ? presupuestar : ''} onCerrar={() => { setModal(null); onPresupuestoAbierto?.(); }} onListo={(r) => { onPresupuestoAbierto?.(); listo('Presupuesto guardado.')(r); }} />}
       {(modal === 'prueba' || modal?.probar) && <AgendarPrueba cliente={cliente} ofrecidas={ofrecidasDe(datos?.presupuestos)} inicial={modal?.probar || ''} onCerrar={() => setModal(null)} onListo={listo('Prueba de manejo registrada.')} />}
       {modal === 'adjunto' && <Adjuntar cliente={cliente} onCerrar={() => setModal(null)} onListo={listo('Archivo adjuntado.')} />}
       {modal?.prueba && <CerrarPrueba cliente={cliente} prueba={modal.prueba} onCerrar={() => setModal(null)} onListo={listo('Prueba de manejo cerrada.')} />}

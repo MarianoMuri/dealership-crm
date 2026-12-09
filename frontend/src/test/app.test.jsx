@@ -53,8 +53,22 @@ describe('App', () => {
     expect(await screen.findByText('Ana Gómez')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Caja' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument();
-    // Caja no carga clientes: eso es de Recepción.
-    expect(screen.queryByRole('button', { name: '+ Nuevo cliente' })).not.toBeInTheDocument();
+    // Todos los usuarios cargan oportunidades.
+    expect(screen.getByRole('link', { name: '+ Crear oportunidad' })).toHaveAttribute('href', '/clientes/nueva');
+  });
+
+  test('"Crear oportunidad" muestra solo los campos y la opción de presupuestar', async () => {
+    vi.stubGlobal('fetch', apiFalsa({ id: 3, nombre: 'Lucas Gómez', rol: 'vendedor' }));
+    montar('/clientes/nueva');
+    await ingresar();
+    expect(await screen.findByRole('heading', { name: 'Nueva oportunidad' })).toBeInTheDocument();
+    expect(screen.queryByText('Ana Gómez')).not.toBeInTheDocument(); // no lista clientes
+    const presupuestar = screen.getByRole('radiogroup', { name: 'Presupuestar' });
+    expect(presupuestar).toHaveTextContent('0km');
+    expect(presupuestar).toHaveTextContent('No presupuestar');
+    expect(screen.getByText(/Te queda asignado a vos/)).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Usado', { selector: 'input[name="presupuestar"]' }));
+    expect(screen.getByRole('button', { name: 'Guardar y presupuestar' })).toBeInTheDocument();
   });
 
   test('un vendedor que entra a una sección que no es suya va a su tablero', async () => {

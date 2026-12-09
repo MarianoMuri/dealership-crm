@@ -7,6 +7,9 @@ class ErrorCliente extends Error {
   constructor(mensaje, status = 400, extra = {}) { super(mensaje); this.status = status; this.extra = extra; }
 }
 
+/** Cómo se nombra cada rol en el historial (quién cargó el dato). */
+const ROL_NOMBRE = { duenio: 'el Dueño', gerente: 'Gerencia', admin: 'Administración', recepcion: 'Recepción', caja: 'Caja', usados: 'Usados', vendedor: 'el vendedor' };
+
 const VER_TODOS = ['duenio', 'gerente', 'recepcion', 'admin', 'caja', 'usados'];
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
 // Con estos estados el cliente sigue siendo de su vendedor: si vuelve a consultar no se crea otro.
@@ -72,6 +75,13 @@ async function crear(datos, actor) {
   // Cliente repetido: no se crea otro. Recepción ve quién lo tiene y lo pasa con "volvió a consultar" (reconsulta).
   const repetido = await Cliente.findOne({ where: { telefonoNormalizado, estado: VIGENTES }, include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }] });
   if (repetido) {
+    // El vendedor no puede quedarse con un cliente que ya tiene otro: se lo pasa Recepción ("volvió a consultar").
+    if (actor.rol === 'vendedor') {
+      const propio = repetido.vendedorId === actor.id;
+      throw new ErrorCliente(propio
+        ? `${repetido.nombre} ya es tu cliente (${repetido.estado}): trabajalo desde su ficha.`
+        : `Ese celular ya es cliente de ${repetido.vendedor?.nombre || 'otro vendedor'}. Pedile a Recepción que lo pase como "volvió a consultar".`, 409, propio ? { clienteId: repetido.id } : {});
+    }
     throw new ErrorCliente(`${repetido.nombre} ya es cliente de ${repetido.vendedor?.nombre || 'otro vendedor'}.`, 409, { clienteId: repetido.id, coincidencia: await vistaCoincidencia(repetido) });
   }
 
@@ -85,7 +95,9 @@ async function crear(datos, actor) {
     }
 
     let vendedor;
-    if (datos.vendedorId && ['duenio', 'gerente'].includes(actor.rol)) {
+    if (actor.rol === 'vendedor') {
+      vendedor = actor; // lo que carga el vendedor le queda a él
+    } else if (datos.vendedorId && ['duenio', 'gerente'].includes(actor.rol)) {
       vendedor = await Usuario.findOne({ where: { id: datos.vendedorId, rol: 'vendedor', activo: true }, transaction });
       if (!vendedor) throw new ErrorCliente('El vendedor elegido no existe o está inactivo.');
     } else {
@@ -100,7 +112,7 @@ async function crear(datos, actor) {
       estado: 'Lead nuevo', vendedorId: vendedor.id, asignadoEn: new Date(), cargadoPor: actor.nombre,
     }, { transaction });
 
-    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Alta (${origen}). Lo recibió ${actor.nombre} y se asignó a ${vendedor.nombre}.${c.tieneUsado ? ` Declara usado: ${c.usadoModelo} (${c.usadoPatente}).` : ' Sin usado.'}` }, { transaction });
+    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Alta (${origen}). ${actor.rol === 'vendedor' ? `Lo cargó el vendedor ${actor.nombre} y le quedó a él` : `Lo cargó ${ROL_NOMBRE[actor.rol] || actor.rol} (${actor.nombre}) y se asignó a ${vendedor.nombre}`}.${c.tieneUsado ? ` Declara usado: ${c.usadoModelo} (${c.usadoPatente}).` : ' Sin usado.'}` }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Alta de cliente', detalle: `${nombre} · ${origen} · asignado a ${vendedor.nombre}${c.tieneUsado ? ` · usado ${c.usadoPatente}` : ''}` }, { transaction });
     c.vendedor = vendedor;
     return c;
@@ -163,7 +175,7 @@ async function reconsulta(id, datos, actor) {
     const quien = cambia ? `se lo dio a ${nuevo.nombre} (antes lo tenía ${anterior?.nombre || 'nadie'})` : `se lo dio de nuevo a ${nuevo.nombre}`;
     await Evento.create({
       clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre,
-      detalle: `Volvió a consultar (${origen}). Lo recibió ${actor.nombre} y ${quien}.${interes ? ` Pregunta por ${interes}.` : ''}${comentario ? ` ${comentario}.` : ''} ${c.estado === 'Lead nuevo' && estadoAntes !== 'Lead nuevo' ? `Vuelve a Lead nuevo (estaba ${estadoAntes}).` : 'Vuelve a Leads nuevos.'}`,
+      detalle: `Volvió a consultar (${origen}). Lo recibió ${ROL_NOMBRE[actor.rol] || actor.rol} (${actor.nombre}) y ${quien}.${interes ? ` Pregunta por ${interes}.` : ''}${comentario ? ` ${comentario}.` : ''} ${c.estado === 'Lead nuevo' && estadoAntes !== 'Lead nuevo' ? `Vuelve a Lead nuevo (estaba ${estadoAntes}).` : 'Vuelve a Leads nuevos.'}`,
     }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Volvió a consultar', detalle: `${c.nombre} · ${origen} · ${cambia ? `${anterior?.nombre || '—'} → ${nuevo.nombre}` : `sigue con ${nuevo.nombre}`}` }, { transaction });
     if (cambia) {

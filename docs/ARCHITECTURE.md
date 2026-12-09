@@ -115,7 +115,7 @@ El frontend tiene que renovar de a una sola vez (una promesa compartida). Dos re
 
 ```mermaid
 stateDiagram-v2
-    [*] --> LeadNuevo: Recepción carga (con la pregunta del usado)
+    [*] --> LeadNuevo: cualquier usuario carga (con la pregunta del usado)
     LeadNuevo --> EnSeguimiento: primer seguimiento
     EnSeguimiento --> ProximoAVender
     LeadNuevo --> VentaInformada: el vendedor informa
@@ -413,3 +413,6 @@ Cuando se cierra el negocio y la unidad está reservada, Gerencia o el Dueño po
 
 ### 60. Reabrir un caso cerrado: se trabaja como un cliente nuevo
 Un caso cerrado como "No compró" o "Dormido" se puede reabrir, como en Tecnom. Se carga la causa (obligatoria), el vendedor y la próxima acción (por defecto, mañana a las 11 hs). El cliente vuelve a "Lead nuevo", sin primer contacto, con la demora contada desde la reapertura, y sale de "No vendidos". Recepción, Gerencia y el Dueño eligen el vendedor; el vendedor solo reabre sus propios casos y le quedan a él (así no puede pasarse clientes ajenos). Si cambia de vendedor, el anterior lo sigue viendo como dato derivado y Gerencia recibe la alerta. Si ese celular ya tiene un caso abierto no se reabre: se trabaja el abierto (no se duplican datos). Todo queda en el historial y en la auditoría.
+
+### 61. "Crear oportunidad": todos cargan, y lo que carga el vendedor le queda a él
+Cualquier usuario puede cargar un cliente desde "Crear oportunidad", una pantalla con solo los campos (como "Nueva oportunidad" en Tecnom). Si lo carga el vendedor, le queda a él; si lo cargan otros, se asigna por turno (Gerencia y el Dueño pueden elegir el vendedor). En el historial queda el rol y el nombre de quien lo cargó. Si el celular ya es cliente de otro vendedor, el vendedor no puede cargarlo ni ver sus datos: tiene que pasarlo Recepción como "volvió a consultar". Desde la misma pantalla se elige si presupuestar (0km, usado o plan de ahorro): al guardar se abre el presupuesto en la ficha.
