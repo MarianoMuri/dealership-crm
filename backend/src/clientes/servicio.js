@@ -397,8 +397,12 @@ async function informarVenta(id, datos, actor) {
     if (fecha.getTime() < new Date(c.createdAt).getTime() - 60 * 1000) throw new ErrorCliente('La fecha de venta no puede ser anterior al alta del cliente.');
   }
   const observaciones = String(datos.observaciones || '').trim().slice(0, 1990).replace(/[.\s]+$/, '');
+  // eslint-disable-next-line global-require
+  const titulares = require('../titulares/servicio');
   const cuando = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' }).format(fecha);
   await sequelize.transaction(async (transaction) => {
+    // Los datos del titular (y condóminos) quedan cargados para que Administración patente o transfiera.
+    await titulares.definirTitulares(c, datos.titulares, actor, transaction);
     await c.update({ estado: 'Venta informada', proximoContacto: null, reconsultaEn: null, interes: unidad, ...(tipo ? { interesTipo: tipo } : {}) }, { transaction });
     await Evento.create({
       clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre,

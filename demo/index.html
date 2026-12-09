@@ -144,6 +144,9 @@ const S = {
   ],
   // Presupuestos, pruebas de manejo y archivos de cada cliente.
   presupuestos:[{numero:'P-000001',cli:'C12',tipo:'0km',items:[{unidad:'Pulse Drive Gris',precio:31000000,bonif:0},{unidad:'Cronos Drive Blanco',precio:27500000,bonif:0}],toma:0,anticipo:10000000,operacion:'Contado y financiado',condiciones:'Saldo con crédito prendario a 24 meses.',usado:{modelo:'Ka 2017',dominio:'AC 778 LP',permuta:false},valido:'2026-11-20',autor:'Lucas Gómez',fecha:'12/11/2026 17:10'}],
+  // Titulares ya cargados en ventas anteriores (se reusan: buscá "Rodríguez" o "30111222").
+  titulares:[{id:'T1',nombre:'Rodríguez, Martín',dni:'30111222',cuit:'20301112220',nac:'1983-05-10',iva:'Consumidor final',civil:'Soltero/a',profesion:'Comerciante',calle:'Alsina',numero:'120',cp:'8000',localidad:'Bahía Blanca',provincia:'Buenos Aires',celular:'291 455-1201',email:'martin@mail.com',cMail:true,cTel:true,creadoPor:'Lucas Gómez'}],
+  cambiosTit:[{tit:'T1',campo:'Alta',antes:'',despues:'Alta de Rodríguez, Martín',quien:'Lucas Gómez',fecha:'02/10/2026 11:20'}],
   pruebas:[{id:'PM1',cli:'C12',unidad:'Pulse Drive',dia:'2026-11-15',hora:'11:00',estado:'Agendada',obs:'Viene con el marido'}],
   adjuntos:[{cli:'C12',nombre:'DNI (frente y dorso).pdf',autor:'Lucas Gómez',fecha:'12/11/2026 17:20'}],
   tasaciones:[
@@ -364,6 +367,9 @@ function simularVista(numero){const p=S.presupuestos.find(x=>x.numero===numero),
   notifDemo(c.vendedor,`${c.nombre} vio el presupuesto ${p.numero}${p.vistas>1?' (vez '+p.vistas+')':''}.`,c.id);
   toast(`👁 ${esc(c.nombre)} abrió el link. A ${esc(c.vendedor)} le llegó el aviso (campanita y mail).`);
   const enPerfil=$('#modal').innerHTML.includes('Perfil del cliente');render();if(enPerfil)verCliCal(c.id);}
+function seccionTitDemo(p){if(!(p.titulares||[]).length)return '';
+ return `<div style="font-weight:600;margin:12px 0 4px">Titulares (para patentar o transferir)</div>`+p.titulares.map(x=>{const t=titDe(x.id);return `<div style="border-bottom:1px solid var(--line);padding:6px 0;font-size:14px"><b>${esc(t.nombre)}</b> <span class="pill" style="background:#dbe8f5">${x.rol} · ${x.pct} %</span><br><span style="color:var(--muted)">${esc(docTit(t))} · ${esc(t.iva)} · ${esc(t.civil)}${t.conyuge?' · cónyuge: '+esc(t.conyuge):''}<br>${esc(t.calle)} ${esc(t.numero)} · CP ${esc(t.cp)} · ${esc(t.localidad)}, ${esc(t.provincia)} · ${esc([t.celular,t.email].filter(Boolean).join(' · '))}<br>Acepta contacto: ${[t.cMail&&'por mail',t.cTel&&'por teléfono'].filter(Boolean).join(' y ')||'no dio consentimiento'}</span>
+  <details style="margin-top:4px"><summary style="color:var(--brand);cursor:pointer;font-size:13px">Ver cambios</summary><table style="margin-top:4px;font-size:13px"><tr><th>Fecha</th><th>Quién</th><th>Dato</th><th>Antes</th><th>Ahora</th></tr>${S.cambiosTit.filter(cc=>cc.tit===t.id).slice().reverse().map(cc=>`<tr><td>${esc(cc.fecha)}</td><td>${esc(cc.quien)}</td><td>${esc(cc.campo)}</td><td style="color:var(--muted)">${esc(cc.antes||'—')}</td><td>${esc(cc.despues)}</td></tr>`).join('')}</table></details></div>`;}).join('');}
 function notifDemo(para,texto,cli){(S.notifs=S.notifs||[]).unshift({para,texto,cli,leida:false,fecha:'13/11/2026 22:00'});}
 function dibujarCampana(){const el=$('#campana');if(!el)return;const yo=quienSoy(),mis=(S.notifs||[]).filter(n=>n.para===yo),nl=mis.filter(n=>!n.leida).length;
   if(role()!=='vendedor'){el.innerHTML='';return;}
@@ -486,7 +492,7 @@ function verCliCal(id){
       <span style="color:var(--muted)">Unidad actual del cliente</span><span>${p.usado?`${esc(p.modeloUsado)} (${esc(p.patente)})`:'No posee unidad de permuta'}</span>
       <span style="color:var(--muted)">Estado</span><span>${pillEstado(p.estado)}${p.motivo?' '+esc(p.motivo):''}</span></div>
       ${puedeReabrir(p)?`<div style="margin-top:10px"><button class="btn" onclick="abrirReabrir('${p.id}')">↺ Reabrir caso</button></div>`:''}
-      ${bloqueConsulta(p.consulta)}${listaGestiones(p.id,false)}
+      ${bloqueConsulta(p.consulta)}${listaGestiones(p.id,false)}${seccionTitDemo(p)}
       <div style="background:#4f86c6;color:#fff;font-weight:600;margin:14px -16px 6px;padding:8px 16px">Historial de eventos</div>
       ${evs(p).slice().reverse().map(ev).join('')||'<div class="hint">Sin eventos.</div>'}</div></details>`;};
   $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:980px"><div class="hd">Perfil del cliente<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
@@ -503,7 +509,7 @@ function verCliCal(id){
 }
 // ---------- Vistas ----------
 const TABS=[
-  ['inicio','Inicio'],['tablero','Tablero del vendedor'],['calendario','Calendario'],['stock','Stock'],['altas','Alta de stock'],['clientes','Ingreso de clientes'],['tasaciones','Tasaciones'],['pagos','Reservas y pagos'],['financiacion','Financiación'],['comisiones','Comisiones'],
+  ['inicio','Inicio'],['tablero','Tablero del vendedor'],['calendario','Calendario'],['stock','Stock'],['altas','Alta de stock'],['clientes','Ingreso de clientes'],['base','Base de clientes'],['tasaciones','Tasaciones'],['pagos','Reservas y pagos'],['financiacion','Financiación'],['comisiones','Comisiones'],
   ['usados','Usados en stock'],['cierre','Cierre y entrega'],['documentacion','Documentación'],['postventa','Postventa'],['alertas','Panel del dueño'],['reportes','Reportes'],['auditoria','Historial'],['usuarios','Usuarios'],
 ];
 let tab='inicio';
@@ -512,10 +518,10 @@ let stockFiltro={tipo:'Todos',estado:'Todos',q:''};
 const ROLES={
   duenio:{n:'Dueño',tabs:'*',si:'Ve todo: indicadores por vendedor, alertas y movimientos de todas las áreas. Pone el precio final de las operaciones.',no:'No necesita cargar nada: controla.'},
   gerente:{n:'Gerente',tabs:'*',si:'Pone el precio final de las operaciones, envía estados de cuenta, entrega unidades y ve las alertas.',no:'No cobra ni tasa.'},
-  admin:{n:'Administración',tabs:['inicio','stock','altas','pagos','financiacion','documentacion'],si:'Da de alta los 0km, factura, tramita financiaciones y documentación.',no:'No cobra, no tasa ni carga usados.'},
-  recepcion:{n:'Recepción',tabs:['inicio','stock','clientes'],si:'Carga al cliente en el primer contacto, con la pregunta del usado. El sistema asigna el vendedor.',no:'No ve pagos, tasaciones ni el panel del dueño.'},
-  vendedor:{n:'Vendedor (Lucas Gómez)',tabs:['tablero','calendario','stock','clientes','pagos','financiacion','comisiones','cierre'],si:'Ve solo sus clientes y el stock. El precio final lo pone el gerente o el dueño.',no:'No puede cobrar, tasar, vender usados, aprobar descuentos ni ver alertas.'},
-  caja:{n:'Caja',tabs:['inicio','stock','pagos','financiacion','cierre'],si:'Es la única que registra pagos y emite facturas. Cada pago bloquea la unidad y le avisa al cliente por WhatsApp.',no:'No tasa ni vende usados.'},
+  admin:{n:'Administración',tabs:['inicio','base','stock','altas','pagos','financiacion','documentacion'],si:'Da de alta los 0km, factura, tramita financiaciones y documentación.',no:'No cobra, no tasa ni carga usados.'},
+  recepcion:{n:'Recepción',tabs:['inicio','stock','clientes','base'],si:'Carga al cliente en el primer contacto, con la pregunta del usado. El sistema asigna el vendedor.',no:'No ve pagos, tasaciones ni el panel del dueño.'},
+  vendedor:{n:'Vendedor (Lucas Gómez)',tabs:['tablero','calendario','stock','clientes','base','pagos','financiacion','comisiones','cierre'],si:'Ve solo sus clientes y el stock. El precio final lo pone el gerente o el dueño.',no:'No puede cobrar, tasar, vender usados, aprobar descuentos ni ver alertas.'},
+  caja:{n:'Caja',tabs:['inicio','base','stock','pagos','financiacion','cierre'],si:'Es la única que registra pagos y emite facturas. Cada pago bloquea la unidad y le avisa al cliente por WhatsApp.',no:'No tasa ni vende usados.'},
   usados:{n:'Usados / Tasación',tabs:['inicio','stock','altas','tasaciones','usados'],si:'Es el único que tasa y vende usados, con el 08 a nombre de la agencia.',no:'No cobra ni ve el panel del dueño.'},
 };
 const tabsRol=()=>{const t=ROLES[role()].tabs;return t==='*'?TABS:TABS.filter(([k])=>t.includes(k));};
@@ -677,7 +683,8 @@ function guardarResp(id){const c=cli(id);const t=$('#rsT').value.trim();if(!t){t
 // "Vendido": unidad (la que le interesaba, se puede cambiar), fecha de venta (el momento, editable) y observaciones.
 function abrirVenta(id){const c=cli(id);detModo=null;
  const t0=c.interesTipo==='Usado'||c.tipo==='Usado'?'Usado':'0km';
- $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:640px"><div class="hd">Vendido · ${esc(c.nombre)}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
+ $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:780px"><div class="hd">Vendido · ${esc(c.nombre)}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
+ <div class="bx"><h4>TITULAR (DATOS PARA PATENTAR O TRANSFERIR)</h4><div id="titBox"></div></div>
  <div class="bx"><h4>TIPO DE VENTA</h4><div class="rad" style="margin:6px 0">${['0km','Usado'].map(t=>`<label><input type="radio" name="inT" value="${t}" ${t===t0?'checked':''} onchange="cambiarInteres(this.value)">${t}</label>`).join('')}</div>
   <label>Unidad</label><div id="inBox"><select class="f" id="inSel" onchange="const o=document.getElementById('inOtro');o.style.display=this.value==='__otro'?'block':'none';if(this.value==='__otro')o.focus()">${opcionesInteres(t0)}</select>
   <input id="inOtro" style="display:none;margin-top:6px" placeholder="Escribí modelo, versión o año"></div>
@@ -687,12 +694,58 @@ function abrirVenta(id){const c=cli(id);detModo=null;
  <div class="ft"><button class="btn" style="background:#5cb85c;margin:0" onclick="informarVenta('${c.id}')">Guardar</button></div></div></div>`;
  // Si ya tenía una unidad de interés del stock, viene elegida (se puede cambiar)
  const sel=$('#inSel');const op=[...sel.options].find(o=>c.interes&&o.value===c.interes);if(op)sel.value=op.value;else if(c.interes){sel.value='__otro';$('#inOtro').style.display='block';$('#inOtro').value=c.interes;}
+ ventaTit=(c.titulares||[]).map(x=>({...x}));titForm=null;titRes=null;dibujarTit();
 }
+// ---------- Titulares: se cargan una vez y se reusan (se buscan por DNI, CUIT/CUIL o apellido; no se duplican) ----------
+let ventaTit=[],titForm=null,titRes=null,baseQ='';
+function verTitDemo(id){const t=titDe(id);const cs=S.clientes.filter(c=>(c.titulares||[]).some(x=>x.id===id));
+ $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:820px"><div class="hd">${esc(t.nombre)}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div><div style="padding:14px 18px">
+  ${seccionTitDemo({titulares:[{id,rol:'Titular',pct:100}]}).replace(/<span class="pill"[^>]*>Titular · 100 %<\/span>/,'')}
+  <div style="font-weight:600;margin:12px 0 4px">Compras</div>${cs.length?`<table><tr><th>Unidad</th><th>Titularidad</th><th>Estado</th><th>Vendedor</th></tr>${cs.map(c=>{const x=c.titulares.find(y=>y.id===id);return `<tr><td>${esc(c.interes||'—')}</td><td>${x.rol} · ${x.pct} %</td><td>${pillEstado(c.estado)}</td><td>${esc(c.vendedor)}</td></tr>`;}).join('')}</table>`:'<div class="hint">Sin compras registradas.</div>'}
+ </div></div></div>`;}
+const titDe=id=>S.titulares.find(t=>t.id===id);
+const docTit=t=>[t.dni&&'DNI '+t.dni,t.cuit&&'CUIT/CUIL '+t.cuit].filter(Boolean).join(' · ');
+const CAMPOS_TIT=[['nombre','Apellido y nombre'],['dni','DNI'],['cuit','CUIT/CUIL'],['nac','Fecha de nacimiento','date'],['iva','IVA',['Consumidor final','Responsable inscripto','Monotributo','Exento']],['civil','Estado civil',['Soltero/a','Casado/a','Divorciado/a','Viudo/a','Unión convivencial']],['profesion','Profesión'],['calle','Calle'],['numero','Número'],['cp','Código postal'],['localidad','Localidad'],['provincia','Provincia'],['celular','Celular'],['email','Mail'],['conyuge','Cónyuge (apellido y nombre)'],['conyugeDni','DNI del cónyuge']];
+function dibujarTit(){const b=$('#titBox');if(!b)return;const total=Math.round(ventaTit.reduce((a,x)=>a+(+x.pct||0),0)*100)/100;
+ b.innerHTML=ventaTit.map((x,i)=>{const t=titDe(x.id);return `<div style="display:grid;grid-template-columns:1fr 120px 80px auto auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0"><div><b>${esc(t.nombre)}</b><br><small style="color:var(--muted)">${esc(docTit(t))}</small></div>
+  <select class="f" onchange="ventaTit[${i}].rol=this.value"><option ${x.rol==='Comprador'?'selected':''}>Comprador</option><option ${x.rol==='Condómino'?'selected':''}>Condómino</option></select>
+  <span><input class="f" type="number" min="1" max="100" value="${x.pct}" style="width:62px" oninput="ventaTit[${i}].pct=this.value;dibujarTotalTit()"> %</span>
+  <button class="btn sm ghost" onclick="titForm={id:'${t.id}'};dibujarTit()">Revisar / actualizar</button><button class="btn sm ghost" onclick="ventaTit.splice(${i},1);dibujarTit()">✕</button></div>`;}).join('')
+  +(ventaTit.length?`<div id="titTot" style="margin:6px 0;font-size:13px"></div>`:'')
+  +(titForm?formTit():`<div style="display:flex;gap:8px;margin-top:8px"><input class="f" id="titQ" placeholder="Buscar por DNI, CUIT/CUIL o apellido" style="flex:1" onkeydown="if(event.key==='Enter')buscarTit()"><button class="btn sm ghost" onclick="buscarTit()">Buscar</button></div>
+  ${titRes?`<div style="border:1px solid var(--line);border-radius:8px;padding:6px;margin-top:6px">${titRes.map(t=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 6px"><span><b>${esc(t.nombre)}</b> <small style="color:var(--muted)">· ${esc(docTit(t))} · ${esc(t.localidad||'')}</small></span><button class="btn sm" onclick="titForm={id:'${t.id}',agregar:true};dibujarTit()">Elegir</button></div>`).join('')||'<div class="hint" style="padding:4px 6px">No está cargado.</div>'}<button class="btn sm ghost" style="margin:6px" onclick="titForm={nuevo:true};dibujarTit()">+ Cargar titular nuevo</button></div>`:''}`);
+ dibujarTotalTit();}
+function dibujarTotalTit(){const e=$('#titTot');if(!e)return;const total=Math.round(ventaTit.reduce((a,x)=>a+(+x.pct||0),0)*100)/100;e.innerHTML=total===100?`<span style="color:var(--muted)">Total: 100 % ✓</span>`:`<span style="color:var(--bad)">Total: ${total} % (tiene que sumar 100 %)</span>`;}
+function buscarTit(){const q=($('#titQ').value||'').trim(),d=q.replace(/\D/g,'');if(d.length<7&&q.replace(/\s/g,'').length<3){toast('Buscá por DNI, CUIT/CUIL o al menos 3 letras del apellido.');return;}
+ const n=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ titRes=S.titulares.filter(t=>!ventaTit.some(x=>x.id===t.id)&&(d.length>=7?(t.dni===d||t.cuit===d||(t.cuit||'').slice(2,10)===d.padStart(8,'0')):n(t.nombre).includes(n(q)))).slice(0,8);
+ audit('Titular','Búsqueda de titular',`"${q}" · ${titRes.length} resultado(s)`);dibujarTit();}
+function formTit(){const t=titForm.id?titDe(titForm.id):{};const v=k=>esc(t[k]||'');
+ return `<div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px"><b>${titForm.nuevo?'Nuevo titular':'Datos de '+esc(t.nombre)}</b>${titForm.nuevo?'':'<div class="hint">Revisá y actualizá lo que cambió: cada cambio queda registrado con el dato anterior.</div>'}
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;margin-top:6px">${CAMPOS_TIT.map(([k,l,tipo])=>`<div><label>${l}</label>${Array.isArray(tipo)?`<select class="f" id="tf_${k}"><option value="">Elegí</option>${tipo.map(o=>`<option ${t[k]===o?'selected':''}>${o}</option>`).join('')}</select>`:`<input class="f" id="tf_${k}" ${tipo==='date'?'type="date"':''} value="${v(k)}">`}</div>`).join('')}</div>
+  <div style="margin:8px 0;padding:8px 10px;background:#f8fafc;border-radius:8px"><b style="font-size:14px">Consentimiento de contacto:</b> <label class="in"><input type="checkbox" id="tf_cMail" ${t.cMail?'checked':''}> Mail</label> <label class="in"><input type="checkbox" id="tf_cTel" ${t.cTel?'checked':''}> Teléfono</label></div>
+  <div id="tfErr" style="color:var(--bad)"></div><div style="text-align:right"><button class="btn sm ghost" onclick="titForm=null;dibujarTit()">Cancelar</button> <button class="btn sm" onclick="guardarTit()">${titForm.nuevo?'Crear titular':'Guardar'}</button></div></div>`;}
+function guardarTit(){const d={};CAMPOS_TIT.forEach(([k])=>d[k]=($('#tf_'+k).value||'').trim());d.cMail=$('#tf_cMail').checked;d.cTel=$('#tf_cTel').checked;d.dni=d.dni.replace(/\D/g,'');d.cuit=d.cuit.replace(/\D/g,'');
+ const err=m=>$('#tfErr').textContent=m;
+ const falta=['nombre','dni','cuit','nac','iva','civil','calle','numero','cp','localidad','provincia'].filter(k=>!d[k]).map(k=>CAMPOS_TIT.find(x=>x[0]===k)[1]);
+ if(!d.celular&&!d.email)falta.push('Celular o mail');if(d.civil==='Casado/a'&&(!d.conyuge||!d.conyugeDni))falta.push('Cónyuge y su DNI');
+ if(falta.length)return err('Faltan: '+falta.join(', ')+'.');
+ if(!/^\d{7,8}$/.test(d.dni))return err('DNI inválido.');if(!/^\d{11}$/.test(d.cuit))return err('CUIT/CUIL inválido.');
+ const dup=S.titulares.find(t=>t.id!==titForm.id&&(t.dni===d.dni||t.cuit===d.cuit));if(dup)return err(`Ya existe: ${dup.nombre}. Buscalo y elegilo.`);
+ if(titForm.nuevo){const t={id:'T'+(S.titulares.length+1),...d,creadoPor:quienSoy()};S.titulares.push(t);S.cambiosTit.push({tit:t.id,campo:'Alta',antes:'',despues:'Alta de '+t.nombre,quien:quienSoy(),fecha:'13/11/2026 22:00'});audit('Titular','Alta de titular',t.nombre);ventaTit.push({id:t.id,rol:ventaTit.length?'Condómino':'Comprador',pct:ventaTit.length?Math.max(0,100-ventaTit.reduce((a,x)=>a+(+x.pct||0),0)):100});}
+ else{const t=titDe(titForm.id);const et=Object.fromEntries(CAMPOS_TIT.map(x=>[x[0],x[1]]));et.cMail='Consentimiento por mail';et.cTel='Consentimiento por teléfono';
+  Object.keys(d).forEach(k=>{const a=t[k]??'',n=d[k];const ta=typeof a==='boolean'?(a?'Sí':'No'):String(a),tn=typeof n==='boolean'?(n?'Sí':'No'):String(n);if(ta!==tn&&!(ta===''&&tn==='No')){S.cambiosTit.push({tit:t.id,campo:et[k],antes:ta,despues:tn,quien:quienSoy(),fecha:'13/11/2026 22:00'});t[k]=n;}});
+  if(titForm.agregar)ventaTit.push({id:t.id,rol:ventaTit.length?'Condómino':'Comprador',pct:ventaTit.length?Math.max(0,100-ventaTit.reduce((a,x)=>a+(+x.pct||0),0)):100});}
+ titForm=null;titRes=null;dibujarTit();}
 function informarVenta(id){const c=cli(id);
+ if(!ventaTit.length){toast('Cargá el titular: buscalo por DNI, CUIT/CUIL o apellido, o cargalo nuevo.');return;}
+ if(ventaTit.filter(x=>x.rol==='Comprador').length!==1){toast('Tiene que haber un comprador; el resto, condóminos.');return;}
+ const totTit=Math.round(ventaTit.reduce((a,x)=>a+(+x.pct||0),0)*100)/100;if(totTit!==100){toast(`Los porcentajes tienen que sumar 100 % (suman ${totTit} %).`);return;}
  const t=document.querySelector('input[name=inT]:checked').value,sv=$('#inSel').value,u=sv==='__otro'?$('#inOtro').value.trim():sv;
  if(!u){toast(sv==='__otro'?'Escribí qué unidad vendió.':'Elegí la unidad vendida, o "Otro".');return;}
  const f=$('#vtF').value;if(!f){toast('Indicá la fecha de venta.');return;}if(f>'2026-11-13T22:00'){toast('La fecha de venta no puede ser futura.');return;}
  const obs=$('#vtObs').value.trim().replace(/[.\s]+$/,'');
+ c.titulares=ventaTit.map(x=>({...x,pct:+x.pct}));evs(c).push({fecha:'13/11/2026 22:00',desc:'Titulares: '+c.titulares.map(x=>`${titDe(x.id).nombre} (${x.rol==='Comprador'?'comprador':'condómino'}, ${x.pct} %)`).join(' · ')+'.',quien:quienSoy()});
  c.estado='Venta informada';c.interes=u;c.tipo=t;c.interesTipo=t;
  evs(c).push({fecha:'13/11/2026 22:00',desc:'Vendido ('+t+') · '+u+' · fecha de venta '+fmtF(f.slice(0,10))+' '+f.slice(11)+(obs?' · '+obs:'')+'. Pendiente de seña en Caja.',quien:c.vendedor});
  cerrarModal();detAbierto=null;detModo=null;
@@ -860,6 +913,17 @@ altas(){
    </div></div>
   ${es0?`<div class="card" style="margin-top:16px"><h3>Pendientes de recepción (${pendRec.length})</h3><div class="sub">Dadas de alta pero todavía no llegaron a la playa. No se pueden vender hasta marcarlas como recibidas (llaves, kit, km y daños controlados).</div>
    ${pendRec.length?`<div style="overflow-x:auto"><table><tr><th>Unidad</th><th>VIN</th><th>Motor</th><th>Precio</th><th>Alta</th><th></th></tr>${pendRec.map(u=>`<tr><td><b>${esc(u.modelo)}</b> <small>${esc(u.color)}</small></td><td>${esc(u.vin)}</td><td>${esc(u.motor)}</td><td style="white-space:nowrap">${money(u.precio)}</td><td><small>${esc(u.alta||'')}</small></td><td><button class="btn sm" onclick="recibir('${u.id}')" ${ok?'':'disabled'}>Marcar recibida</button></td></tr>`).join('')}</table></div>`:'<div class="hint">No hay unidades pendientes.</div>'}</div>`:''}`;
+},
+base(){
+  const esV=role()==='vendedor',n=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=baseQ.trim(),d=q.replace(/\D/g,'');
+  const compras=t=>S.clientes.filter(c=>(c.titulares||[]).some(x=>x.id===t.id));
+  const propio=t=>compras(t).some(c=>c.vendedor===quienSoy());
+  const lista=S.titulares.filter(t=>!q||(d.length>=4&&d.length===q.replace(/[\s.-]/g,'').length?((t.dni||'').includes(d)||(t.cuit||'').includes(d)):n(t.nombre+' '+(t.localidad||'')).includes(n(q)))).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+  return `<h2>Base de clientes</h2><p class="lead">${esV?'Todos los clientes de la concesionaria, para saber si ya existen. Los datos completos los ves de tus clientes; los demás se eligen al marcar "Vendido".':'Todos los clientes (titulares) en orden alfabético, con sus datos para patentar o transferir y sus compras.'}</p>
+  <div style="display:flex;gap:8px;margin-bottom:12px"><input class="f" id="baseQ" value="${esc(baseQ)}" placeholder="Apellido, nombre, DNI, CUIT/CUIL o localidad" style="max-width:380px" onkeydown="if(event.key==='Enter'){baseQ=this.value;render()}"><button class="btn ghost" onclick="baseQ=$('#baseQ').value;render()">Buscar</button>${q?'<button class="btn ghost" onclick="baseQ=\'\';render()">Ver todos</button>':''}</div>
+  <div class="card"><table><tr><th>Cliente</th><th>Documento</th><th>Localidad</th><th>Contacto</th><th style="text-align:right">Compras</th></tr>
+  ${lista.map(t=>{const ve=!esV||propio(t);return `<tr ${ve?`style="cursor:pointer" onclick="verTitDemo('${t.id}')"`:''}><td><b>${esc(t.nombre)}</b>${esV&&propio(t)?' <span class="pill" style="background:#dbe8f5">Tuyo</span>':''}</td><td>${ve?esc(docTit(t)):'—'}</td><td>${esc(t.localidad||'—')}</td><td>${ve?esc([t.celular,t.email].filter(Boolean).join(' · ')):'—'}</td><td style="text-align:right">${compras(t).length}</td></tr>`;}).join('')||'<tr><td colspan="5" class="hint">No hay clientes con esa búsqueda.</td></tr>'}</table>
+  <div class="hint" style="margin-top:8px">${lista.length} cliente(s). Sin descarga ni exportación${q?'; la búsqueda queda registrada':''}.</div></div>`;
 },
 nueva(){
   const jefe=['gerente','duenio'].includes(role()),esV=role()==='vendedor';

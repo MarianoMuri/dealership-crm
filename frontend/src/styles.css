@@ -199,3 +199,14 @@ button.link{background:none;border:0;color:var(--brand,#1f4fd8);cursor:pointer;f
 .vigencia{padding:9px 0;font-weight:600}
 .link-azul{background:none;border:0;padding:0;margin:-4px 0 12px;color:#2a6ebb;font:inherit;font-size:15px;cursor:pointer;text-align:left}
 .link-azul:hover{text-decoration:underline}
+.sub-tit{margin:16px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#64748b}
+.buscar-titular .resultados{border:1px solid #e2e8f0;border-radius:8px;padding:6px;margin-top:6px}
+.buscar-titular .resultado{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 8px;border-bottom:1px solid #f1f5f9}
+.titular-fila{display:grid;grid-template-columns:1fr 130px 90px auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eef1f5}
+.titular-fila .pct{display:flex;align-items:center;gap:4px;margin:0}.titular-fila .pct input{width:70px}
+.titular-ficha{border-top:1px solid #eef1f5;padding-top:10px;margin-top:10px}.titular-ficha:first-of-type{border-top:0;margin-top:0}
+.tf-cab{margin-bottom:6px}
+.tabla-cambios{width:100%;border-collapse:collapse;font-size:14px}.tabla-cambios th,.tabla-cambios td{text-align:left;padding:6px;border-bottom:1px solid #eef1f5}
+@media(max-width:820px){.titular-fila{grid-template-columns:1fr 1fr}}
+.consentimiento{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 4px;padding:10px 12px;background:#f8fafc;border-radius:8px}.consentimiento span{font-weight:600;font-size:14px}
+.paginas{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}.paginas .muted{margin-right:auto}

@@ -463,6 +463,59 @@ const Derivacion = sequelize.define('Derivacion', {
   motivo: { type: DataTypes.STRING },
 }, { tableName: 'derivaciones', updatedAt: false, indexes: [{ fields: ['deVendedorId'] }] });
 
+// ---------- Titulares (datos permanentes del comprador, para patentar o transferir) ----------
+// Se cargan una vez y se reusan en cada venta. Cada cambio queda en cambios_titular (inalterable).
+const CONDICIONES_IVA = ['Consumidor final', 'Responsable inscripto', 'Monotributo', 'Exento'];
+const ESTADOS_CIVILES = ['Soltero/a', 'Casado/a', 'Divorciado/a', 'Viudo/a', 'Unión convivencial'];
+const Titular = sequelize.define('Titular', {
+  tipo: { type: DataTypes.ENUM('Persona', 'Empresa'), allowNull: false, defaultValue: 'Persona' },
+  nombre: { type: DataTypes.STRING, allowNull: false }, // apellido y nombre, o razón social
+  dni: { type: DataTypes.STRING(8), unique: true },
+  cuit: { type: DataTypes.STRING(11), unique: true }, // CUIT o CUIL
+  fechaNacimiento: { type: DataTypes.DATEONLY },
+  condicionIva: { type: DataTypes.ENUM(...CONDICIONES_IVA) },
+  estadoCivil: { type: DataTypes.ENUM(...ESTADOS_CIVILES) },
+  profesion: { type: DataTypes.STRING },
+  calle: { type: DataTypes.STRING },
+  numero: { type: DataTypes.STRING(10) },
+  piso: { type: DataTypes.STRING(10) },
+  codigoPostal: { type: DataTypes.STRING(10) },
+  localidad: { type: DataTypes.STRING },
+  provincia: { type: DataTypes.STRING },
+  email: { type: DataTypes.STRING },
+  telefonoFijo: { type: DataTypes.STRING(30) },
+  celular: { type: DataTypes.STRING(30) },
+  // Consentimiento de contacto (por separado): si aceptó que lo contacten por mail y por teléfono.
+  consentimientoEmail: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  consentimientoTelefono: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  empresaNombre: { type: DataTypes.STRING }, // dónde trabaja
+  empresaCuit: { type: DataTypes.STRING(11) },
+  empresaDomicilio: { type: DataTypes.STRING },
+  empresaTelefono: { type: DataTypes.STRING(30) },
+  conyuge: { type: DataTypes.JSON }, // { nombre, dni, cuit, fechaNacimiento, condicionIva, profesion, empresa... }
+  representante: { type: DataTypes.JSON }, // empresas: quien firma { nombre, dni, cuit, cargo }
+  creadoPor: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'titulares', indexes: [{ fields: ['nombre'] }] });
+
+const CambioTitular = sequelize.define('CambioTitular', {
+  campo: { type: DataTypes.STRING(40), allowNull: false },
+  antes: { type: DataTypes.TEXT },
+  despues: { type: DataTypes.TEXT },
+  autor: { type: DataTypes.STRING, allowNull: false },
+}, { tableName: 'cambios_titular', updatedAt: false });
+Titular.hasMany(CambioTitular, { foreignKey: { name: 'titularId', allowNull: false } });
+CambioTitular.belongsTo(Titular, { foreignKey: 'titularId' });
+
+// Titulares de una venta (cliente/oportunidad): comprador y condóminos, con el porcentaje de cada uno (suman 100).
+const TitularVenta = sequelize.define('TitularVenta', {
+  rol: { type: DataTypes.ENUM('Comprador', 'Condómino'), allowNull: false },
+  porcentaje: { type: DataTypes.DECIMAL(5, 2), allowNull: false },
+}, { tableName: 'titulares_venta', updatedAt: false, indexes: [{ unique: true, fields: ['clienteId', 'titularId'] }, { fields: ['titularId'] }] });
+Cliente.hasMany(TitularVenta, { foreignKey: { name: 'clienteId', allowNull: false } });
+TitularVenta.belongsTo(Cliente, { foreignKey: 'clienteId' });
+Titular.hasMany(TitularVenta, { foreignKey: { name: 'titularId', allowNull: false } });
+TitularVenta.belongsTo(Titular, { foreignKey: 'titularId' });
+
 // Avisos para un usuario (la campanita): por ejemplo, "el cliente vio el presupuesto".
 const Notificacion = sequelize.define('Notificacion', {
   tipo: { type: DataTypes.STRING(40), allowNull: false },
@@ -480,7 +533,7 @@ for (const M of [Presupuesto, PruebaManejo, Adjunto, Derivacion]) {
 
 // ---------- Historial inalterable ----------
 // 1) Desde la aplicación: Auditoría y Eventos no se editan ni se borran.
-for (const M of [Auditoria, Evento]) {
+for (const M of [Auditoria, Evento, CambioTitular]) {
   const bloquear = () => { throw new Error(`${M.name}: el historial no se puede modificar ni borrar.`); };
   M.addHook('beforeUpdate', bloquear);
   M.addHook('beforeDestroy', bloquear);
@@ -493,7 +546,7 @@ sequelize.addHook('afterBulkSync', async () => {
   await sequelize.query(`
     CREATE OR REPLACE FUNCTION historial_inalterable() RETURNS trigger AS $$
     BEGIN RAISE EXCEPTION 'El historial no se puede modificar ni borrar'; END; $$ LANGUAGE plpgsql;`);
-  for (const tabla of ['auditoria', 'eventos']) {
+  for (const tabla of ['auditoria', 'eventos', 'cambios_titular']) {
     await sequelize.query(`DROP TRIGGER IF EXISTS ${tabla}_inalterable ON ${tabla};
       CREATE TRIGGER ${tabla}_inalterable BEFORE UPDATE OR DELETE ON ${tabla} FOR EACH ROW EXECUTE FUNCTION historial_inalterable();`);
   }
@@ -507,4 +560,5 @@ module.exports = {
   Derivacion, Presupuesto, TIPOS_PRESUPUESTO, TIPOS_OPERACION, PruebaManejo, ESTADOS_PRUEBA, Adjunto,
   Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, LineaFinanciacion, ResumenDiario,
   Documento, Configuracion, Concesionaria, Notificacion,
+  Titular, CambioTitular, TitularVenta, CONDICIONES_IVA, ESTADOS_CIVILES,
 };
