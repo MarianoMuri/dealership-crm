@@ -12,22 +12,31 @@ import { Campo, ErrorMsg, Modal, Pill } from './ui';
  */
 const n = (v) => (v === '' || v === null || v === undefined ? 0 : Number(v));
 const vacio = (v) => (v === null || v === undefined ? '' : String(v));
+const r2 = (x) => Math.round(x * 100) / 100;
+
+/** Los gastos de la hoja, en orden (los mismos que valida el sistema). */
+export const GASTOS = [['flete', 'Flete'], ['formularios', 'Formularios'], ['patentamiento', 'Gastos de patentamiento'], ['cedulaAzul', 'Cédula azul'],
+  ['otorgamientoCredito', 'Otorgamiento de crédito'], ['sellado', 'Sellado'], ['prenda', 'Confección de prenda'], ['envio', 'Gastos de envío'],
+  ['grabado', 'Grabado de autopartes (GP02)'], ['selladoPrenda', 'Sellado de prenda'], ['impuestoProvincial', 'Impuesto provincial'],
+  ['proporcionalPatente', 'Proporcional de patente'], ['otros', 'Otros']];
+const UNIDAD_VACIA = { stockTipo: '', stockId: '', interno: '', marca: '', modelo: '', version: '', anio: '', color1: '', color2: '', color3: '', dominio: '', vin: '', nroPosicion: '' };
 
 export function preventaInicial(cliente, previa) {
+  const s = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, typeof v === 'boolean' ? v : vacio(v)]));
   if (previa) {
-    const s = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, typeof v === 'boolean' ? v : vacio(v)]));
     return {
-      fecha: previa.fecha, unidad: s(previa.unidad), precioVenta: vacio(previa.precioVenta), pagos: s(previa.pagos),
+      fecha: previa.fecha, sucursal: previa.sucursal || '', unidad: { ...UNIDAD_VACIA, ...s(previa.unidad), ...(previa.unidad.stockId ? {} : { stockTipo: 'manual', stockId: '' }) }, tipoStock: previa.unidad.stockTipo || (cliente.interesTipo === 'Usado' ? 'Usado' : '0km'),
+      precioLista: vacio(previa.precioLista), precioVenta: vacio(previa.precioVenta), descuento: vacio(previa.descuento), pagos: s(previa.pagos),
       usadoEntregado: s(previa.usadoEntregado || { copiaTitulo: false }), gastos: s(previa.gastos), patenta: previa.patenta,
       hojaDeRuta: previa.hojaDeRuta, financiacion: s(previa.financiacion || { prenda: false }), observaciones: previa.observaciones || '',
       vendedores: previa.vendedores.map((v) => ({ usuarioId: String(v.usuarioId), comision: vacio(v.comision) })).concat(previa.vendedores.length < 2 ? [{ usuarioId: '', comision: '' }] : []),
     };
   }
   return {
-    fecha: '', unidad: { interno: '', marca: '', modelo: '', anio: '', color1: '', color2: '', color3: '', dominio: '', nroPosicion: '' },
-    precioVenta: '', pagos: { contadoInmediato: '', contadoAlRetirar: '', usado: '', financiacion: '', financiacionTipo: '' },
+    fecha: '', sucursal: '', unidad: { ...UNIDAD_VACIA }, tipoStock: cliente.interesTipo === 'Usado' ? 'Usado' : '0km',
+    precioLista: '', precioVenta: '', descuento: '', pagos: { contadoInmediato: '', contadoAlRetirar: '', usado: '', financiacion: '', financiacionTipo: '' },
     usadoEntregado: { marca: '', modelo: '', anio: '', color: '', dominio: '', copiaTitulo: false },
-    gastos: { flete: '', formularios: '', patentamiento: '', cedulaAzul: '', cedulaAzulCantidad: '', otorgamientoCredito: '', sellado: '', prenda: '', envio: '' },
+    gastos: { ...Object.fromEntries(GASTOS.map(([k]) => [k, ''])), cedulaAzulCantidad: '', observacion: '' },
     patenta: '', hojaDeRuta: false,
     financiacion: { entidad: '', capital: '', plazo: '', cuotas: '', tasa: '', interes: '', prenda: false, valorPrimeraCuota: '', primerVencimiento: '' },
     observaciones: '',
@@ -36,17 +45,18 @@ export function preventaInicial(cliente, previa) {
 }
 
 const totalPagos = (p) => n(p.contadoInmediato) + n(p.contadoAlRetirar) + n(p.usado) + n(p.financiacion);
-const GASTOS = [['flete', 'Flete'], ['formularios', 'Formularios'], ['patentamiento', 'Gastos de patentamiento'], ['cedulaAzul', 'Cédula azul'],
-  ['otorgamientoCredito', 'Otorgamiento de crédito'], ['sellado', 'Sellado'], ['prenda', 'Confección de prenda'], ['envio', 'Gastos de envío']];
-const totalGastos = (g) => GASTOS.reduce((a, [k]) => a + n(g?.[k]), 0);
+const totalGastos = (g) => r2(GASTOS.reduce((a, [k]) => a + n(g?.[k]), 0));
 
 /** Lo que se manda a la API. */
 export function armarPreventa(v) {
   const usaUsado = n(v.pagos.usado) > 0;
   const financia = n(v.pagos.financiacion) > 0;
+  const delStock = Boolean(v.unidad.stockId);
   return {
     ...(v.fecha ? { fecha: v.fecha } : {}),
-    unidad: v.unidad, precioVenta: v.precioVenta, pagos: v.pagos, gastos: v.gastos, patenta: v.patenta, hojaDeRuta: v.hojaDeRuta,
+    sucursal: v.sucursal || undefined,
+    unidad: delStock ? { ...v.unidad, stockId: Number(v.unidad.stockId) } : { ...v.unidad, stockTipo: null, stockId: null },
+    precioLista: v.precioLista, precioVenta: v.precioVenta, pagos: v.pagos, gastos: v.gastos, patenta: v.patenta, hojaDeRuta: v.hojaDeRuta,
     observaciones: v.observaciones,
     usadoEntregado: usaUsado ? v.usadoEntregado : null,
     financiacion: financia ? v.financiacion : null,
@@ -61,41 +71,122 @@ function Txt({ label, valor, onCambio, ...resto }) {
   return <Campo label={label}><input value={valor} onChange={(e) => onCambio(e.target.value)} {...resto} /></Campo>;
 }
 
+/** Elegir la unidad del stock (0km o usado). Si no está, se carga a mano. */
+function ElegirUnidad({ v, onCambio }) {
+  const [q, setQ] = useState('');
+  const stock = useDatos('/api/stock/para-preventa', { tipo: v.tipoStock, q });
+  const lista = stock.datos?.unidades || [];
+  const aMano = v.unidad.stockId === '' && v.unidad.stockTipo === 'manual';
+  const elegir = (id) => {
+    if (id === 'manual') { onCambio({ ...v, unidad: { ...UNIDAD_VACIA, stockTipo: 'manual' }, precioLista: '' }); return; }
+    const x = lista.find((u) => String(u.stockId) === id);
+    if (!x) { onCambio({ ...v, unidad: { ...UNIDAD_VACIA }, precioLista: '' }); return; }
+    const unidad = { ...UNIDAD_VACIA, ...Object.fromEntries(Object.entries(x).filter(([k]) => k in UNIDAD_VACIA).map(([k, val]) => [k, vacio(val)])), marca: v.unidad.marca };
+    const lp = String(x.precioLista || '');
+    onCambio({ ...v, unidad, precioLista: lp, precioVenta: v.precioVenta || lp, descuento: v.precioVenta ? String(r2(n(lp) - n(v.precioVenta))) : '0' });
+  };
+  return (
+    <>
+      <div className="grid g3">
+        <Campo label="Tipo">
+          <select value={v.tipoStock} onChange={(e) => onCambio({ ...v, tipoStock: e.target.value, unidad: { ...UNIDAD_VACIA }, precioLista: '' })}>
+            <option value="0km">0km</option><option value="Usado">Usado</option>
+          </select>
+        </Campo>
+        <Txt label="Buscar en el stock" valor={q} onCambio={setQ} placeholder="Modelo, versión, VIN o patente" />
+        <Campo label="Unidad que se vende">
+          <select value={aMano ? 'manual' : v.unidad.stockId} onChange={(e) => elegir(e.target.value)} required>
+            <option value="">Elegí del stock</option>
+            {lista.map((u) => <option key={u.stockId} value={u.stockId}>{u.descripcion}{u.estado !== 'Disponible' && u.estado !== 'En stock' ? ` (${u.estado})` : ''}</option>)}
+            {v.unidad.stockId && !lista.some((u) => String(u.stockId) === v.unidad.stockId) && <option value={v.unidad.stockId}>{v.unidad.modelo} (elegida)</option>}
+            <option value="manual">No está en el stock: cargarla a mano</option>
+          </select>
+        </Campo>
+      </div>
+      {(v.unidad.stockId || aMano) && (
+        <div className="grid g4">
+          <Txt label="Interno" valor={v.unidad.interno} onCambio={(x) => onCambio({ ...v, unidad: { ...v.unidad, interno: x } })} maxLength={20} readOnly={Boolean(v.unidad.stockId) && v.tipoStock === '0km'} />
+          <Txt label="Marca" valor={v.unidad.marca} onCambio={(x) => onCambio({ ...v, unidad: { ...v.unidad, marca: x } })} maxLength={40} />
+          <Txt label="Modelo" valor={v.unidad.modelo} onCambio={(x) => onCambio({ ...v, unidad: { ...v.unidad, modelo: x } })} maxLength={120} required readOnly={Boolean(v.unidad.stockId)} />
+          <Txt label="Versión" valor={v.unidad.version} onCambio={(x) => onCambio({ ...v, unidad: { ...v.unidad, version: x } })} maxLength={80} readOnly={Boolean(v.unidad.stockId)} />
+          <Num label="Año" valor={v.unidad.anio} onCambio={(x) => onCambio({ ...v, unidad: { ...v.unidad, anio: x } })} step="1" max="2100" />
+          <Txt label="Color 1" valor={v.unidad.color1} onCambio={(x) => onCambio({ ...v, unidad: { ...v.unidad, color1: x } })} maxLength={40} readOnly={Boolean(v.unidad.stockId)} />
+          <Txt label="Color 2" valor={v.unidad.color2} onCambio={(x) => onCambio({ ...v, unidad: { ...v.unidad, color2: x } })} maxLength={40} />
+          <Txt label="Color 3" valor={v.unidad.color3} onCambio={(x) => onCambio({ ...v, unidad: { ...v.unidad, color3: x } })} maxLength={40} />
+          <Txt label="Dominio" valor={v.unidad.dominio} onCambio={(x) => onCambio({ ...v, unidad: { ...v.unidad, dominio: x } })} maxLength={12} readOnly={Boolean(v.unidad.stockId) && v.tipoStock === 'Usado'} />
+          <Txt label="VIN / chasis" valor={v.unidad.vin} onCambio={(x) => onCambio({ ...v, unidad: { ...v.unidad, vin: x } })} maxLength={17} readOnly={Boolean(v.unidad.stockId) && v.tipoStock === '0km'} />
+          <Txt label="N° de posición" valor={v.unidad.nroPosicion} onCambio={(x) => onCambio({ ...v, unidad: { ...v.unidad, nroPosicion: x } })} maxLength={20} />
+        </div>
+      )}
+    </>
+  );
+}
+
 export function CamposPreventa({ valor: v, onCambio }) {
   const vendedores = useDatos('/api/clientes/vendedores');
+  const conc = useDatos('/api/concesionaria');
+  const sucursales = conc.datos?.concesionaria?.sucursales || [];
   const set = (grupo, k) => (x) => onCambio({ ...v, [grupo]: { ...v[grupo], [k]: x } });
   const setVend = (i, k) => (x) => onCambio({ ...v, vendedores: v.vendedores.map((y, j) => (j === i ? { ...y, [k]: x } : y)) });
+  // Precio de venta y descuento se calculan uno con el otro, a partir del precio de lista.
+  const setVenta = (x) => onCambio({ ...v, precioVenta: x, descuento: x === '' || v.precioLista === '' ? '' : String(r2(n(v.precioLista) - n(x))) });
+  const setDescuento = (x) => onCambio({ ...v, descuento: x, precioVenta: x === '' || v.precioLista === '' ? v.precioVenta : String(r2(n(v.precioLista) - n(x))) });
+  const setLista = (x) => onCambio({ ...v, precioLista: x, descuento: v.precioVenta === '' || x === '' ? '' : String(r2(n(x) - n(v.precioVenta))) });
+  const tg = totalGastos(v.gastos);
+  const aPagar = r2(n(v.precioVenta) + tg);
   const tp = totalPagos(v.pagos);
-  const dif = n(v.precioVenta) - tp;
+  const dif = r2(aPagar - tp);
   const lista = vendedores.datos?.vendedores || [];
+  const delStock = Boolean(v.unidad.stockId);
   return (
     <div className="preventa-form">
+      {sucursales.length > 0 && (
+        <div className="grid g3">
+          <Campo label="Sucursal donde se vendió">
+            <select value={v.sucursal} onChange={(e) => onCambio({ ...v, sucursal: e.target.value })} required>
+              <option value="">Elegí</option>
+              {sucursales.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          </Campo>
+        </div>
+      )}
       <h4 className="sub-tit">Unidad</h4>
-      <div className="grid g4">
-        <Txt label="Interno" valor={v.unidad.interno} onCambio={set('unidad', 'interno')} maxLength={20} />
-        <Txt label="Marca" valor={v.unidad.marca} onCambio={set('unidad', 'marca')} maxLength={40} required />
-        <Txt label="Modelo / versión" valor={v.unidad.modelo} onCambio={set('unidad', 'modelo')} maxLength={120} required />
-        <Num label="Año" valor={v.unidad.anio} onCambio={set('unidad', 'anio')} step="1" max="2100" />
-        <Txt label="Color 1" valor={v.unidad.color1} onCambio={set('unidad', 'color1')} maxLength={40} />
-        <Txt label="Color 2" valor={v.unidad.color2} onCambio={set('unidad', 'color2')} maxLength={40} />
-        <Txt label="Color 3" valor={v.unidad.color3} onCambio={set('unidad', 'color3')} maxLength={40} />
-        <Txt label="Dominio" valor={v.unidad.dominio} onCambio={set('unidad', 'dominio')} maxLength={12} />
-        <Txt label="N° de posición" valor={v.unidad.nroPosicion} onCambio={set('unidad', 'nroPosicion')} maxLength={20} />
-      </div>
+      <ElegirUnidad v={v} onCambio={onCambio} />
 
-      <h4 className="sub-tit">Precio y forma de pago</h4>
+      <h4 className="sub-tit">Precio</h4>
       <div className="grid g3">
-        <Num label="Precio de venta de la unidad" valor={v.precioVenta} onCambio={(x) => onCambio({ ...v, precioVenta: x })} required />
+        <Num label="Precio de lista" valor={v.precioLista} onCambio={setLista} required readOnly={delStock} />
+        <Num label="Descuento" valor={v.descuento} onCambio={setDescuento} />
+        <Num label="Precio de venta" valor={v.precioVenta} onCambio={setVenta} required />
+      </div>
+      {delStock && <p className="muted">El precio de lista sale del stock.</p>}
+      {n(v.descuento) < 0 && <p className="pv-total mal">El precio de venta no puede ser mayor que el de lista.</p>}
+
+      <h4 className="sub-tit">Gastos</h4>
+      <div className="grid g4">
+        {GASTOS.map(([k, label]) => <Num key={k} label={label} valor={v.gastos[k]} onCambio={set('gastos', k)} />)}
+        <Num label="Cantidad de cédulas azules" valor={v.gastos.cedulaAzulCantidad} onCambio={set('gastos', 'cedulaAzulCantidad')} step="1" max="10" />
+      </div>
+      <p className="pv-total">Total gastos: <b>{pesos(tg)}</b></p>
+      <Campo label="Observación de gastos (queda en el historial con tu nombre)">
+        <textarea value={v.gastos.observacion} onChange={(e) => set('gastos', 'observacion')(e.target.value)} maxLength={1000} />
+      </Campo>
+
+      <h4 className="sub-tit">Forma de pago</h4>
+      <div className="grid g3">
         <Num label="Contado inmediato" valor={v.pagos.contadoInmediato} onCambio={set('pagos', 'contadoInmediato')} />
         <Num label="Contado al retirar" valor={v.pagos.contadoAlRetirar} onCambio={set('pagos', 'contadoAlRetirar')} />
         <Num label="Usado" valor={v.pagos.usado} onCambio={set('pagos', 'usado')} />
         <Num label="Financiación" valor={v.pagos.financiacion} onCambio={set('pagos', 'financiacion')} />
         {n(v.pagos.financiacion) > 0 && <Txt label="Tipo de financiación" valor={v.pagos.financiacionTipo} onCambio={set('pagos', 'financiacionTipo')} placeholder="Prendario, personal, propia…" maxLength={60} required />}
       </div>
-      <p className={`pv-total ${n(v.precioVenta) > 0 && Math.abs(dif) > 1 ? 'mal' : 'bien'}`}>
-        Total forma de pago: <b>{pesos(tp)}</b>
-        {n(v.precioVenta) > 0 && (Math.abs(dif) > 1 ? ` · faltan ${pesos(dif)}`.replace('faltan -', 'sobran ') : ' · coincide con el precio')}
-      </p>
+      <div className={`pv-cuenta ${n(v.precioVenta) > 0 && Math.abs(dif) > 1 ? 'mal' : 'bien'}`}>
+        <span>Precio de venta <b>{pesos(n(v.precioVenta))}</b></span>
+        <span>+ Gastos <b>{pesos(tg)}</b></span>
+        <span>= A pagar <b>{pesos(aPagar)}</b></span>
+        <span>Forma de pago <b>{pesos(tp)}</b></span>
+        <span className="pv-dif">{n(v.precioVenta) > 0 ? (Math.abs(dif) > 1 ? `${dif > 0 ? 'Faltan' : 'Sobran'} ${pesos(Math.abs(dif))}` : '✔ Coincide') : ''}</span>
+      </div>
 
       {n(v.pagos.usado) > 0 && (
         <>
@@ -127,12 +218,6 @@ export function CamposPreventa({ valor: v, onCambio }) {
         ))}
       </div>
 
-      <h4 className="sub-tit">Gastos</h4>
-      <div className="grid g4">
-        {GASTOS.map(([k, label]) => <Num key={k} label={label} valor={v.gastos[k]} onCambio={set('gastos', k)} />)}
-        <Num label="Cantidad de cédulas azules" valor={v.gastos.cedulaAzulCantidad} onCambio={set('gastos', 'cedulaAzulCantidad')} step="1" max="10" />
-      </div>
-      <p className="pv-total">Total gastos: <b>{pesos(totalGastos(v.gastos))}</b></p>
       <div className="grid g2">
         <Campo label="Patenta">
           <select value={v.patenta} onChange={(e) => onCambio({ ...v, patenta: e.target.value })} required>
@@ -195,7 +280,7 @@ function HojaPreventa({ p, titulares, cliente, onCerrar }) {
       <div className="hp-cab">
         {c.logo && <img src={c.logo} alt="" />}
         <div><b>{c.nombre}</b><br /><span>{[c.direccion, c.telefono, c.email].filter(Boolean).join(' · ')}</span></div>
-        <div className="hp-num"><b>PREVENTA {p.numero}</b><br />Fecha: {p.fecha.split('-').reverse().join('/')}</div>
+        <div className="hp-num"><b>PREVENTA N° {p.numero}</b><br />Fecha: {p.fecha.split('-').reverse().join('/')}{p.sucursal && <><br />Sucursal: {p.sucursal}</>}</div>
       </div>
       <div className="hp-cuerpo">
       <h5>Titulares</h5>
@@ -213,14 +298,21 @@ function HojaPreventa({ p, titulares, cliente, onCerrar }) {
       {!titulares.length && <p>Cliente: {cliente.nombre}</p>}
       <h5>Unidad</h5>
       <table className="hp-t"><tbody>
-        {fila('Unidad', `${u.marca} ${u.modelo}${u.anio ? ` · ${u.anio}` : ''}`)}
+        {fila('Unidad', [u.marca, u.modelo, u.version].filter(Boolean).join(' ') + (u.anio ? ` · ${u.anio}` : ''))}
         {fila('Interno / N° posición', [u.interno, u.nroPosicion].filter(Boolean).join(' / ') || '—')}
         {fila('Colores', [u.color1, u.color2, u.color3].filter(Boolean).join(' / ') || '—')}
-        {fila('Dominio', u.dominio || '—')}
+        {fila('Dominio / VIN', [u.dominio, u.vin].filter(Boolean).join(' · ') || '—')}
       </tbody></table>
-      <h5>Precio y forma de pago</h5>
+      <h5>Precio</h5>
       <table className="hp-t"><tbody>
+        {fila('Precio de lista', pesos(p.precioLista))}
+        {fila('Descuento', pesos(p.descuento))}
         {fila('Precio de venta', <b>{pesos(p.precioVenta)}</b>)}
+        {fila('Gastos', pesos(p.totalGastos))}
+        {fila('Total a pagar', <b>{pesos(p.totalAPagar)}</b>)}
+      </tbody></table>
+      <h5>Forma de pago</h5>
+      <table className="hp-t"><tbody>
         {fila('Contado inmediato', pesos(p.pagos.contadoInmediato))}
         {fila('Contado al retirar', pesos(p.pagos.contadoAlRetirar))}
         {fila('Usado', pesos(p.pagos.usado))}
@@ -245,6 +337,7 @@ function HojaPreventa({ p, titulares, cliente, onCerrar }) {
       <table className="hp-t"><tbody>
         {GASTOS.map(([k, label]) => fila(k === 'cedulaAzul' ? `${label} (${p.gastos.cedulaAzulCantidad || 0})` : label, pesos(p.gastos[k])))}
         {fila('Total gastos', <b>{pesos(p.totalGastos)}</b>)}
+        {p.gastos.observacion && fila('Observación', p.gastos.observacion)}
         {fila('Patenta', p.patenta)}
         {fila('Hoja de ruta', p.hojaDeRuta ? 'Sí' : 'No')}
       </tbody></table>
@@ -294,12 +387,14 @@ export function SeccionPreventa({ cliente, puedeEditar, version, avisar }) {
     <div className="card">
       <h3>Preventa {p.numero} <Pill clase={firmadas ? 'p-ok' : 'p-warn'}>{firmadas ? 'Firmada' : 'Falta la firma del gerente'}</Pill></h3>
       <dl className="dl">
-        <dt>Unidad</dt><dd>{p.unidad.marca} {p.unidad.modelo}{p.unidad.color1 ? ` · ${p.unidad.color1}` : ''}</dd>
-        <dt>Precio de venta</dt><dd><b>{pesos(p.precioVenta)}</b></dd>
+        {p.sucursal && <><dt>Sucursal</dt><dd>{p.sucursal}</dd></>}
+        <dt>Unidad</dt><dd>{[p.unidad.marca, p.unidad.modelo, p.unidad.version].filter(Boolean).join(' ')}{p.unidad.color1 ? ` · ${p.unidad.color1}` : ''}{p.unidad.stockTipo === '0km' ? ` · interno ${p.unidad.interno}` : p.unidad.stockTipo === 'Usado' ? ` · ${p.unidad.dominio}` : ' · cargada a mano'}</dd>
+        <dt>Precio</dt><dd>lista {pesos(p.precioLista)} · descuento {pesos(p.descuento)} · <b>venta {pesos(p.precioVenta)}</b></dd>
         <dt>Forma de pago</dt><dd>{[['contadoInmediato', 'contado'], ['contadoAlRetirar', 'al retirar'], ['usado', 'usado'], ['financiacion', 'financiación']].filter(([k]) => Number(p.pagos[k]) > 0).map(([k, l]) => `${l} ${pesos(p.pagos[k])}`).join(' · ')}</dd>
         {p.usadoEntregado && <><dt>Usado que entrega</dt><dd>{p.usadoEntregado.marca} {p.usadoEntregado.modelo} · {p.usadoEntregado.dominio}</dd></>}
         <dt>Vendedores</dt><dd>{p.vendedores.map((x) => x.nombre).join(' y ')}</dd>
-        <dt>Gastos</dt><dd>{pesos(p.totalGastos)} · patenta {p.patenta === 'Cliente' ? 'el cliente' : 'la concesionaria'}</dd>
+        <dt>Gastos</dt><dd>{pesos(p.totalGastos)} · patenta {p.patenta === 'Cliente' ? 'el cliente' : 'la concesionaria'}{p.gastos.observacion ? ` · ${p.gastos.observacion}` : ''}</dd>
+        <dt>Total a pagar</dt><dd><b>{pesos(p.totalAPagar)}</b></dd>
         {p.financiacion && <><dt>Financiación</dt><dd>{p.financiacion.entidad}{p.financiacion.cuotas ? ` · ${p.financiacion.cuotas} cuotas` : ''}</dd></>}
       </dl>
       <h4 className="sub-tit">Firma</h4>

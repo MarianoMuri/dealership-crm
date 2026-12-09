@@ -32,6 +32,7 @@ async function datosConcesionaria() {
     ...Object.fromEntries(CAMPOS.map((k) => [k, d[k] || null])),
     nombre: d.nombre || config.whatsapp.empresa,
     condicionesGenerales: d.condicionesGenerales || CONDICIONES_GENERALES,
+    sucursales: Array.isArray(d.sucursales) ? d.sucursales : [],
   };
 }
 
@@ -47,6 +48,12 @@ async function guardarConcesionaria(datos, actor) {
       if (v.length > LOGO_MAX * 1.37) throw Object.assign(new Error('El logo es muy pesado (máximo 400 KB).'), { status: 400 });
     }
     cambios[k] = v ? v.slice(0, k === 'logo' ? undefined : k === 'condicionesGenerales' ? 6000 : 200) : null;
+  }
+  // Sucursales: una por renglón o como lista; se eligen en la preventa.
+  if (datos.sucursales !== undefined) {
+    const lista = (Array.isArray(datos.sucursales) ? datos.sucursales : String(datos.sucursales || '').split('\n'))
+      .map((x) => String(x).trim().replace(/\s+/g, ' ').slice(0, 80)).filter(Boolean);
+    cambios.sucursales = [...new Set(lista)].slice(0, 30);
   }
   const actual = await Concesionaria.findOne({ order: [['id', 'ASC']] });
   if (actual) await actual.update(cambios); else await Concesionaria.create(cambios);

@@ -27,7 +27,7 @@ const titularCompleto = async (quien, extra = {}) => (await api().post('/api/tit
 })).body.titular;
 
 // Hoja de preventa mínima (la pide "Vendido").
-const PREVENTA = { unidad: { marca: 'Fiat', modelo: 'Strada Volcano' }, precioVenta: 30000000, pagos: { contadoInmediato: 30000000 }, patenta: 'Concesionaria' };
+const PREVENTA = { unidad: { marca: 'Fiat', modelo: 'Strada Volcano' }, precioLista: 30000000, precioVenta: 30000000, pagos: { contadoInmediato: 30000000 }, patenta: 'Concesionaria' };
 
 const alta = (datos = {}, quien = recepcion) => api().post('/api/clientes').set('Authorization', quien.auth).send({
   nombre: 'Martín Rodríguez', telefono: '291 455-1201', origen: 'Salón', tieneUsado: false, ...datos,

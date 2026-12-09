@@ -432,6 +432,7 @@ const Concesionaria = sequelize.define('Concesionaria', {
   web: { type: DataTypes.STRING },
   logo: { type: DataTypes.TEXT }, // imagen como data URL (PNG/JPG, chica)
   condicionesGenerales: { type: DataTypes.TEXT },
+  sucursales: { type: DataTypes.JSON }, // ["Casa central", "Sucursal Ruta 3"…]: se elige en la preventa
 }, { tableName: 'concesionaria' });
 
 // No aceptada / No disponible: se ofreció la prueba y el cliente no la quiso, o no había unidad para hacerla.
@@ -520,16 +521,20 @@ TitularVenta.belongsTo(Titular, { foreignKey: 'titularId' });
 // La preventa la firma solo el gerente (o el dueño).
 const SECTORES_PREVENTA = ['Gerente'];
 const Preventa = sequelize.define('Preventa', {
+  numero: { type: DataTypes.INTEGER, allowNull: false, unique: true }, // consecutivo: PV-000001, PV-000002…
   fecha: { type: DataTypes.DATEONLY, allowNull: false },
-  unidad: { type: DataTypes.JSON, allowNull: false }, // { interno, marca, modelo, anio, color1, color2, color3, dominio, nroPosicion }
+  sucursal: { type: DataTypes.STRING(80) },
+  unidad: { type: DataTypes.JSON, allowNull: false }, // {stockTipo,stockId,interno,marca,modelo,version,anio,color1,color2,color3,dominio,vin,nroPosicion}
+  precioLista: { type: DataTypes.DECIMAL(14, 2), allowNull: false },
+  descuento: { type: DataTypes.DECIMAL(14, 2), allowNull: false, defaultValue: 0 },
   precioVenta: { type: DataTypes.DECIMAL(14, 2), allowNull: false },
-  pagos: { type: DataTypes.JSON, allowNull: false }, // { contadoInmediato, contadoAlRetirar, usado, financiacion, financiacionTipo }
-  usadoEntregado: { type: DataTypes.JSON }, // { marca, modelo, anio, color, dominio, copiaTitulo }
-  vendedores: { type: DataTypes.JSON, allowNull: false }, // [{ usuarioId, nombre, comision }]
-  gastos: { type: DataTypes.JSON, allowNull: false }, // { flete, formularios, patentamiento, cedulaAzul, cedulaAzulCantidad, otorgamientoCredito, sellado, prenda, envio }
+  pagos: { type: DataTypes.JSON, allowNull: false }, // {contadoInmediato,contadoAlRetirar,usado,financiacion,financiacionTipo}
+  usadoEntregado: { type: DataTypes.JSON }, // {marca,modelo,anio,color,dominio,copiaTitulo}
+  vendedores: { type: DataTypes.JSON, allowNull: false }, // [{usuarioId,nombre,comision}]
+  gastos: { type: DataTypes.JSON, allowNull: false }, // montos de cada gasto + cedulaAzulCantidad + observacion
   patenta: { type: DataTypes.ENUM('Concesionaria', 'Cliente'), allowNull: false },
   hojaDeRuta: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
-  financiacion: { type: DataTypes.JSON }, // { entidad, capital, plazo, cuotas, tasa, interes, prenda, valorPrimeraCuota, primerVencimiento }
+  financiacion: { type: DataTypes.JSON }, // {entidad,capital,plazo,cuotas,tasa,interes,prenda,valorPrimeraCuota,primerVencimiento}
   observaciones: { type: DataTypes.TEXT },
   autor: { type: DataTypes.STRING, allowNull: false },
 }, { tableName: 'preventas' });

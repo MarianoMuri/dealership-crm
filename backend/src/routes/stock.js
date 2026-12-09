@@ -27,6 +27,13 @@ router.get('/opciones', (_req, res) => res.json({
   titular08: TITULAR_08, origenUsado: ORIGEN_USADO, motivosBloqueo: svc.MOTIVOS_BLOQUEO, conceptosGasto: svc.CONCEPTOS_GASTO,
 }));
 
+// Para la preventa: unidades que se pueden vender, con el precio de lista (lo ven todos los roles, sin costos).
+router.get('/para-preventa', h(async (req, res) => {
+  // eslint-disable-next-line global-require
+  const { stockParaVender } = require('../preventas/servicio');
+  res.json({ unidades: await stockParaVender(req.query.tipo === 'Usado' ? 'Usado' : '0km', req.query.q) });
+}));
+
 // Todos los roles ven el stock; costos y márgenes solo quien corresponde.
 router.get('/', h(async (req, res) => {
   const t = req.query.tipo === '0km' ? '0km' : req.query.tipo === 'usados' ? 'usado' : undefined;

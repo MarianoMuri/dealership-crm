@@ -295,7 +295,7 @@ function listaGestiones(id,editable){
 }
 // Imprimir o mandar un presupuesto cuando se crea o en cualquier momento (también desde "Ver cliente").
 // Presupuesto por link (como en Tecnom): el cliente lo abre y al vendedor le llega el aviso.
-const KONC={nombre:'Automotores Demo',direccion:'Av. Siempreviva 742, Ciudad',telefono:'(0291) 400-0000',email:'ventas@automotores-demo.com',web:'www.automotores-demo.com',
+const KONC={sucursales:['Casa central','Sucursal Ruta 3'],nombre:'Automotores Demo',direccion:'Av. Siempreviva 742, Ciudad',telefono:'(0291) 400-0000',email:'ventas@automotores-demo.com',web:'www.automotores-demo.com',
   condiciones:'a) Este presupuesto es informativo y no implica aceptación contractual. Vale hasta la fecha indicada.\nb) Los precios son los de lista vigentes a la fecha de emisión y pueden cambiar sin previo aviso.\nc) El valor de toma del usado es estimado: el definitivo surge del peritaje de la unidad al momento de concretar la operación.\nd) La disponibilidad de unidades, colores y financiación puede variar hasta que se concrete la operación.\ne) Las imágenes son ilustrativas.'};
 const tokenPres=p=>p.token||(p.token=Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,10));
 const linkPres=p=>'https://crm.tuconcesionaria.com.ar/p/'+tokenPres(p);
@@ -701,42 +701,57 @@ function abrirVenta(id){const c=cli(id);detModo=null;
 // ---------- Preventa: la hoja de preventa (unidad, forma de pago, usado, vendedores, gastos, financiación) ----------
 // Se carga en "Vendido"; en la ficha se corrige, la firma el gerente (o el dueño) y se imprime. Si se corrige, se borra la firma.
 const SECTORES_PV=[['Gerente',['gerente','duenio']]];
-const GASTOS_PV=[['flete','Flete'],['formularios','Formularios'],['patentamiento','Gastos de patentamiento'],['cedula','Cédula azul'],['credito','Otorgamiento de crédito'],['sellado','Sellado'],['prenda','Confección de prenda'],['envio','Gastos de envío']];
+const GASTOS_PV=[['flete','Flete'],['formularios','Formularios'],['patentamiento','Gastos de patentamiento'],['cedula','Cédula azul'],['credito','Otorgamiento de crédito'],['sellado','Sellado'],['prenda','Confección de prenda'],['envio','Gastos de envío'],['grabado','Grabado de autopartes (GP02)'],['selladoPrenda','Sellado de prenda'],['impProv','Impuesto provincial'],['propPatente','Proporcional de patente'],['otros','Otros']];
 const pvN=id=>+($('#'+id)?.value||0);
+function pvStock(){return S.unidades.filter(u=>!['Vendida','Entregada'].includes(u.estado));}
 function pvCuerpo(v,c){v=v||{unidad:{},pagos:{},usado:{},gastos:{},fin:{},vend:[{n:c.vendedor,com:''},{n:'',com:''}]};
  const i=(id,l,val,t='text',x='')=>`<div><label>${l}</label><input class="f" id="${id}" type="${t}" value="${esc(val??'')}" ${t==='number'?'min="0"':''} ${x}></div>`;
  const g4='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px',g3='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px';
  const ops=sel=>`<option value="">Ninguno</option>`+VENDEDORES.map(n=>`<option ${n===sel?'selected':''}>${n}</option>`).join('');
- return `<b>Unidad</b><div style="${g4}">${i('pvInt','Interno',v.unidad.interno)}${i('pvMar','Marca',v.unidad.marca)}${i('pvMod','Modelo / versión',v.unidad.modelo)}${i('pvAn','Año',v.unidad.anio,'number')}
+ const st=v.unidad.stock||'';
+ return `<div style="${g3}"><div><label>Sucursal donde se vendió</label><select class="f" id="pvSuc"><option value="">Elegí</option>${KONC.sucursales.map(x=>`<option ${v.sucursal===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <b style="display:block;margin-top:8px">Unidad</b><div><label>Unidad que se vende (del stock)</label><select class="f" id="pvStock" onchange="pvElegir()"><option value="">Elegí del stock</option>${pvStock().map(u=>`<option value="${u.id}" ${st===u.id?'selected':''}>${esc(u.modelo)} · ${esc(u.color)} · interno ${u.id}${u.estado!=='Disponible'?' ('+u.estado+')':''}</option>`).join('')}<option value="manual" ${st==='manual'?'selected':''}>No está en el stock: cargarla a mano</option></select></div>
+  <div style="${g4}">${i('pvInt','Interno',v.unidad.interno)}${i('pvMar','Marca',v.unidad.marca)}${i('pvMod','Modelo / versión',v.unidad.modelo)}${i('pvAn','Año',v.unidad.anio,'number')}
    ${i('pvC1','Color 1',v.unidad.c1)}${i('pvC2','Color 2',v.unidad.c2)}${i('pvC3','Color 3',v.unidad.c3)}${i('pvDom','Dominio',v.unidad.dominio)}${i('pvPos','N° de posición',v.unidad.pos)}</div>
-  <b style="display:block;margin-top:10px">Precio y forma de pago</b><div style="${g3}">${i('pvPre','Precio de venta de la unidad',v.precio,'number','oninput="pvTot()"')}${i('pvCI','Contado inmediato',v.pagos.ci,'number','oninput="pvTot()"')}${i('pvCR','Contado al retirar',v.pagos.cr,'number','oninput="pvTot()"')}
+  <b style="display:block;margin-top:10px">Precio</b><div style="${g3}">${i('pvLis','Precio de lista',v.lista,'number','oninput="pvPrecio(\'lista\')"')}${i('pvDes','Descuento',v.desc,'number','oninput="pvPrecio(\'desc\')"')}${i('pvPre','Precio de venta',v.precio,'number','oninput="pvPrecio(\'venta\')"')}</div>
+  <b style="display:block;margin-top:10px">Gastos</b><div style="${g4}">${GASTOS_PV.map(([k,l])=>i('pvG_'+k,l,v.gastos[k],'number','oninput="pvTot()"')).join('')}${i('pvGCant','Cantidad de cédulas azules',v.gastos.cant,'number')}</div>
+  <div id="pvTotG" class="hint" style="margin:4px 0"></div>
+  <label>Observación de gastos (queda en el historial con tu nombre)</label><textarea id="pvGObs" maxlength="1000" style="min-height:50px">${esc(v.gastos.obs||'')}</textarea>
+  <b style="display:block;margin-top:10px">Forma de pago</b><div style="${g3}">${i('pvCI','Contado inmediato',v.pagos.ci,'number','oninput="pvTot()"')}${i('pvCR','Contado al retirar',v.pagos.cr,'number','oninput="pvTot()"')}
    ${i('pvUs','Usado',v.pagos.usado,'number','oninput="pvTot()"')}${i('pvFi','Financiación',v.pagos.fin,'number','oninput="pvTot()"')}${i('pvFT','Tipo de financiación',v.pagos.tipo,'text','placeholder="Prendario, personal…"')}</div>
-  <div id="pvTotal" class="hint" style="margin:4px 0"></div>
+  <div id="pvTotal" style="margin:6px 0;padding:6px 10px;border-radius:6px;background:#f5f7fa;font-size:13px"></div>
   <div id="pvUsBox"><b style="display:block;margin-top:6px">Unidad usada que entrega</b><div style="${g4}">${i('pvUMar','Marca',v.usado.marca)}${i('pvUMod','Modelo',v.usado.modelo)}${i('pvUAn','Año',v.usado.anio,'number')}${i('pvUCol','Color',v.usado.color)}${i('pvUDom','Dominio',v.usado.dominio)}</div>
    <label class="in"><input type="checkbox" id="pvUTit" ${v.usado.titulo?'checked':''}> Copia del título</label></div>
   <b style="display:block;margin-top:10px">Vendedores y comisión</b><div style="${g4}">${[0,1].map(k=>`<div><label>Vendedor ${k+1}</label><select class="f" id="pvV${k}">${ops(v.vend[k]?.n)}</select></div>${i('pvVC'+k,'Comisión',v.vend[k]?.com,'number')}`).join('')}</div>
-  <b style="display:block;margin-top:10px">Gastos</b><div style="${g4}">${GASTOS_PV.map(([k,l])=>i('pvG_'+k,l,v.gastos[k],'number','oninput="pvTot()"')).join('')}${i('pvGCant','Cantidad de cédulas azules',v.gastos.cant,'number')}</div>
-  <div id="pvTotG" class="hint" style="margin:4px 0"></div>
-  <div style="${g3}"><div><label>Patenta</label><select class="f" id="pvPat"><option value="">Elegí</option>${['Concesionaria','Cliente'].map(x=>`<option ${v.patenta===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div style="${g3};margin-top:10px"><div><label>Patenta</label><select class="f" id="pvPat"><option value="">Elegí</option>${['Concesionaria','Cliente'].map(x=>`<option ${v.patenta===x?'selected':''}>${x}</option>`).join('')}</select></div>
    <label class="in" style="align-self:end"><input type="checkbox" id="pvHR" ${v.hojaRuta?'checked':''}> Hoja de ruta</label></div>
   <div id="pvFiBox"><b style="display:block;margin-top:10px">Financiación</b><div style="${g4}">${i('pvFEnt','Entidad',v.fin.entidad)}${i('pvFCap','Capital',v.fin.capital,'number')}${i('pvFPla','Plazo',v.fin.plazo)}${i('pvFCuo','Cuotas',v.fin.cuotas,'number')}
    ${i('pvFTasa','Tasa',v.fin.tasa)}${i('pvFInt','% de interés',v.fin.interes,'number')}${i('pvF1C','Valor 1ª cuota',v.fin.c1,'number')}${i('pvF1V','1º vencimiento',v.fin.v1,'date')}</div>
    <label class="in"><input type="checkbox" id="pvFPre" ${v.fin.prenda?'checked':''}> Con prenda</label></div>
   <label>Observaciones de la preventa</label><textarea id="pvObs" maxlength="2000" style="min-height:60px">${esc(v.obs||'')}</textarea>`;}
-function pvTot(){const tot=pvN('pvCI')+pvN('pvCR')+pvN('pvUs')+pvN('pvFi'),pre=pvN('pvPre'),d=pre-tot,el=$('#pvTotal');if(!el)return;
- el.innerHTML=`Total forma de pago: <b>${money(tot)}</b>${pre?(Math.abs(d)>1?` · <span style="color:var(--bad)">${d>0?'faltan':'sobran'} ${money(Math.abs(d))}</span>`:' · coincide con el precio'):''}`;
- $('#pvTotG').innerHTML='Total gastos: <b>'+money(GASTOS_PV.reduce((a,[k])=>a+pvN('pvG_'+k),0))+'</b>';
+function pvElegir(){const id=$('#pvStock').value,u=S.unidades.find(x=>x.id===id);
+ const set=(k,v,ro)=>{const e=$('#'+k);e.value=v??'';e.readOnly=!!ro;};
+ if(u){set('pvInt',u.id,1);set('pvMod',u.modelo,1);set('pvC1',u.color,1);set('pvLis',u.precio,1);if(!$('#pvPre').value)$('#pvPre').value=u.precio;}
+ else{['pvInt','pvMod','pvC1','pvLis'].forEach(k=>{$('#'+k).readOnly=false;if(id==='manual')$('#'+k).value='';});}
+ pvPrecio('venta');}
+function pvPrecio(q){const l=pvN('pvLis');if(!l){pvTot();return;}if(q==='desc')$('#pvPre').value=l-pvN('pvDes');else $('#pvDes').value=$('#pvPre').value===''?'':l-pvN('pvPre');pvTot();}
+const pvTotGastos=()=>GASTOS_PV.reduce((a,[k])=>a+pvN('pvG_'+k),0);
+function pvTot(){const el=$('#pvTotal');if(!el)return;const tg=pvTotGastos(),pre=pvN('pvPre'),ap=pre+tg,tot=pvN('pvCI')+pvN('pvCR')+pvN('pvUs')+pvN('pvFi'),d=ap-tot;
+ el.innerHTML=`Precio de venta <b>${money(pre)}</b> + gastos <b>${money(tg)}</b> = a pagar <b>${money(ap)}</b> · forma de pago <b>${money(tot)}</b> · ${pre?(Math.abs(d)>1?`<span style="color:var(--bad)">${d>0?'faltan':'sobran'} ${money(Math.abs(d))}</span>`:'<span style="color:var(--ok)">✔ coincide</span>'):''}`;
+ $('#pvTotG').innerHTML='Total gastos: <b>'+money(tg)+'</b>';
  $('#pvUsBox').style.display=pvN('pvUs')>0?'':'none';$('#pvFiBox').style.display=pvN('pvFi')>0?'':'none';$('#pvFT').parentElement.style.display=pvN('pvFi')>0?'':'none';}
 function leerPv(c){const val=id=>($('#'+id)?.value||'').trim(),chk=id=>!!$('#'+id)?.checked;
- const v={unidad:{interno:val('pvInt'),marca:val('pvMar'),modelo:val('pvMod'),anio:val('pvAn'),c1:val('pvC1'),c2:val('pvC2'),c3:val('pvC3'),dominio:val('pvDom').toUpperCase(),pos:val('pvPos')},
+ const sto=val('pvStock');
+ const v={sucursal:val('pvSuc'),lista:pvN('pvLis'),desc:pvN('pvLis')-pvN('pvPre'),unidad:{stock:sto,interno:val('pvInt'),marca:val('pvMar'),modelo:val('pvMod'),anio:val('pvAn'),c1:val('pvC1'),c2:val('pvC2'),c3:val('pvC3'),dominio:val('pvDom').toUpperCase(),pos:val('pvPos')},
   precio:pvN('pvPre'),pagos:{ci:pvN('pvCI'),cr:pvN('pvCR'),usado:pvN('pvUs'),fin:pvN('pvFi'),tipo:val('pvFT')},
   usado:{marca:val('pvUMar'),modelo:val('pvUMod'),anio:val('pvUAn'),color:val('pvUCol'),dominio:val('pvUDom').toUpperCase(),titulo:chk('pvUTit')},
   vend:[0,1].map(k=>({n:val('pvV'+k),com:pvN('pvVC'+k)})).filter(x=>x.n),
-  gastos:{...Object.fromEntries(GASTOS_PV.map(([k])=>[k,pvN('pvG_'+k)])),cant:pvN('pvGCant')},patenta:val('pvPat'),hojaRuta:chk('pvHR'),
+  gastos:{...Object.fromEntries(GASTOS_PV.map(([k])=>[k,pvN('pvG_'+k)])),cant:pvN('pvGCant'),obs:val('pvGObs')},patenta:val('pvPat'),hojaRuta:chk('pvHR'),
   fin:{entidad:val('pvFEnt'),capital:pvN('pvFCap'),plazo:val('pvFPla'),cuotas:val('pvFCuo'),tasa:val('pvFTasa'),interes:val('pvFInt'),c1:pvN('pvF1C'),v1:val('pvF1V'),prenda:chk('pvFPre')},obs:val('pvObs')};
- const tot=v.pagos.ci+v.pagos.cr+v.pagos.usado+v.pagos.fin;
- const err=!v.unidad.marca||!v.unidad.modelo?'Preventa: completá marca y modelo de la unidad.':!(v.precio>0)?'Preventa: cargá el precio de venta.'
-  :Math.abs(tot-v.precio)>1?`Preventa: la forma de pago suma ${money(tot)} y el precio es ${money(v.precio)}: tienen que dar lo mismo.`
+ const tot=v.pagos.ci+v.pagos.cr+v.pagos.usado+v.pagos.fin,tg=GASTOS_PV.reduce((a,[k])=>a+v.gastos[k],0),ap=v.precio+tg;
+ const err=!v.sucursal?'Preventa: indicá de qué sucursal se vendió.':!sto?'Preventa: elegí la unidad del stock, o "No está en el stock" para cargarla a mano.':!v.unidad.modelo?'Preventa: cargá el modelo de la unidad.'
+  :!(v.lista>0)?'Preventa: cargá el precio de lista.':!(v.precio>0)?'Preventa: cargá el precio de venta.':v.precio>v.lista?'Preventa: el precio de venta no puede ser mayor que el de lista.'
+  :Math.abs(tot-ap)>1?`Preventa: la forma de pago suma ${money(tot)} y tiene que dar ${money(ap)} (precio de venta ${money(v.precio)} + gastos ${money(tg)}).`
   :v.pagos.usado>0&&(!v.usado.marca||!v.usado.modelo||!v.usado.dominio)?'Preventa: completá marca, modelo y dominio del usado que entrega.'
   :v.pagos.fin>0&&(!v.pagos.tipo||!v.fin.entidad)?'Preventa: indicá el tipo de financiación y la entidad.'
   :!v.vend.length?'Preventa: indicá el vendedor.':v.vend.length===2&&v.vend[0].n===v.vend[1].n?'Preventa: el vendedor 2 tiene que ser otro.'
@@ -747,9 +762,9 @@ const pvTotG=p=>GASTOS_PV.reduce((a,[k])=>a+(p.gastos[k]||0),0);
 function seccionPvDemo(c){const p=c.preventa;if(!p)return '';const r=role(),firm=Object.keys(p.firmas).length;
  const edita=['gerente','duenio','admin'].includes(r)||(r==='vendedor'&&c.vendedor===quienSoy()&&!['Entregado'].includes(c.estado));
  return `<div style="font-weight:600;margin:14px 0 4px;display:flex;justify-content:space-between;align-items:center">Preventa ${p.numero} <span class="pill" style="background:${firm?'#d9f0dd':'#fdf0d5'}">${firm?'Firmada':'Falta la firma del gerente'}</span></div>
-  <div style="font-size:14px;line-height:1.6">${esc(p.unidad.marca)} ${esc(p.unidad.modelo)}${p.unidad.c1?' · '+esc(p.unidad.c1):''} · <b>${money(p.precio)}</b><br>
+  <div style="font-size:14px;line-height:1.6">${esc(p.sucursal)} · ${esc(p.unidad.marca)} ${esc(p.unidad.modelo)}${p.unidad.c1?' · '+esc(p.unidad.c1):''}${p.unidad.stock&&p.unidad.stock!=='manual'?' · interno '+esc(p.unidad.stock):' · cargada a mano'}<br>lista ${money(p.lista)} · descuento ${money(p.desc)} · <b>venta ${money(p.precio)}</b> · a pagar <b>${money(p.precio+pvTotG(p))}</b><br>
    <span style="color:var(--muted)">${[['ci','contado'],['cr','al retirar'],['usado','usado'],['fin','financiación']].filter(([k])=>p.pagos[k]>0).map(([k,l])=>l+' '+money(p.pagos[k])).join(' · ')}
-   ${p.usado?`<br>Usado que entrega: ${esc(p.usado.marca)} ${esc(p.usado.modelo)} · ${esc(p.usado.dominio)}`:''}<br>Vendedores: ${p.vend.map(x=>esc(x.n)).join(' y ')} · Gastos ${money(pvTotG(p))} · patenta ${p.patenta==='Cliente'?'el cliente':'la concesionaria'}${p.fin?`<br>Financiación: ${esc(p.fin.entidad)}${p.fin.cuotas?' · '+esc(p.fin.cuotas)+' cuotas':''}`:''}</span></div>
+   ${p.usado?`<br>Usado que entrega: ${esc(p.usado.marca)} ${esc(p.usado.modelo)} · ${esc(p.usado.dominio)}`:''}<br>Vendedores: ${p.vend.map(x=>esc(x.n)).join(' y ')} · Gastos ${money(pvTotG(p))}${p.gastos.obs?' ('+esc(p.gastos.obs)+')':''} · patenta ${p.patenta==='Cliente'?'el cliente':'la concesionaria'}${p.fin?`<br>Financiación: ${esc(p.fin.entidad)}${p.fin.cuotas?' · '+esc(p.fin.cuotas)+' cuotas':''}`:''}</span></div>
   <div style="display:grid;grid-template-columns:minmax(0,240px);gap:6px;margin:8px 0">${SECTORES_PV.map(([s,roles])=>{const f=p.firmas[s];
    return `<div style="border:1px ${f?'solid #86c79a;background:#f0faf2':'dashed var(--line)'};border-radius:6px;padding:6px 8px;font-size:12px"><b style="font-size:11px;text-transform:uppercase;color:var(--muted)">Firma del ${s.toLowerCase()}</b><br>${f?`✔ Firmó ${esc(f.quien)}`:roles.includes(r)?`<button class="btn sm" style="margin-top:4px" onclick="firmarPv('${c.id}','${s}')">Firmar</button>`:'<span style="color:var(--muted)">Pendiente</span>'}</div>`;}).join('')}</div>
   <button class="btn sm ghost" onclick="hojaPv('${c.id}')">🖨 Ver e imprimir hoja</button> ${edita?`<button class="btn sm ghost" onclick="corregirPv('${c.id}')">Corregir preventa</button>`:''}`;}
@@ -762,7 +777,8 @@ function corregirPv(id){const c=cli(id),p=c.preventa,n=Object.keys(p.firmas).len
   ${n?`<div class="bx" style="background:#fdf0d5">Ya está firmada. Si la corregís, la firma se borra y el gerente (o el dueño) tiene que volver a firmar.</div>`:''}
   <div class="bx">${pvCuerpo(p,c)}</div><div class="ft"><button class="btn" style="margin:0" onclick="guardarPv('${c.id}')">Guardar preventa</button></div></div></div>`;pvTot();}
 function guardarPv(id){const c=cli(id),p=c.preventa,v=leerPv(c);if(!v)return;const n=Object.keys(p.firmas).length;
- c.preventa={...p,...v,firmas:{}};evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${p.numero} corregida${n?': se borró la firma del gerente, hay que volver a firmar':''}.`,quien:quienSoy()});audit('Preventa','Preventa corregida',c.nombre);
+ c.preventa={...p,...v,firmas:{}};
+ if((v.gastos.obs||'')!==(p.gastos.obs||''))evs(c).push({fecha:'13/11/2026 22:00',desc:v.gastos.obs?`Preventa ${p.numero} · observación de gastos de ${quienSoy()}: ${v.gastos.obs}`:`Preventa ${p.numero} · ${quienSoy()} borró la observación de gastos.`,quien:quienSoy()});evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${p.numero} corregida${n?': se borró la firma del gerente, hay que volver a firmar':''}.`,quien:quienSoy()});audit('Preventa','Preventa corregida',c.nombre);
  cerrarModal();toast('Preventa corregida.'+(n?' El gerente tiene que volver a firmar.':''));refrescarFicha(c);}
 function hojaPv(id){const c=cli(id),p=c.preventa,w=window.open('','_blank');if(!w)return;
  const f=(l,v)=>`<tr><th>${l}</th><td>${v||'—'}</td></tr>`,t=(h,rows)=>`<h5>${h}</h5><table>${rows}</table>`,fd=d=>d?d.split('-').reverse().join('/'):'';
@@ -773,13 +789,14 @@ function hojaPv(id){const c=cli(id),p=c.preventa,w=window.open('','_blank');if(!
   table{width:100%;border-collapse:collapse;break-inside:avoid}th,td{border:1px solid #e2e8f0;padding:2px 5px;text-align:left;vertical-align:top}th{width:42%;font-weight:500;color:#475569;background:#fafafa}
   .firmas{display:grid;grid-template-columns:240px;justify-content:end;margin-top:30px}.firmas div{text-align:center;color:#475569;font-size:10px}.firmas span{display:block;border-bottom:1px solid #0f172a;height:24px;color:#15803d;line-height:34px}
   button{margin-bottom:10px}@media print{button{display:none}}</style></head><body><button onclick="print()">🖨 Imprimir o guardar en PDF</button>
-  <div class="cab"><div><b>${esc(KONC.nombre)}</b><br>${esc([KONC.direccion,KONC.telefono,KONC.email].join(' · '))}</div><div style="text-align:right"><b>PREVENTA ${p.numero}</b><br>Fecha: 13/11/2026</div></div>
+  <div class="cab"><div><b>${esc(KONC.nombre)}</b><br>${esc([KONC.direccion,KONC.telefono,KONC.email].join(' · '))}</div><div style="text-align:right"><b>PREVENTA N° ${p.numero}</b><br>Fecha: 13/11/2026<br>Sucursal: ${esc(p.sucursal)}</div></div>
   <div class="cuerpo">${tits}
   ${t('Unidad',f('Unidad',esc(`${p.unidad.marca} ${p.unidad.modelo}${p.unidad.anio?' · '+p.unidad.anio:''}`))+f('Interno / N° posición',esc([p.unidad.interno,p.unidad.pos].filter(Boolean).join(' / ')))+f('Colores',esc([p.unidad.c1,p.unidad.c2,p.unidad.c3].filter(Boolean).join(' / ')))+f('Dominio',esc(p.unidad.dominio)))}
-  ${t('Precio y forma de pago',f('Precio de venta','<b>'+money(p.precio)+'</b>')+f('Contado inmediato',money(p.pagos.ci))+f('Contado al retirar',money(p.pagos.cr))+f('Usado',money(p.pagos.usado))+f('Financiación',money(p.pagos.fin)+(p.pagos.tipo?' · '+esc(p.pagos.tipo):''))+f('Total','<b>'+money(p.pagos.ci+p.pagos.cr+p.pagos.usado+p.pagos.fin)+'</b>'))}
+  ${t('Precio',f('Precio de lista',money(p.lista))+f('Descuento',money(p.desc))+f('Precio de venta','<b>'+money(p.precio)+'</b>')+f('Gastos',money(pvTotG(p)))+f('Total a pagar','<b>'+money(p.precio+pvTotG(p))+'</b>'))}
+  ${t('Forma de pago',f('Contado inmediato',money(p.pagos.ci))+f('Contado al retirar',money(p.pagos.cr))+f('Usado',money(p.pagos.usado))+f('Financiación',money(p.pagos.fin)+(p.pagos.tipo?' · '+esc(p.pagos.tipo):''))+f('Total','<b>'+money(p.pagos.ci+p.pagos.cr+p.pagos.usado+p.pagos.fin)+'</b>'))}
   ${p.usado?t('Unidad usada que entrega',f('Unidad',esc(`${p.usado.marca} ${p.usado.modelo}${p.usado.anio?' · '+p.usado.anio:''}${p.usado.color?' · '+p.usado.color:''}`))+f('Dominio',esc(p.usado.dominio))+f('Copia del título',p.usado.titulo?'Sí':'No')):''}
   ${t('Vendedores',p.vend.map((x,k)=>f('Vendedor '+(k+1),esc(x.n)+' · comisión '+money(x.com))).join(''))}
-  ${t('Gastos',GASTOS_PV.map(([k,l])=>f(k==='cedula'?`${l} (${p.gastos.cant||0})`:l,money(p.gastos[k]))).join('')+f('Total gastos','<b>'+money(pvTotG(p))+'</b>')+f('Patenta',p.patenta)+f('Hoja de ruta',p.hojaRuta?'Sí':'No'))}
+  ${t('Gastos',GASTOS_PV.map(([k,l])=>f(k==='cedula'?`${l} (${p.gastos.cant||0})`:l,money(p.gastos[k]))).join('')+f('Total gastos','<b>'+money(pvTotG(p))+'</b>')+(p.gastos.obs?f('Observación',esc(p.gastos.obs)):'')+f('Patenta',p.patenta)+f('Hoja de ruta',p.hojaRuta?'Sí':'No'))}
   ${p.fin?t('Financiación',f('Entidad',esc(p.fin.entidad))+f('Capital / plazo / cuotas',[money(p.fin.capital),esc(p.fin.plazo),p.fin.cuotas&&esc(p.fin.cuotas)+' cuotas'].filter(Boolean).join(' · '))+f('Tasa / % interés',esc([p.fin.tasa,p.fin.interes&&p.fin.interes+' %'].filter(Boolean).join(' · ')))+f('Prenda',p.fin.prenda?'Sí':'No')+f('1ª cuota / 1º vencimiento',[money(p.fin.c1),fd(p.fin.v1)].filter(Boolean).join(' · '))):''}
   ${p.obs?t('Observaciones',`<tr><td>${esc(p.obs)}</td></tr>`):''}</div>
   <div class="firmas">${SECTORES_PV.map(([s])=>`<div><span>${p.firmas[s]?'✔ '+esc(p.firmas[s].quien):''}</span>Firma del ${s.toLowerCase()}</div>`).join('')}</div></body></html>`);w.document.close();}
@@ -834,7 +851,8 @@ function informarVenta(id){const c=cli(id);
  const obs=$('#vtObs').value.trim().replace(/[.\s]+$/,'');
  const pv=leerPv(c);if(!pv)return;
  c.preventa={...pv,numero:'PV-'+String(++S.pvNum).padStart(6,'0'),firmas:{},autor:quienSoy()};
- evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${c.preventa.numero} cargada: ${pv.unidad.marca} ${pv.unidad.modelo} · precio ${money(pv.precio)}.`,quien:quienSoy()});
+ evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${c.preventa.numero} cargada (${pv.sucursal}): ${pv.unidad.marca} ${pv.unidad.modelo} · lista ${money(pv.lista)} · descuento ${money(pv.desc)} · venta ${money(pv.precio)} · gastos ${money(pvTotG(pv))}.`,quien:quienSoy()});
+ if(pv.gastos.obs)evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${c.preventa.numero} · observación de gastos de ${quienSoy()}: ${pv.gastos.obs}`,quien:quienSoy()});
  c.titulares=ventaTit.map(x=>({...x,pct:+x.pct}));evs(c).push({fecha:'13/11/2026 22:00',desc:'Titulares: '+c.titulares.map(x=>`${titDe(x.id).nombre} (${x.rol==='Comprador'?'comprador':'condómino'}, ${x.pct} %)`).join(' · ')+'.',quien:quienSoy()});
  c.estado='Venta informada';c.interes=u;c.tipo=t;c.interesTipo=t;
  evs(c).push({fecha:'13/11/2026 22:00',desc:'Vendido ('+t+') · '+u+' · fecha de venta '+fmtF(f.slice(0,10))+' '+f.slice(11)+(obs?' · '+obs:'')+'. Pendiente de seña en Caja.',quien:c.vendedor});
