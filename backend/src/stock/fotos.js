@@ -15,9 +15,9 @@ function tipoImagen(buf) {
   return null;
 }
 
-/** Guarda el archivo con un nombre al azar dentro de uploads/<carpeta>/<id>/ (usados o peritajes). Devuelve la ruta relativa. */
+/** Guarda el archivo con un nombre al azar dentro de uploads/<carpeta>/<id>/ (usados, 0km o peritajes). Devuelve la ruta relativa. */
 async function guardar(id, buf, ext, carpeta = 'usados') {
-  const rel = path.posix.join(carpeta === 'peritajes' ? 'peritajes' : 'usados', String(Number(id)), `${crypto.randomUUID()}.${ext}`);
+  const rel = path.posix.join(['peritajes', '0km'].includes(carpeta) ? carpeta : 'usados', String(Number(id)), `${crypto.randomUUID()}.${ext}`);
   const abs = path.join(config.uploadsDir, rel);
   await fs.mkdir(path.dirname(abs), { recursive: true });
   await fs.writeFile(abs, buf, { flag: 'wx' });

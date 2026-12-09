@@ -359,6 +359,8 @@ const Foto = sequelize.define('Foto', {
 }, { tableName: 'fotos', updatedAt: false });
 
 Usado.hasMany(Foto, { foreignKey: 'usadoId' });
+Unidad.hasMany(Foto, { foreignKey: 'unidadId' }); // fotos de los 0km (las sube cualquier rol)
+Foto.belongsTo(Unidad, { foreignKey: 'unidadId' });
 Foto.belongsTo(Usado, { foreignKey: 'usadoId' });
 Usado.hasMany(Gasto, { foreignKey: { name: 'usadoId', allowNull: false } });
 Peritaje.hasMany(Foto, { foreignKey: 'peritajeId' });

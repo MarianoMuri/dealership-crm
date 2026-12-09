@@ -47,7 +47,9 @@ describe('presupuesto por link', () => {
     expect(r.text).toContain('Lucas Gómez');
     expect(r.text).toContain('https://wa.me/2914123456');
     expect(r.text).toContain('Tracker LTZ &lt;b&gt;Gris&lt;/b&gt;'); // escapado
-    expect(r.text).toContain('$40.000.000');
+    // Sin precios: ni precio de lista ni a pagar (los números van en las condiciones comerciales).
+    expect(r.text).not.toContain('$40.000.000');
+    expect(r.text).not.toMatch(/Precio de lista|A pagar|Tipo de operación/);
     expect(r.text).toContain('Condición dos.');
     expect(r.text).toContain('18 cuotas fijas');
     expect(r.text).toMatch(/Válido hasta el/);
@@ -93,6 +95,22 @@ describe('presupuesto por link', () => {
     expect(r.status).toBe(200);
     expect(r.body.usuario.telefono).toBe('291 499-8877');
     expect((await api().patch(`/api/usuarios/${lucas.u.id}`).set('Authorization', gerente.auth).send({ telefono: '123' })).status).toBe(400);
+  });
+
+  test('cualquier rol sube fotos del 0km y la primera (la del frente) sale en el presupuesto', async () => {
+    const { Unidad } = require('../src/db');
+    const u = await Unidad.create({ vin: '8AP359A1DTU123456', motor: '552A12345678', modelo: 'Cronos', version: 'Drive 1.3', categoria: 'Auto', color: 'Gris', anio: 2026, costo: 24500000, precio: 28500000, estado: 'Disponible' });
+    const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 7)]);
+    const recepcion = await crearUsuario('recepcion', 'Paula Vega');
+    const f = await api().post(`/api/stock/0km/${u.id}/fotos`).set('Authorization', recepcion.auth).attach('fotos', PNG, 'frente.png').attach('fotos', PNG, 'lateral.png');
+    expect(f.status).toBe(201);
+    expect(f.body.fotos).toHaveLength(2);
+    const ficha = await get(lucas, `/api/stock/0km/${u.id}`);
+    expect(ficha.body.unidad?.galeria || ficha.body.galeria).toHaveLength(2);
+    const r = await post(lucas, `/api/clientes/${cliente.id}/presupuestos`, { unidadTipo: '0km', validoHasta: enUnaSemana(), items: [{ unidadId: u.id }] });
+    expect(r.status).toBe(201);
+    const pag = await api().get(`/p/${r.body.presupuesto.link.split('/p/')[1]}`);
+    expect(pag.text).toMatch(new RegExp(`<div class="foto"><img src="/api/fotos/${f.body.fotos[0].id}\\?exp=`));
   });
 
   test('sin logo ni foto, en el lugar de la foto va el nombre de la concesionaria', async () => {

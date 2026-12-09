@@ -167,7 +167,7 @@ function ElegirUnidades({ tipo, items, setItems }) {
 export function usePresupuesto(cliente, tipoInicial = '') {
   const [tipo, setTipo] = useState(tipoInicial);
   const [items, setItems] = useState([]);
-  const [f, setF] = useState({ tipoOperacion: '', condiciones: '', anticipo: '', validoHasta: paraInputFecha(new Date(Date.now() + 7 * 86400000)).slice(0, 10) });
+  const [f, setF] = useState({ tipoOperacion: '', condiciones: '', anticipo: '', validoHasta: paraInputFecha(new Date(Date.now() + 2 * 86400000)).slice(0, 10) }); // 48 hs de vigencia
   const [sinUsado, setSinUsado] = useState(!cliente.tieneUsado);
   const [u, setU] = useState({ marca: '', modelo: cliente.usadoModelo || '', anio: '', km: '', dominio: cliente.usadoPatente || '', permuta: Boolean(cliente.tieneUsado), otros: '', toma: '' });
   const [enviarPor, setEnviarPor] = useState({ whatsapp: false, email: false, imprimir: false });

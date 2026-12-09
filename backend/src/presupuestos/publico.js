@@ -4,11 +4,11 @@ const {
 } = require('../db');
 const { linkFirmado } = require('../stock/fotos');
 
-/** Una sola foto, la del frente (la primera que se cargó) de la primera unidad, si es un usado del stock con fotos. */
+/** Una sola foto, la del frente (la primera que se cargó) de la primera unidad del stock (0km o usado). Si no hay, va el logo. */
 async function fotoPrincipal(p) {
   const primera = (p.items || [])[0];
-  if (p.unidadTipo !== 'Usado' || !primera?.unidadId) return null;
-  const f = await Foto.findOne({ where: { usadoId: primera.unidadId }, order: [['createdAt', 'ASC'], ['id', 'ASC']] });
+  if (!['Usado', '0km'].includes(p.unidadTipo) || !primera?.unidadId) return null;
+  const f = await Foto.findOne({ where: { [p.unidadTipo === 'Usado' ? 'usadoId' : 'unidadId']: primera.unidadId }, order: [['createdAt', 'ASC'], ['id', 'ASC']] });
   return f ? linkFirmado(f.id) : null;
 }
 

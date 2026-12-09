@@ -4,11 +4,13 @@ const { agregarColumna } = require('../src/migraciones');
 
 /**
  * Presupuesto por link (como en Tecnom): cada presupuesto tiene un link propio y se cuenta cuándo lo abre el cliente.
- * Datos de la concesionaria para el presupuesto, celular del vendedor y avisos (campanita).
+ * Datos de la concesionaria para el presupuesto, celular del vendedor, fotos de los 0km y avisos (campanita).
  */
 module.exports = {
   async up({ context: qi, sequelize }) {
     await agregarColumna(qi, 'usuarios', 'telefono', { type: DataTypes.STRING(30) });
+    // Fotos de los 0km (la del frente sale en el presupuesto).
+    await agregarColumna(qi, 'fotos', 'unidadId', { type: DataTypes.INTEGER, references: { model: 'unidades', key: 'id' }, onUpdate: 'CASCADE', onDelete: 'SET NULL' });
     await agregarColumna(qi, 'presupuestos', 'token', { type: DataTypes.STRING(40), unique: true });
     await agregarColumna(qi, 'presupuestos', 'vistas', { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 });
     await agregarColumna(qi, 'presupuestos', 'ultimaVistaEn', { type: DataTypes.DATE });

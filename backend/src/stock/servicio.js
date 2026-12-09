@@ -293,6 +293,32 @@ async function subirFotos(id, archivos, actor) {
   });
 }
 
+/** Fotos de un 0km: las puede subir cualquier rol. La primera es la del frente (sale en el presupuesto). */
+async function subirFotos0km(id, archivos, actor) {
+  const u = await buscar('0km', id);
+  if (!archivos?.length) throw new ErrorStock('Elegí al menos una foto.');
+  const ya = await Foto.count({ where: { unidadId: u.id } });
+  if (ya + archivos.length > MAX_FOTOS) throw new ErrorStock(`Máximo ${MAX_FOTOS} fotos por unidad.`);
+  const revisados = archivos.map((f) => ({ f, tipo: fotos.tipoImagen(f.buffer) }));
+  const malos = revisados.filter((x) => !x.tipo).map((x) => x.f.originalname);
+  if (malos.length) throw new ErrorStock(`Solo se aceptan fotos JPG, PNG o WEBP: ${malos.join(', ')}`);
+  const guardadas = [];
+  for (const { f, tipo } of revisados) guardadas.push({ rel: await fotos.guardar(u.id, f.buffer, tipo.ext, '0km'), f, tipo });
+  await sequelize.transaction(async (transaction) => {
+    for (const g of guardadas) {
+      await Foto.create({ unidadId: u.id, archivo: g.rel, tipoMime: g.tipo.mime, bytes: g.f.size, nombreOriginal: String(g.f.originalname || '').slice(0, 200), subidaPor: actor.nombre }, { transaction });
+    }
+    await Auditoria.create({ usuario: actor.nombre, area: 'Stock', accion: 'Fotos subidas', detalle: `${describir('0km', u)} · ${guardadas.length} foto(s)` }, { transaction });
+  });
+  return u;
+}
+
+async function listarFotos0km(id) {
+  const u = await buscar('0km', id);
+  const lista = await Foto.findAll({ where: { unidadId: u.id }, order: [['id', 'ASC']] });
+  return lista.map((f) => ({ id: f.id, url: fotos.linkFirmado(f.id), tipo: f.tipoMime, subidaPor: f.subidaPor, fecha: f.createdAt }));
+}
+
 /** Fotos con links firmados (sirven para <img src> y vencen solos). Las ven todos los roles. */
 async function listarFotos(id) {
   const u = await buscar('usado', id);
@@ -454,7 +480,7 @@ async function ficha(tipo, id, actor) {
   const precios = await CambioPrecio.findAll({ where: { tipo, unidadId: u.id }, order: [['createdAt', 'DESC'], ['id', 'DESC']] });
   j.precios = precios.map((p) => ({ id: p.id, de: p.de == null ? null : Number(p.de), a: Number(p.a), motivo: p.motivo, estado: p.estado, pedidoPor: p.pedidoPor, resueltoPor: p.resueltoPor, fecha: p.createdAt }));
   j.bajaPendiente = j.precios.find((p) => p.estado === 'pendiente') || null;
-  if (tipo === 'usado') j.galeria = await listarFotos(u.id);
+  j.galeria = tipo === 'usado' ? await listarFotos(u.id) : await listarFotos0km(u.id);
   if (tipo === 'usado' && veCostos(actor, tipo)) {
     const gastos = (u.Gastos || []).reduce((a, g) => a + Number(g.monto), 0);
     const venta = u.estado === 'Vendido' ? Number(u.precioVenta) : Number(u.precio);
@@ -493,6 +519,7 @@ async function listado(actor, filtros = {}) {
 }
 
 module.exports = {
+  subirFotos0km, listarFotos0km,
   ErrorStock, MOTIVOS_BLOQUEO, CONCEPTOS_GASTO,
   alta0km, importar, recibir0km, altaUsado, ingresarUsado, cambiarPrecio, resolverPrecio,
   bloquear, desbloquear, agregarGasto, venderUsado, ficha, listado, vistaUnidad, subirFotos, listarFotos, MAX_FOTOS,
