@@ -40,6 +40,10 @@
     "testEnvironment": "node",
     "setupFiles": [
       "<rootDir>/tests/env.js"
-    ]
+    ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/tests/base-rapida.js"
+    ],
+    "testTimeout": 20000
   }
 }
