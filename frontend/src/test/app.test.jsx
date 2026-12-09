@@ -67,8 +67,15 @@ describe('App', () => {
     expect(presupuestar).toHaveTextContent('0km');
     expect(presupuestar).toHaveTextContent('No presupuestar');
     expect(screen.getByText(/Te queda asignado a vos/)).toBeInTheDocument();
+    expect(screen.queryByText('Datos de la relación comercial')).not.toBeInTheDocument();
+    // Al elegir qué presupuestar, los campos del presupuesto aparecen ahí mismo.
     await userEvent.click(screen.getByLabelText('Usado', { selector: 'input[name="presupuestar"]' }));
-    expect(screen.getByRole('button', { name: 'Guardar y presupuestar' })).toBeInTheDocument();
+    expect(screen.getByText('Datos de la relación comercial')).toBeInTheDocument();
+    expect(screen.getByText('Datos de la unidad actual del cliente')).toBeInTheDocument();
+    expect(screen.getByLabelText('Condiciones comerciales')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar cliente y presupuesto' })).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('No presupuestar'));
+    expect(screen.queryByText('Datos de la relación comercial')).not.toBeInTheDocument();
   });
 
   test('un vendedor que entra a una sección que no es suya va a su tablero', async () => {
