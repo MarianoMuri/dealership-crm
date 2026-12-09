@@ -34,6 +34,7 @@ module.exports = {
         empresaDomicilio: { type: DataTypes.STRING },
         empresaTelefono: { type: DataTypes.STRING(30) },
         conyuge: { type: DataTypes.JSON },
+        representante: { type: DataTypes.JSON },
         creadoPor: { type: DataTypes.STRING, allowNull: false },
         createdAt: { type: DataTypes.DATE, allowNull: false },
         updatedAt: { type: DataTypes.DATE, allowNull: false },

@@ -25,9 +25,11 @@ const TEXTO = {
   nombre: 120, profesion: 80, calle: 120, numero: 10, piso: 10, codigoPostal: 10, localidad: 80, provincia: 60,
   email: 120, telefonoFijo: 30, celular: 30, empresaNombre: 120, empresaDomicilio: 160, empresaTelefono: 30,
 };
-const CAMPOS = ['tipo', 'nombre', 'dni', 'cuit', 'fechaNacimiento', 'condicionIva', 'estadoCivil', ...Object.keys(TEXTO).filter((k) => k !== 'nombre'), 'empresaCuit', 'consentimientoEmail', 'consentimientoTelefono', 'conyuge'];
+const CAMPOS = ['tipo', 'nombre', 'dni', 'cuit', 'fechaNacimiento', 'condicionIva', 'estadoCivil', ...Object.keys(TEXTO).filter((k) => k !== 'nombre'), 'empresaCuit', 'consentimientoEmail', 'consentimientoTelefono', 'conyuge', 'representante'];
 const CAMPOS_CONYUGE = ['nombre', 'dni', 'cuit', 'fechaNacimiento', 'condicionIva', 'profesion', 'empresaNombre', 'empresaCuit', 'empresaDomicilio', 'empresaTelefono'];
+const CAMPOS_REPRESENTANTE = ['nombre', 'dni', 'cuit', 'cargo'];
 const ETIQUETAS = {
+  cargo: 'Cargo',
   tipo: 'Tipo', nombre: 'Nombre', dni: 'DNI', cuit: 'CUIT/CUIL', fechaNacimiento: 'Fecha de nacimiento', condicionIva: 'IVA',
   estadoCivil: 'Estado civil', profesion: 'Profesión', calle: 'Calle', numero: 'Número', piso: 'Piso/Depto', codigoPostal: 'Código postal',
   localidad: 'Localidad', provincia: 'Provincia', email: 'Mail', telefonoFijo: 'Teléfono fijo', celular: 'Celular',
@@ -69,6 +71,16 @@ function leerConyuge(c) {
   };
 }
 
+/** Empresas: el representante o apoderado que firma los formularios. */
+function leerRepresentante(r) {
+  if (r === undefined) return undefined;
+  if (!r || !Object.values(r).some((x) => x !== null && x !== undefined && String(x).trim() !== '')) return null;
+  return {
+    nombre: limpio(r.nombre, 120), dni: doc(r.dni, 'dni', 'DNI del representante'),
+    cuit: doc(r.cuit, 'cuit', 'CUIT/CUIL del representante'), cargo: limpio(r.cargo, 60),
+  };
+}
+
 /** Lee y valida lo que mandó el formulario. Solo devuelve los campos que vinieron. */
 function leer(d) {
   const r = {
@@ -77,6 +89,7 @@ function leer(d) {
     fechaNacimiento: fecha(d.fechaNacimiento, 'Fecha de nacimiento'),
     condicionIva: opcion(d.condicionIva, CONDICIONES_IVA, 'IVA'), estadoCivil: opcion(d.estadoCivil, ESTADOS_CIVILES, 'Estado civil'),
     conyuge: leerConyuge(d.conyuge),
+    representante: leerRepresentante(d.representante),
     consentimientoEmail: d.consentimientoEmail === undefined ? undefined : d.consentimientoEmail === true,
     consentimientoTelefono: d.consentimientoTelefono === undefined ? undefined : d.consentimientoTelefono === true,
   };
@@ -96,6 +109,7 @@ function exigirCompleto(t) {
   for (const k of req) if (!t[k]) faltan.push(ETIQUETAS[k]);
   if (!t.celular && !t.telefonoFijo) faltan.push('Celular o teléfono');
   if (persona && t.estadoCivil === 'Casado/a' && (!t.conyuge?.nombre || !t.conyuge?.dni)) faltan.push('Nombre y DNI del cónyuge');
+  if (!persona && (!t.representante?.nombre || !t.representante?.dni || !t.representante?.cargo)) faltan.push('Representante o apoderado (nombre, DNI y cargo)');
   if (faltan.length) throw new ErrorTitular(`Faltan datos de ${t.nombre || 'el titular'}: ${faltan.join(', ')}.`);
 }
 
@@ -202,6 +216,7 @@ async function ver(id, actor, token) {
 
 function etiquetaCampo(campo) {
   if (campo.startsWith('conyuge.')) return `Cónyuge · ${ETIQUETAS[campo.slice(8)] || campo.slice(8)}`;
+  if (campo.startsWith('representante.')) return `Representante · ${ETIQUETAS[campo.slice(14)] || campo.slice(14)}`;
   return ETIQUETAS[campo] || campo;
 }
 
@@ -239,11 +254,11 @@ async function actualizar(id, datos, actor, token) {
   if (ya) throw new ErrorTitular(`Ese documento ya es de ${ya.nombre}.`, 409, { titularId: ya.id });
   const cambios = [];
   for (const k of Object.keys(d)) {
-    if (k === 'conyuge') {
-      const antes = t.conyuge || {};
-      const despues = d.conyuge || {};
-      for (const c of CAMPOS_CONYUGE) {
-        if (comoTexto(antes[c]) !== comoTexto(despues[c])) cambios.push({ campo: `conyuge.${c}`, antes: comoTexto(antes[c]), despues: comoTexto(despues[c]) });
+    if (k === 'conyuge' || k === 'representante') {
+      const antes = t[k] || {};
+      const despues = d[k] || {};
+      for (const c of (k === 'conyuge' ? CAMPOS_CONYUGE : CAMPOS_REPRESENTANTE)) {
+        if (comoTexto(antes[c]) !== comoTexto(despues[c])) cambios.push({ campo: `${k}.${c}`, antes: comoTexto(antes[c]), despues: comoTexto(despues[c]) });
       }
     } else if (comoTexto(t[k]) !== comoTexto(d[k])) {
       cambios.push({ campo: k, antes: comoTexto(t[k]), despues: comoTexto(d[k]) });

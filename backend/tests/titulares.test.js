@@ -132,6 +132,22 @@ describe('titulares', () => {
     expect(r2.body.error).toMatch(/Nombre y DNI del cónyuge/);
   });
 
+  test('empresa: hace falta el representante o apoderado, y sus cambios quedan registrados', async () => {
+    const e = (await post(lucas, '/api/titulares', {
+      tipo: 'Empresa', nombre: 'Transportes del Sur SRL', cuit: '30712345671', condicionIva: 'Responsable inscripto',
+      calle: 'Colón', numero: '800', codigoPostal: '8000', localidad: 'Bahía Blanca', provincia: 'Buenos Aires', telefonoFijo: '0291 455-0000',
+    })).body.titular;
+    const url = `/api/clientes/${cliente.id}/titulares`;
+    const sin = await put(lucas, url, { titulares: [{ titularId: e.id, rol: 'Comprador', porcentaje: 100, acceso: e.acceso }] });
+    expect(sin.body.error).toMatch(/Representante o apoderado \(nombre, DNI y cargo\)/);
+    expect((await patch(lucas, `/api/titulares/${e.id}?acceso=${e.acceso}`, { representante: { nombre: 'López, Carlos', dni: '25111222', cuit: '20251112227', cargo: 'Socio gerente' } })).status).toBe(400);
+    expect((await patch(lucas, `/api/titulares/${e.id}?acceso=${e.acceso}`, { representante: { nombre: 'López, Carlos', dni: '25111222', cargo: 'Socio gerente' } })).status).toBe(200);
+    expect((await put(lucas, url, { titulares: [{ titularId: e.id, rol: 'Comprador', porcentaje: 100, acceso: e.acceso }] })).status).toBe(200);
+    const v = await get(admin, `/api/titulares/${e.id}`);
+    expect(v.body.titular.representante).toMatchObject({ nombre: 'López, Carlos', dni: '25111222', cargo: 'Socio gerente' });
+    expect(v.body.cambios.map((c) => c.etiqueta)).toEqual(expect.arrayContaining(['Representante · Nombre', 'Representante · DNI', 'Representante · Cargo']));
+  });
+
   test('si le vuelve a comprar dentro de unos años, el titular ya está: se busca y se reusa', async () => {
     const t = (await post(lucas, '/api/titulares', datos())).body.titular;
     await put(lucas, `/api/clientes/${cliente.id}/titulares`, { titulares: [{ titularId: t.id, rol: 'Comprador', porcentaje: 100, acceso: t.acceso }] });

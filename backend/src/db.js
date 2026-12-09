@@ -493,6 +493,7 @@ const Titular = sequelize.define('Titular', {
   empresaDomicilio: { type: DataTypes.STRING },
   empresaTelefono: { type: DataTypes.STRING(30) },
   conyuge: { type: DataTypes.JSON }, // { nombre, dni, cuit, fechaNacimiento, condicionIva, profesion, empresa... }
+  representante: { type: DataTypes.JSON }, // empresas: quien firma { nombre, dni, cuit, cargo }
   creadoPor: { type: DataTypes.STRING, allowNull: false },
 }, { tableName: 'titulares', indexes: [{ fields: ['nombre'] }] });
 

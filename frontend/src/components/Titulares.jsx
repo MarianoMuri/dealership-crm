@@ -17,7 +17,11 @@ const VACIO = {
   empresaNombre: '', empresaCuit: '', empresaDomicilio: '', empresaTelefono: '', consentimientoEmail: false, consentimientoTelefono: false,
 };
 const CONYUGE = { nombre: '', dni: '', cuit: '', fechaNacimiento: '', condicionIva: '', profesion: '', empresaNombre: '', empresaCuit: '', empresaDomicilio: '', empresaTelefono: '' };
-const aForm = (t) => ({ ...VACIO, ...Object.fromEntries(Object.entries(t || {}).filter(([k, v]) => k in VACIO && v != null)), conyuge: { ...CONYUGE, ...(t?.conyuge || {}) } });
+const REPRESENTANTE = { nombre: '', dni: '', cuit: '', cargo: '' };
+const aForm = (t) => ({
+  ...VACIO, ...Object.fromEntries(Object.entries(t || {}).filter(([k, v]) => k in VACIO && v != null)),
+  conyuge: { ...CONYUGE, ...(t?.conyuge || {}) }, representante: { ...REPRESENTANTE, ...(t?.representante || {}) },
+});
 export const documento = (t) => [t.dni && `DNI ${t.dni}`, t.cuit && `CUIT/CUIL ${t.cuit}`].filter(Boolean).join(' · ');
 const conAcceso = (url, acceso) => (acceso ? `${url}?acceso=${encodeURIComponent(acceso)}` : url);
 
@@ -27,9 +31,14 @@ export function FormTitular({ titular, acceso, onCerrar, onGuardado }) {
   const [existe, setExiste] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const setC = (k) => (e) => setF({ ...f, conyuge: { ...f.conyuge, [k]: e.target.value } });
+  const setR = (k) => (e) => setF({ ...f, representante: { ...f.representante, [k]: e.target.value } });
   const persona = f.tipo !== 'Empresa';
   const guardar = useAccion(async () => {
-    const body = { ...f, conyuge: persona && f.estadoCivil === 'Casado/a' ? f.conyuge : (titular?.conyuge ? null : undefined) };
+    const body = {
+      ...f,
+      conyuge: persona && f.estadoCivil === 'Casado/a' ? f.conyuge : (titular?.conyuge ? null : undefined),
+      representante: !persona ? f.representante : (titular?.representante ? null : undefined),
+    };
     try {
       const r = titular
         ? await api(conAcceso(`/api/titulares/${titular.id}`, acceso), { method: 'PATCH', body })
@@ -48,7 +57,7 @@ export function FormTitular({ titular, acceso, onCerrar, onGuardado }) {
         <div className="opciones" role="radiogroup" aria-label="Tipo de titular">
           {['Persona', 'Empresa'].map((t) => <label key={t}><input type="radio" name="tipoTitular" checked={f.tipo === t} onChange={() => setF({ ...f, tipo: t })} />{t}</label>)}
         </div>
-        <h4 className="sub-tit">Datos personales</h4>
+        <h4 className="sub-tit">{persona ? 'Datos personales' : 'Datos de la empresa'}</h4>
         <div className="grid g3">
           <Campo label={persona ? 'Apellido y nombre' : 'Razón social'}><input value={f.nombre} onChange={set('nombre')} required maxLength={120} /></Campo>
           {persona && <Campo label="DNI"><input value={f.dni} onChange={set('dni')} inputMode="numeric" required /></Campo>}
@@ -89,6 +98,17 @@ export function FormTitular({ titular, acceso, onCerrar, onGuardado }) {
               <Campo label="CUIT de la empresa"><input value={f.empresaCuit} onChange={set('empresaCuit')} inputMode="numeric" /></Campo>
               <Campo label="Domicilio"><input value={f.empresaDomicilio} onChange={set('empresaDomicilio')} maxLength={160} /></Campo>
               <Campo label="Teléfono"><input value={f.empresaTelefono} onChange={set('empresaTelefono')} maxLength={30} /></Campo>
+            </div>
+          </>
+        )}
+        {!persona && (
+          <>
+            <h4 className="sub-tit">Representante o apoderado (quien firma)</h4>
+            <div className="grid g4">
+              <Campo label="Apellido y nombre"><input value={f.representante.nombre} onChange={setR('nombre')} required maxLength={120} /></Campo>
+              <Campo label="DNI"><input value={f.representante.dni} onChange={setR('dni')} inputMode="numeric" required /></Campo>
+              <Campo label="CUIT/CUIL"><input value={f.representante.cuit} onChange={setR('cuit')} inputMode="numeric" /></Campo>
+              <Campo label="Cargo"><input value={f.representante.cargo} onChange={setR('cargo')} required maxLength={60} placeholder="Presidente, socio gerente, apoderado…" /></Campo>
             </div>
           </>
         )}
@@ -206,6 +226,7 @@ export function DatosTitular({ t }) {
       <dt>Documento</dt><dd>{documento(t) || '—'}</dd>
       {t.fechaNacimiento && <><dt>Nacimiento</dt><dd>{fecha(`${t.fechaNacimiento}T12:00:00`)}</dd></>}
       <dt>IVA</dt><dd>{t.condicionIva || '—'}</dd>
+      {t.tipo === 'Empresa' && <><dt>Representante</dt><dd>{t.representante?.nombre ? `${t.representante.nombre} · DNI ${t.representante.dni || '—'}${t.representante.cuit ? ` · CUIT/CUIL ${t.representante.cuit}` : ''} · ${t.representante.cargo || '—'}` : '—'}</dd></>}
       {t.tipo !== 'Empresa' && <><dt>Estado civil</dt><dd>{t.estadoCivil || '—'}{t.conyuge?.nombre ? ` · cónyuge: ${t.conyuge.nombre} (DNI ${t.conyuge.dni || '—'})` : ''}</dd></>}
       {t.profesion && <><dt>Profesión</dt><dd>{t.profesion}</dd></>}
       <dt>Domicilio</dt><dd>{domicilio(t) || '—'}</dd>
