@@ -13,6 +13,7 @@ import GestionesCliente, { AgendarPrueba, ConsultaWeb, ofrecidasDe } from '../co
 import { EditorTitulares, SeccionTitulares } from '../components/Titulares';
 import { CamposPreventa, SeccionPreventa, armarPreventa, preventaInicial } from '../components/Preventa';
 import { PeritajesCliente } from './Peritajes';
+import PedirFinanciacion from '../components/PedirFinanciacion';
 
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
 const CON_UNIDAD = ['Reservado', 'Vendido', 'Entregado'];
@@ -207,25 +208,6 @@ function PrecioFinal({ clienteId, ec, onCerrar, onListo }) {
       <Campo label="Precio final"><input type="number" min="1" value={precio} onChange={(e) => setPrecio(e.target.value)} required /></Campo>
       {Number(precio) > 0 && dif !== 0 && <p className="muted">{dif < 0 ? `${pesos(-dif)} menos que la lista` : `${pesos(dif)} más que la lista`}. Queda en el historial del cliente y en la auditoría.</p>}
       <Campo label="Motivo (opcional)"><input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej.: igualar otra agencia, pago contado" maxLength={200} /></Campo>
-    </Accion>
-  );
-}
-
-function PedirFinanciacion({ cliente, onCerrar, onListo }) {
-  const opciones = useDatos('/api/caja/financiaciones/opciones');
-  const [f, setF] = useState({ tipo: 'Crédito prendario', entidad: '', monto: '', cuotas: '12' });
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  return (
-    <Accion titulo="Pedir financiación" boton="Iniciar carpeta" onCerrar={onCerrar} onListo={onListo}
-      enviar={() => api('/api/caja/financiaciones', { method: 'POST', body: { clienteId: cliente.id, tipo: f.tipo, entidad: f.entidad, monto: Number(f.monto), cuotas: Number(f.cuotas) } })}>
-      <Campo label="Tipo">
-        <select value={f.tipo} onChange={set('tipo')}>{(opciones.datos?.tipos || [f.tipo]).map((t) => <option key={t}>{t}</option>)}</select>
-      </Campo>
-      <Campo label="Entidad (banco o financiera)"><input value={f.entidad} onChange={set('entidad')} required /></Campo>
-      <div className="grid g2">
-        <Campo label="Monto a financiar"><input type="number" min="1" value={f.monto} onChange={set('monto')} required /></Campo>
-        <Campo label="Cuotas"><input type="number" min="1" max="120" value={f.cuotas} onChange={set('cuotas')} required /></Campo>
-      </div>
     </Accion>
   );
 }

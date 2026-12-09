@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
+import PedirFinanciacion from '../components/PedirFinanciacion';
 import { useAccion, useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
 import { describirUnidad, esJefe, fecha, fechaHora, pesos } from '../lib/formato';
@@ -174,14 +175,19 @@ function Financiaciones({ tramita, avisar }) {
     setRechazo(null); setMotivo(''); avisar('Carpeta rechazada.'); recargar();
   });
   const abiertas = (datos?.financiaciones || []).filter((f) => !['Liquidada', 'Rechazada'].includes(f.estado));
+  const [pedir, setPedir] = useState(false);
   return (
     <div className="card">
-      <h3>Carpetas de financiación en curso</h3>
+      <div className="barra" style={{ justifyContent: 'space-between', margin: 0 }}>
+        <h3 style={{ margin: 0 }}>Carpetas de financiación en curso</h3>
+        {tramita && <button type="button" className="btn sm" onClick={() => setPedir(true)}>+ Pedir financiación</button>}
+      </div>
+      {pedir && <PedirFinanciacion onCerrar={() => setPedir(false)} onListo={() => { setPedir(false); avisar('Carpeta de financiación iniciada.'); recargar(); }} />}
       <ErrorMsg error={error || avanzar.error} />
       <Tabla filas={abiertas} vacio="No hay carpetas en curso."
         columnas={[
           { titulo: 'Cliente', render: (f) => <Link to={`/clientes/${f.Cliente.id}`}>{f.Cliente.nombre}</Link> },
-          { titulo: 'Financiación', render: (f) => <>{f.tipo} · {f.entidad}<div className="muted">{pesos(f.monto)} en {f.cuotas} cuotas</div></> },
+          { titulo: 'Financiación', render: (f) => <>{f.tipo} · {f.entidad}{f.observaciones ? <span className="muted"> ({f.observaciones})</span> : null}<div className="muted">{pesos(f.monto)} en {f.cuotas} cuotas{Number(f.gastos) > 0 ? ` · gastos del crédito ${pesos(f.gastos)}` : ''}</div></> },
           { titulo: 'Etapa', render: (f) => <Pill clase="p-info">{f.estado}</Pill> },
           { titulo: 'Actualizada', render: (f) => fechaHora(f.updatedAt) },
           ...(tramita ? [{ titulo: '', render: (f) => <div className="opciones"><button type="button" className="btn sm" onClick={() => avanzar.ejecutar(f)} disabled={avanzar.enviando}>Siguiente etapa</button><button type="button" className="btn sm red" onClick={() => setRechazo(f)}>Rechazar</button></div> }] : []),

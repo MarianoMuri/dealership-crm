@@ -203,6 +203,19 @@ describe('financiación', () => {
     expect((await post(admin, `/api/caja/financiaciones/${f.id}/avanzar`)).status).toBe(400);
   });
 
+  test('crédito personal, entidad "Otro" con detalle y gastos del crédito', async () => {
+    const op = (await get(lucas, '/api/caja/financiaciones/opciones')).body;
+    expect(op.tipos).toContain('Crédito personal');
+    expect(op.entidades.at(-1)).toBe('Otro');
+    const base = { clienteId: carla.id, tipo: 'Crédito personal', entidad: 'Otro', monto: 5000000, cuotas: 12, gastos: 185000.5 };
+    expect((await post(lucas, '/api/caja/financiaciones', base)).body.error).toMatch(/escribí en observaciones cuál es/);
+    expect((await post(lucas, '/api/caja/financiaciones', { ...base, gastos: -1, observaciones: 'Mutual del sindicato' })).body.error).toMatch(/gastos del crédito/);
+    const r = await post(lucas, '/api/caja/financiaciones', { ...base, observaciones: 'Mutual del sindicato' });
+    expect(r.status).toBe(201);
+    expect(r.body.financiacion).toMatchObject({ tipo: 'Crédito personal', entidad: 'Otro', gastos: 185000.5, observaciones: 'Mutual del sindicato' });
+    expect((await get(admin, '/api/caja/financiaciones')).body.financiaciones[0].gastos).toBe(185000.5);
+  });
+
   test('sin unidad reservada no se liquida: la carpeta no avanza', async () => {
     const f = (await post(admin, '/api/caja/financiaciones', { clienteId: diego.id, tipo: 'Plan de ahorro', entidad: 'Plan de ahorro de la marca', monto: 20000000, cuotas: 84 })).body.financiacion;
     for (let i = 0; i < 3; i++) await post(admin, `/api/caja/financiaciones/${f.id}/avanzar`);
