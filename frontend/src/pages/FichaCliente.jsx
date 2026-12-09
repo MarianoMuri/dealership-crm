@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api';
 import { useAccion, useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
-import { desdeInputFecha, esJefe, fechaHora, paraInputFecha, pesos } from '../lib/formato';
+import { desdeInputFecha, esJefe, fechaHora, mananaALas, paraInputFecha, pesos } from '../lib/formato';
 import { Campo, Cargando, ErrorMsg, Modal, Pill, useAviso } from '../components/ui';
 import Conversacion from '../components/Conversacion';
 import AyudaVendedor from '../components/AyudaVendedor';
@@ -69,8 +69,7 @@ function InteresadoEn({ valor, onCambio, tipos = ['0km', 'Usado', 'Sin definir']
 }
 
 function Seguimiento({ cliente, onCerrar, onListo }) {
-  const manana = new Date(Date.now() + 24 * 3600 * 1000);
-  const [f, setF] = useState({ tipo: 'LLAMADO', detalle: '', proximaAccion: '', proximoContacto: paraInputFecha(manana), proximoAVender: false });
+  const [f, setF] = useState({ tipo: 'LLAMADO', detalle: '', proximaAccion: 'Realizar seguimiento', proximoContacto: mananaALas(11), proximoAVender: false });
   const [interes, setInteres] = useState({ tipo: cliente.interesTipo || 'Sin definir', interes: cliente.interesTipo && cliente.interesTipo !== 'Sin definir' ? (cliente.interes || '') : '', otro: false });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (

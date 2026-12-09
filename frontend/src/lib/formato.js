@@ -22,6 +22,12 @@ export function paraInputFecha(d = new Date()) {
 /** "2026-12-05T10:30" (hora argentina) → ISO con zona. */
 export const desdeInputFecha = (v) => (v ? new Date(`${v}:00-03:00`).toISOString() : null);
 
+/** Mañana a las 11 (o la hora indicada), en hora argentina, para un <input type="datetime-local">. */
+export function mananaALas(hora = 11, desde = new Date()) {
+  const dia = paraInputFecha(new Date(desde.getTime() + 86400000)).slice(0, 10);
+  return `${dia}T${String(hora).padStart(2, '0')}:00`;
+}
+
 export const mesActual = () => paraInputFecha().slice(0, 7);
 
 const CLASE_ESTADO = {

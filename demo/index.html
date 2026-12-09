@@ -355,7 +355,7 @@ function abrirPrueba(id,inicial){const c=cli(id);
      <optgroup label="Usados en stock">${stU.map(u=>`<option value="o:${esc(u.modelo+' ('+u.patente+')')}">${esc(u.modelo+' ('+u.patente+')')}</option>`).join('')}</optgroup></select>
    <div id="pmOtro" style="display:none"><label style="margin-top:8px;display:block">¿Qué unidad?</label><input class="f" id="pmU" placeholder="Modelo, versión o plan de ahorro"></div>
    <div id="pmDe" style="display:none"><label style="margin-top:8px;display:block">¿De qué unidad? (opcional)</label><input class="f" id="pmDeU" list="pmOfr"><datalist id="pmOfr">${ofr.map(o=>`<option value="${esc(o.u)}">`).join('')}</datalist></div>
-   <div id="pmFecha"><label style="margin-top:8px;display:block">Fecha y hora</label><input class="f" id="pmF" type="datetime-local" value="2026-11-14T11:00" min="2026-11-13T00:00"></div>
+   <div id="pmFecha"><label style="margin-top:8px;display:block">Fecha y hora</label><input class="f" id="pmF" type="datetime-local" value="${fechaReal(1,'11:00')}" min="2026-11-13T00:00"></div>
    <label style="margin-top:8px;display:block">Observaciones</label><textarea class="f" id="pmO"></textarea><div class="hint" id="pmHint">Queda en tu calendario y en el historial. Antes de salir, pedile el registro de conducir vigente.</div>`,'Guardar',`guardarPrueba('${id}')`);cambioPrueba();}
 function cambioPrueba(){const v=$('#pmSel').value,of=v.startsWith('r:');$('#pmOtro').style.display=v==='otro'?'block':'none';$('#pmDe').style.display=of?'block':'none';$('#pmFecha').style.display=of?'none':'block';
   $('#pmHint').textContent=of?'Queda registrado en el historial del cliente.':'Queda en tu calendario y en el historial. Antes de salir, pedile el registro de conducir vigente.';}
@@ -519,7 +519,9 @@ function atender(id){const c=cli(id);const acc=$('#atAcc').value,com=$('#atCom')
   if(c.estado==='Lead nuevo')c.estado='Consulta';c.prox=px;c.proxDetalle='Seguimiento: '+(com||acc);detModo=null;toast('Acción registrada. Próximo contacto: '+fmtF(px));render();}
 
 function cerrarModal(){fichaKey=null;$('#modal').innerHTML='';}
-function fechaRapida(v){const m={hoy:'2026-11-13T18:00',mm:'2026-11-14T11:00',mt:'2026-11-14T17:00',d3:'2026-11-16T11:00',sem:'2026-11-20T11:00'}[v];if(m)$('#sgF').value=m;}
+// Fechas rápidas según el día de hoy real (hora argentina)
+function fechaReal(dias,hora){const d=new Date(Date.now()+dias*86400000);const dia=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);return dia+'T'+hora;}
+function fechaRapida(v){const m={hoy:fechaReal(0,'18:00'),mm:fechaReal(1,'11:00'),mt:fechaReal(1,'17:00'),d3:fechaReal(3,'11:00'),sem:fechaReal(7,'11:00')}[v];if(m)$('#sgF').value=m;}
 // "Está interesado en": 0km o usado del stock vigente, con "Otro" arriba de todo.
 function opcionesInteres(t){
   const l=t==='0km'?S.unidades.filter(u=>u.estado==='Disponible').map(u=>u.modelo+' '+u.color+' — '+money(u.precio))
@@ -538,7 +540,7 @@ function abrirSeg(id){const c=cli(id);detModo=null;render();
   <div class="rad" style="margin:8px 0">${['GENERAL','LLAMADO','MAIL','SMS','VISITA','WHATSAPP'].map((t,i)=>`<label><input type="radio" name="sgT" value="${t}" ${i?'':'checked'}>${t}</label>`).join('')}</div>
   <textarea id="sgC" maxlength="1990" placeholder="Qué hablaste con el cliente (obligatorio)" oninput="document.getElementById('sgN').textContent=this.value.length"></textarea><div class="hint" style="text-align:right"><span id="sgN">0</span> / 1990</div></div>
  <div class="bx"><h4>AGENDAR PRÓXIMA ACCIÓN</h4><b>Fecha</b>
-  <div style="display:flex;gap:10px;margin:6px 0 12px;flex-wrap:wrap"><select class="f" style="flex:1;min-width:180px" onchange="fechaRapida(this.value)"><option value="mm">Mañana a la mañana</option><option value="mt">Mañana a la tarde</option><option value="hoy">Hoy más tarde</option><option value="d3">En 3 días</option><option value="sem">En una semana</option><option value="x">Personalizada</option></select><input id="sgF" type="datetime-local" value="2026-11-14T11:00" style="flex:1;min-width:180px"></div>
+  <div style="display:flex;gap:10px;margin:6px 0 12px;flex-wrap:wrap"><select class="f" style="flex:1;min-width:180px" onchange="fechaRapida(this.value)"><option value="mm">Mañana a la mañana</option><option value="mt">Mañana a la tarde</option><option value="hoy">Hoy más tarde</option><option value="d3">En 3 días</option><option value="sem">En una semana</option><option value="x">Personalizada</option></select><input id="sgF" type="datetime-local" value="${fechaReal(1,'11:00')}" style="flex:1;min-width:180px"></div>
   <b>Acción</b><div style="display:flex;gap:0;margin-top:6px"><select class="f" id="sgA" style="width:40%;border-radius:8px 0 0 8px"><option>Llamado</option><option>WhatsApp</option><option>Mail</option><option>Visita al salón</option><option>Enviar cotización</option><option>Prueba de manejo</option></select><input id="sgD" maxlength="80" value="Realizar seguimiento" style="border-radius:0 8px 8px 0"></div>
   <label style="display:flex;gap:8px;align-items:center;margin-top:14px;color:var(--ink)"><input type="checkbox" id="sgCal" style="width:auto">Agendar en mi calendario</label>
   <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="sgProx" style="width:auto">Este caso está próximo a ser vendido</label></div>

@@ -40,3 +40,13 @@ describe('formato', () => {
     expect(paraInputFecha(new Date('2026-12-05T13:30:00Z'))).toBe('2026-12-05T10:30');
   });
 });
+
+describe('mañana a las 11', () => {
+  test('devuelve el día siguiente a las 11 en hora argentina', async () => {
+    const { mananaALas } = await import('../lib/formato');
+    // 9/12 a las 8:56 en Argentina (11:56 UTC)
+    expect(mananaALas(11, new Date('2026-12-09T11:56:00Z'))).toBe('2026-12-10T11:00');
+    // 9/12 a las 23:30 en Argentina (10/12 02:30 UTC): sigue siendo "mañana" = 10/12
+    expect(mananaALas(11, new Date('2026-12-10T02:30:00Z'))).toBe('2026-12-10T11:00');
+  });
+});

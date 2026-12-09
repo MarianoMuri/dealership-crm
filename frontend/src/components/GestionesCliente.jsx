@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, urlApi } from '../lib/api';
 import { useAccion, useDatos } from '../lib/hooks';
-import { desdeInputFecha, describirUnidad, fecha, fechaHora, paraInputFecha, pesos } from '../lib/formato';
+import { desdeInputFecha, describirUnidad, fecha, fechaHora, mananaALas, paraInputFecha, pesos } from '../lib/formato';
 import { Campo, ErrorMsg, Modal, Pill } from './ui';
 
 const n = (v) => Number(v) || 0;
@@ -291,11 +291,10 @@ const ofrecidasDe = (presupuestos = []) => [...new Map(presupuestos.flatMap((p) 
  * (las ofrecidas en presupuestos y el stock disponible, 0km o usado). Queda en el historial de "Ver cliente".
  */
 function AgendarPrueba({ cliente, ofrecidas = [], inicial = '', onCerrar, onListo }) {
-  const manana = new Date(Date.now() + 86400000); manana.setHours(11, 0, 0, 0);
   const ceroKm = useDatos('/api/stock', { tipo: '0km', estado: 'Disponible' });
   const usados = useDatos('/api/stock', { tipo: 'usados', estado: 'En stock' });
   const [eleccion, setEleccion] = useState(inicial ? `o:${inicial}` : '');
-  const [f, setF] = useState({ otro: '', unidadOfrecida: inicial, fecha: paraInputFecha(manana), observaciones: '' });
+  const [f, setF] = useState({ otro: '', unidadOfrecida: inicial, fecha: mananaALas(11), observaciones: '' });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const ofrecida = eleccion === 'r:No aceptada' || eleccion === 'r:No disponible';
   const cuerpo = () => {
