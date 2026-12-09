@@ -81,7 +81,7 @@ describe('reabrir caso', () => {
   test('lista de vendedores para elegir', async () => {
     const r = await get(recepcion, '/api/clientes/vendedores');
     expect(r.status).toBe(200);
-    expect(r.body.vendedores.map((v) => v.nombre)).toEqual(['Lucas Gómez', 'Sofía Díaz']);
+    expect(r.body.vendedores.map((v) => v.nombre)).toEqual(['Lucas Gómez', 'Sofía Díaz', 'Marcelo Ríos (Gerente)']);
     expect((await get(await crearUsuario('caja'), '/api/clientes/vendedores')).status).toBe(403);
   });
 });

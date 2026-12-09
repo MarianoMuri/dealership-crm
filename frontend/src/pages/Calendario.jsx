@@ -52,8 +52,8 @@ export default function Calendario() {
   const [ancla, setAncla] = useState(hoy);
   const [vendedorId, setVendedorId] = useState('');
   const [abierto, setAbierto] = useState(null);
-  const usuarios = useDatos(jefe ? '/api/usuarios' : null);
-  const vendedores = (usuarios.datos?.usuarios || []).filter((u) => u.rol === 'vendedor' && u.activo);
+  const equipo = useDatos(jefe ? '/api/clientes/vendedores' : null);
+  const vendedores = (equipo.datos?.vendedores || []).filter((u) => u.id !== usuario.id);
 
   const { desde, dias } = rangoVista(vista, ancla);
   const params = useMemo(() => ({ desde: aISO(desde), hasta: aISO(sumarDias(desde, dias)), ...(vendedorId ? { vendedorId } : {}) }), [desde, dias, vendedorId]);
@@ -86,6 +86,7 @@ export default function Calendario() {
           <Campo label="Vendedor">
             <select value={vendedorId} onChange={(e) => setVendedorId(e.target.value)}>
               <option value="">Todos</option>
+              <option value={usuario.id}>Mis clientes</option>
               {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
             </select>
           </Campo>

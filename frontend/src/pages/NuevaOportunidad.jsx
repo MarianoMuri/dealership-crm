@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAccion, useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
@@ -52,7 +52,9 @@ export default function NuevaOportunidad() {
   const jefe = esJefe(usuario);
   const esVendedor = usuario.rol === 'vendedor';
   const vendedores = useDatos(jefe ? '/api/clientes/vendedores' : null);
-  const [f, setF] = useState({ nombre: '', telefono: '', email: '', origen: 'Salón', interes: '', tieneUsado: null, usadoPatente: '', usadoModelo: '', vendedorId: '' });
+  // Desde "Mi tablero", el gerente o el dueño se lo quedan (viene elegido; lo pueden cambiar).
+  const [busqueda] = useSearchParams();
+  const [f, setF] = useState({ nombre: '', telefono: '', email: '', origen: 'Salón', interes: '', tieneUsado: null, usadoPatente: '', usadoModelo: '', vendedorId: jefe && busqueda.get('paraMi') ? String(usuario.id) : '' });
   const [presupuestar, setPresupuestar] = useState('');
   const presu = usePresupuesto({ tieneUsado: false });
   const [co, setCo] = useState(null);
@@ -139,7 +141,7 @@ export default function NuevaOportunidad() {
                 <Campo label="Vendedor" ayuda="Si lo dejás vacío, se asigna por turno.">
                   <select value={f.vendedorId} onChange={set('vendedorId')}>
                     <option value="">Por turno</option>
-                    {(vendedores.datos?.vendedores || []).map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
+                    {(vendedores.datos?.vendedores || []).map((v) => <option key={v.id} value={v.id}>{v.id === usuario.id ? "Yo, me lo quedo" : v.nombre}</option>)}
                   </select>
                 </Campo>
               )}

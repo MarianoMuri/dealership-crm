@@ -65,7 +65,7 @@ router.post('/:id/reabrir', conErrores(async (req, res) => {
 }));
 /** Vendedores activos, para elegir a quién se le da un caso (Recepción no ve la lista de usuarios). */
 router.get('/vendedores', requiereRol('recepcion', 'gerente', 'duenio', 'vendedor'), conErrores(async (_req, res) => {
-  res.json({ vendedores: (await svc.vendedoresActivos()).map((v) => ({ id: v.id, nombre: v.nombre })) });
+  res.json({ vendedores: await svc.vendedoresActivos() });
 }));
 
 // Titulares de la venta (comprador y condóminos con su porcentaje): los ve y corrige quien ve al cliente.

@@ -9,6 +9,8 @@ class ErrorCliente extends Error {
 }
 
 /** Cómo se nombra cada rol en el historial (quién cargó el dato). */
+// Quiénes pueden tener clientes propios: los vendedores, y también el gerente y el dueño (atienden los suyos).
+const ATIENDEN_CLIENTES = ['vendedor', 'gerente', 'duenio'];
 const ROL_NOMBRE = { duenio: 'el Dueño', gerente: 'Gerencia', admin: 'Administración', recepcion: 'Recepción', caja: 'Caja', usados: 'Usados', vendedor: 'el vendedor' };
 
 const VER_TODOS = ['duenio', 'gerente', 'recepcion', 'admin', 'caja', 'usados'];
@@ -99,7 +101,7 @@ async function crear(datos, actor) {
     if (actor.rol === 'vendedor') {
       vendedor = actor; // lo que carga el vendedor le queda a él
     } else if (datos.vendedorId && ['duenio', 'gerente'].includes(actor.rol)) {
-      vendedor = await Usuario.findOne({ where: { id: datos.vendedorId, rol: 'vendedor', activo: true }, transaction });
+      vendedor = await Usuario.findOne({ where: { id: datos.vendedorId, rol: ATIENDEN_CLIENTES, activo: true }, transaction });
       if (!vendedor) throw new ErrorCliente('El vendedor elegido no existe o está inactivo.');
     } else {
       vendedor = await proximoVendedor(transaction);
@@ -124,12 +126,18 @@ async function crear(datos, actor) {
 }
 
 /** Edición de datos. El teléfono y el usado declarado no los toca el vendedor. */
-const vendedoresActivos = () => Usuario.findAll({ where: { rol: 'vendedor', activo: true }, attributes: ['id', 'nombre'], order: [['nombre', 'ASC']] });
+/** A quién se le puede dar un cliente: los vendedores y, después, el gerente y el dueño (con el cargo al lado). */
+async function vendedoresActivos() {
+  const us = await Usuario.findAll({ where: { rol: ATIENDEN_CLIENTES, activo: true }, attributes: ['id', 'nombre', 'rol'], order: [['nombre', 'ASC']] });
+  const cargo = { gerente: 'Gerente', duenio: 'Dueño' };
+  return [...us.filter((u) => u.rol === 'vendedor'), ...us.filter((u) => u.rol !== 'vendedor')]
+    .map((u) => ({ id: u.id, nombre: cargo[u.rol] ? `${u.nombre} (${cargo[u.rol]})` : u.nombre, rol: u.rol }));
+}
 async function vistaCoincidencia(c) {
   return {
     cliente: { id: c.id, nombre: c.nombre, telefono: c.telefono, estado: c.estado, interes: c.interes },
     vendedor: c.vendedor ? { id: c.vendedor.id, nombre: c.vendedor.nombre } : null,
-    vendedores: (await vendedoresActivos()).map((v) => ({ id: v.id, nombre: v.nombre })),
+    vendedores: await vendedoresActivos(),
   };
 }
 
@@ -166,7 +174,7 @@ async function reconsulta(id, datos, actor) {
   if (!c || !VIGENTES.includes(c.estado)) throw new ErrorCliente('Cliente inexistente o cerrado: cargalo como cliente nuevo.', 404);
   const origen = datos.origen || 'Salón';
   if (!ORIGENES.includes(origen)) throw new ErrorCliente('Origen inválido.');
-  const nuevo = await Usuario.findOne({ where: { id: datos.vendedorId || c.vendedorId, rol: 'vendedor', activo: true } });
+  const nuevo = await Usuario.findOne({ where: { id: datos.vendedorId || c.vendedorId, rol: ATIENDEN_CLIENTES, activo: true } });
   if (!nuevo) throw new ErrorCliente('Elegí un vendedor activo.');
   const anterior = c.vendedor;
   const cambia = nuevo.id !== c.vendedorId;
@@ -210,7 +218,7 @@ async function reabrir(id, datos, actor) {
   if (Number.isNaN(prox.getTime()) || prox <= new Date()) throw new ErrorCliente('La próxima acción tiene que tener fecha y hora futuras.');
   const proximaAccion = String(datos.proximaAccion || '').trim().slice(0, 120) || 'Realizar seguimiento';
   const vendedorId = actor.rol === 'vendedor' ? actor.id : Number(datos.vendedorId);
-  const nuevo = await Usuario.findOne({ where: { id: vendedorId || -1, rol: 'vendedor', activo: true } });
+  const nuevo = await Usuario.findOne({ where: { id: vendedorId || -1, rol: ATIENDEN_CLIENTES, activo: true } });
   if (!nuevo) throw new ErrorCliente('Seleccioná el vendedor al que le asignás el caso.');
   // No se duplican datos: si el mismo celular ya tiene un caso abierto, se trabaja ese.
   const otro = c.telefonoNormalizado && await Cliente.findOne({ where: { telefonoNormalizado: c.telefonoNormalizado, estado: VIGENTES, id: { [Op.ne]: c.id } }, include: [{ model: Usuario, as: 'vendedor', attributes: ['nombre'] }] });
@@ -281,7 +289,7 @@ async function editar(id, datos, actor) {
 
   if (datos.vendedorId !== undefined && Number(datos.vendedorId) !== c.vendedorId) {
     if (!esJefe) throw new ErrorCliente('Solo Gerencia reasigna clientes.', 403);
-    const v = await Usuario.findOne({ where: { id: datos.vendedorId, rol: 'vendedor', activo: true } });
+    const v = await Usuario.findOne({ where: { id: datos.vendedorId, rol: ATIENDEN_CLIENTES, activo: true } });
     if (!v) throw new ErrorCliente('El vendedor elegido no existe o está inactivo.');
     cambios.vendedorId = v.id; cambios.asignadoEn = new Date();
     detalle.push(`reasignado a ${v.nombre}`);
@@ -664,4 +672,4 @@ async function perfil(id, actor) {
   };
 }
 
-module.exports = { reabrir, REABRIBLES, vendedoresActivos, noVendidos, vendidosPorMes, derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
+module.exports = { ATIENDEN_CLIENTES, reabrir, REABRIBLES, vendedoresActivos, noVendidos, vendidosPorMes, derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
