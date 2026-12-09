@@ -144,25 +144,27 @@ export function BuscarTitular({ onElegir, onNuevo, excluir = [] }) {
   const buscar = useAccion(async () => setR(await api(`/api/titulares/buscar?q=${encodeURIComponent(q.trim())}`)));
   return (
     <div className="buscar-titular">
-      <div className="barra" style={{ margin: 0 }}>
-        <Campo label="Buscar titular">
+      <Campo label="Buscar titular">
+        <div className="lupa">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="DNI, CUIT/CUIL o apellido"
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (q.trim()) buscar.ejecutar(); } }} />
-        </Campo>
-        <button type="button" className="btn ghost" disabled={!q.trim() || buscar.enviando} onClick={() => buscar.ejecutar()}>Buscar</button>
-      </div>
+          <button type="button" title="Buscar si ya existe" aria-label="Buscar" disabled={!q.trim() || buscar.enviando} onClick={() => buscar.ejecutar()}>🔍</button>
+          <button type="button" className="lupa-mas" title="Cargar un cliente nuevo (queda en la Base de clientes)" aria-label="Cargar titular nuevo" onClick={onNuevo}>+</button>
+        </div>
+      </Campo>
       <ErrorMsg error={buscar.error} />
       {r && (
         <div className="resultados">
           {r.titulares.filter((t) => !excluir.includes(t.id)).map((t) => (
             <div key={t.id} className="resultado">
               <span><b>{t.nombre}</b> <span className="muted">· {documento(t)}{t.localidad ? ` · ${t.localidad}` : ''}</span></span>
-              <button type="button" className="btn sm" onClick={() => onElegir(t)}>Elegir</button>
+              <button type="button" className="btn sm" onClick={() => onElegir(t)}>Usar estos datos</button>
             </div>
           ))}
-          {!r.titulares.length && <p className="muted">No está cargado.</p>}
+          {!r.titulares.length && <p className="muted">No está cargado en la base: cargalo nuevo.</p>}
+          {r.titulares.length > 0 && <p className="muted">Ya está en la base: tocá "Usar estos datos" y no hace falta cargarlo de nuevo.</p>}
           {r.hayMas && <p className="muted">Hay más resultados: buscá por DNI o CUIT para encontrarlo exacto.</p>}
-          <button type="button" className="btn sm ghost" onClick={onNuevo}>+ Cargar titular nuevo</button>
+          {!r.titulares.length && <button type="button" className="btn sm ghost" onClick={onNuevo}>+ Cargar titular nuevo</button>}
         </div>
       )}
     </div>
@@ -191,7 +193,8 @@ export function EditorTitulares({ valor, onCambio }) {
     <div className="titulares-venta">
       {valor.map((x, i) => (
         <div key={x.titular.id} className="titular-fila">
-          <div className="tf-nom"><b>{x.titular.nombre}</b><div className="muted">{documento(x.titular)}</div></div>
+          <div className="tf-nom"><b>{x.titular.nombre}</b><div className="muted">{documento(x.titular)}</div>
+            <div className="muted tf-resumen">{[x.titular.estadoCivil, domicilio(x.titular), x.titular.celular || x.titular.email].filter(Boolean).join(' · ')}</div></div>
           <select value={x.rol} onChange={(e) => cambiar(i, 'rol', e.target.value)} aria-label={`Rol de ${x.titular.nombre}`}>
             <option>Comprador</option><option>Condómino</option>
           </select>
@@ -202,7 +205,7 @@ export function EditorTitulares({ valor, onCambio }) {
       ))}
       {valor.length > 0 && <p className={total === 100 ? 'muted' : 'presu-falta'}>Total: {total} % {total === 100 ? '✓' : '(tiene que sumar 100 %)'}</p>}
       {agregando ? (
-        <BuscarTitular excluir={valor.map((x) => x.titular.id)} onElegir={async (t) => { setAgregando(false); const r = await api(conAcceso(`/api/titulares/${t.id}`, t.acceso)); setForm({ titular: r.titular, acceso: t.acceso, agregar: true }); }}
+        <BuscarTitular excluir={valor.map((x) => x.titular.id)} onElegir={async (t) => { const r = await api(conAcceso(`/api/titulares/${t.id}`, t.acceso)); agregar(r.titular, t.acceso); }}
           onNuevo={() => setForm({ nuevo: true })} />
       ) : <button type="button" className="btn sm ghost" onClick={() => setAgregando(true)}>{valor.length ? '+ Agregar condómino' : '+ Agregar titular'}</button>}
       {form && (

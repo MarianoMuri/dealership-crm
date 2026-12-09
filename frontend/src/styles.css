@@ -251,3 +251,9 @@ button.link{background:none;border:0;color:var(--brand,#1f4fd8);cursor:pointer;f
   .solo-imprimir .hoja-preventa h5{break-after:avoid}
   .solo-imprimir .hp-t,.solo-imprimir .hp-firmas{break-inside:avoid}
 }
+
+/* Buscador de titular con lupa */
+.lupa{display:flex;align-items:stretch}.lupa input{flex:1;border-top-right-radius:0;border-bottom-right-radius:0}
+.lupa button{border:1px solid #cbd5e1;border-left:0;background:#f1f5f9;border-radius:0 8px 8px 0;padding:0 14px;font-size:16px;cursor:pointer}.lupa button:disabled{opacity:.5;cursor:default}
+.lupa .lupa-mas{margin-left:6px;border:1px solid #16a34a;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;font-size:18px;padding:0 13px}
+.tf-resumen{font-size:12px}

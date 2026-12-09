@@ -101,6 +101,13 @@ describe('preventa', () => {
       'Lucas Gómez: Preventa PV-000001 · observación de gastos de Lucas Gómez: El flete lo bonifica la fábrica a medias.',
       'Marcelo Ríos: Preventa PV-000001 · observación de gastos de Marcelo Ríos: Flete bonificado completo.',
     ]));
+    // Tarjetas, cheques y otros también cuentan; la observación de la forma de pago queda con el nombre.
+    const t = await put(lucas, `/api/clientes/${cliente.id}/preventa`, hoja({ unidad: { stockTipo: '0km', stockId: u.id }, precioVenta: 44000000, gastos, usadoEntregado: null, financiacion: null,
+      pagos: { contadoInmediato: 30000000, tarjeta: 8000000, cheques: 6000000, otros: 400000, observacion: 'Cheques a 30 y 60 días.' } }));
+    expect(t.status).toBe(200);
+    expect(t.body.preventa).toMatchObject({ totalPagos: 44400000, pagos: { tarjeta: 8000000, cheques: 6000000, otros: 400000 } });
+    expect((await Evento.findAll({ where: { clienteId: cliente.id } })).map((e) => e.detalle))
+      .toContain('Preventa PV-000001 · observación de forma de pago de Lucas Gómez: Cheques a 30 y 60 días.');
     // Un 0km vendido no se puede elegir.
     expect((await put(gerente, `/api/clientes/${cliente.id}/preventa`, hoja({ unidad: { stockTipo: '0km', stockId: u.id + 1 } }))).body.error).toMatch(/ya está vendida/);
   });

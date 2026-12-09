@@ -26,7 +26,7 @@ const GASTOS = [
   ['grabado', 'Grabado de autopartes (GP02)'], ['selladoPrenda', 'Sellado de prenda'], ['impuestoProvincial', 'Impuesto provincial'],
   ['proporcionalPatente', 'Proporcional de patente'], ['otros', 'Otros'],
 ];
-const PAGOS = ['contadoInmediato', 'contadoAlRetirar', 'usado', 'financiacion'];
+const PAGOS = ['contadoInmediato', 'contadoAlRetirar', 'usado', 'financiacion', 'tarjeta', 'cheques', 'otros'];
 
 const txt = (v, max = 80) => (String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max) || null);
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -128,6 +128,8 @@ async function leer(d, cliente) {
   const pagos = {
     contadoInmediato: monto(p.contadoInmediato, 'Contado inmediato'), contadoAlRetirar: monto(p.contadoAlRetirar, 'Contado al retirar'),
     usado: monto(p.usado, 'Usado'), financiacion: monto(p.financiacion, 'Financiación'), financiacionTipo: txt(p.financiacionTipo, 60),
+    tarjeta: monto(p.tarjeta, 'Tarjetas de crédito'), cheques: monto(p.cheques, 'Cheques'), otros: monto(p.otros, 'Otros (forma de pago)'),
+    observacion: txt(p.observacion, 1000),
   };
   // Lo que paga el cliente tiene que dar exactamente el precio de venta más los gastos.
   const aPagar = r2(precioVenta + totalGastos(gastos));
@@ -200,11 +202,11 @@ async function proximoNumero(transaction) {
   return (Number(max) || 0) + 1;
 }
 
-/** La observación de los gastos queda siempre en el historial, con quién la escribió. */
-function registrarObservacion(cliente, numero, texto, actor, transaction) {
+/** Las observaciones de gastos y de forma de pago quedan siempre en el historial, con quién las escribió. */
+function registrarObservacion(cliente, numero, texto, actor, transaction, de = 'gastos') {
   return Evento.create({
     clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre,
-    detalle: texto ? `Preventa ${numeroPV(numero)} · observación de gastos de ${actor.nombre}: ${texto}` : `Preventa ${numeroPV(numero)} · ${actor.nombre} borró la observación de gastos.`,
+    detalle: texto ? `Preventa ${numeroPV(numero)} · observación de ${de} de ${actor.nombre}: ${texto}` : `Preventa ${numeroPV(numero)} · ${actor.nombre} borró la observación de ${de}.`,
   }, { transaction });
 }
 
@@ -222,11 +224,13 @@ async function guardar(cliente, datos, actor, transaction) {
   if (actual) {
     const firmas = await PreventaFirma.count({ where: { preventaId: actual.id }, transaction });
     const obsAntes = actual.gastos?.observacion || null;
+    const obsPagoAntes = actual.pagos?.observacion || null;
     const observacionesAntes = actual.observaciones || null;
     await actual.update({ ...d, autor: actor.nombre }, { transaction });
     if (firmas) await PreventaFirma.destroy({ where: { preventaId: actual.id }, transaction });
     await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Preventa ${numeroPV(actual.numero)} corregida${firmas ? ': se borró la firma del gerente, hay que volver a firmar' : ''}.` }, { transaction });
     if (d.gastos.observacion !== obsAntes) await registrarObservacion(cliente, actual.numero, d.gastos.observacion, actor, transaction);
+    if (d.pagos.observacion !== obsPagoAntes) await registrarObservacion(cliente, actual.numero, d.pagos.observacion, actor, transaction, 'forma de pago');
     if (d.observaciones && d.observaciones !== observacionesAntes) {
       await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Preventa ${numeroPV(actual.numero)} · observaciones de ${actor.nombre}: ${d.observaciones}` }, { transaction });
     }
@@ -239,6 +243,7 @@ async function guardar(cliente, datos, actor, transaction) {
       detalle: `Preventa ${numeroPV(numero)} cargada${d.sucursal ? ` (${d.sucursal})` : ''}: ${unidadTxt}${d.unidad.stockId ? ` (${d.unidad.stockTipo === '0km' ? `0km interno ${d.unidad.stockId}` : `usado ${d.unidad.dominio}`})` : ''} · lista ${$(d.precioLista)} · descuento ${$(d.descuento)} · venta ${$(d.precioVenta)} · gastos ${$(totalGastos(d.gastos))}.`,
     }, { transaction });
     if (d.gastos.observacion) await registrarObservacion(cliente, numero, d.gastos.observacion, actor, transaction);
+    if (d.pagos.observacion) await registrarObservacion(cliente, numero, d.pagos.observacion, actor, transaction, 'forma de pago');
     if (d.observaciones) await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Preventa ${numeroPV(numero)} · observaciones de ${actor.nombre}: ${d.observaciones}` }, { transaction });
   }
   await Auditoria.create({ usuario: actor.nombre, area: 'Preventa', accion: actual ? 'Preventa corregida' : 'Preventa cargada', detalle: `${numeroPV(p.numero)} · ${cliente.nombre} · ${unidadTxt} · venta ${$(d.precioVenta)}` }, { transaction });

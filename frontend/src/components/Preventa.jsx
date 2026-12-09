@@ -26,7 +26,7 @@ export function preventaInicial(cliente, previa) {
   if (previa) {
     return {
       fecha: previa.fecha, sucursal: previa.sucursal || '', unidad: { ...UNIDAD_VACIA, ...s(previa.unidad), ...(previa.unidad.stockId ? {} : { stockTipo: 'manual', stockId: '' }) }, tipoStock: previa.unidad.stockTipo || (cliente.interesTipo === 'Usado' ? 'Usado' : '0km'),
-      precioLista: vacio(previa.precioLista), precioVenta: vacio(previa.precioVenta), descuento: vacio(previa.descuento), pagos: s(previa.pagos),
+      precioLista: vacio(previa.precioLista), precioVenta: vacio(previa.precioVenta), descuento: vacio(previa.descuento), pagos: { contadoInmediato: '', contadoAlRetirar: '', usado: '', financiacion: '', financiacionTipo: '', tarjeta: '', cheques: '', otros: '', observacion: '', ...s(previa.pagos) },
       usadoEntregado: s(previa.usadoEntregado || { copiaTitulo: false }), gastos: s(previa.gastos), patenta: previa.patenta,
       hojaDeRuta: previa.hojaDeRuta, financiacion: s(previa.financiacion || { prenda: false }), observaciones: previa.observaciones || '',
       vendedores: previa.vendedores.map((v) => ({ usuarioId: String(v.usuarioId), comision: vacio(v.comision) })).concat(previa.vendedores.length < 2 ? [{ usuarioId: '', comision: '' }] : []),
@@ -34,7 +34,7 @@ export function preventaInicial(cliente, previa) {
   }
   return {
     fecha: '', sucursal: '', unidad: { ...UNIDAD_VACIA }, tipoStock: cliente.interesTipo === 'Usado' ? 'Usado' : '0km',
-    precioLista: '', precioVenta: '', descuento: '', pagos: { contadoInmediato: '', contadoAlRetirar: '', usado: '', financiacion: '', financiacionTipo: '' },
+    precioLista: '', precioVenta: '', descuento: '', pagos: { contadoInmediato: '', contadoAlRetirar: '', usado: '', financiacion: '', financiacionTipo: '', tarjeta: '', cheques: '', otros: '', observacion: '' },
     usadoEntregado: { marca: '', modelo: '', anio: '', color: '', dominio: '', copiaTitulo: false },
     gastos: { ...Object.fromEntries(GASTOS.map(([k]) => [k, ''])), cedulaAzulCantidad: '', observacion: '' },
     patenta: '', hojaDeRuta: false,
@@ -44,7 +44,7 @@ export function preventaInicial(cliente, previa) {
   };
 }
 
-const totalPagos = (p) => n(p.contadoInmediato) + n(p.contadoAlRetirar) + n(p.usado) + n(p.financiacion);
+const totalPagos = (p) => n(p.contadoInmediato) + n(p.contadoAlRetirar) + n(p.usado) + n(p.financiacion) + n(p.tarjeta) + n(p.cheques) + n(p.otros);
 const totalGastos = (g) => r2(GASTOS.reduce((a, [k]) => a + n(g?.[k]), 0));
 
 /** Lo que se manda a la API. */
@@ -179,7 +179,13 @@ export function CamposPreventa({ valor: v, onCambio }) {
         <Num label="Usado" valor={v.pagos.usado} onCambio={set('pagos', 'usado')} />
         <Num label="Financiación" valor={v.pagos.financiacion} onCambio={set('pagos', 'financiacion')} />
         {n(v.pagos.financiacion) > 0 && <Txt label="Tipo de financiación" valor={v.pagos.financiacionTipo} onCambio={set('pagos', 'financiacionTipo')} placeholder="Prendario, personal, propia…" maxLength={60} required />}
+        <Num label="Tarjetas de crédito" valor={v.pagos.tarjeta} onCambio={set('pagos', 'tarjeta')} />
+        <Num label="Cheques" valor={v.pagos.cheques} onCambio={set('pagos', 'cheques')} />
+        <Num label="Otros" valor={v.pagos.otros} onCambio={set('pagos', 'otros')} />
       </div>
+      <Campo label="Observación de la forma de pago (queda en el historial con tu nombre)">
+        <textarea value={v.pagos.observacion || ''} onChange={(e) => set('pagos', 'observacion')(e.target.value)} maxLength={1000} placeholder="Ej.: cheques a 30 y 60 días, tarjeta en 6 cuotas…" />
+      </Campo>
       <div className={`pv-cuenta ${n(v.precioVenta) > 0 && Math.abs(dif) > 1 ? 'mal' : 'bien'}`}>
         <span>Precio de venta <b>{pesos(n(v.precioVenta))}</b></span>
         <span>+ Gastos <b>{pesos(tg)}</b></span>
@@ -317,7 +323,11 @@ function HojaPreventa({ p, titulares, cliente, onCerrar }) {
         {fila('Contado al retirar', pesos(p.pagos.contadoAlRetirar))}
         {fila('Usado', pesos(p.pagos.usado))}
         {fila('Financiación', `${pesos(p.pagos.financiacion)}${p.pagos.financiacionTipo ? ` · ${p.pagos.financiacionTipo}` : ''}`)}
+        {fila('Tarjetas de crédito', pesos(p.pagos.tarjeta || 0))}
+        {fila('Cheques', pesos(p.pagos.cheques || 0))}
+        {fila('Otros', pesos(p.pagos.otros || 0))}
         {fila('Total', <b>{pesos(p.totalPagos)}</b>)}
+        {p.pagos.observacion && fila('Observación', p.pagos.observacion)}
       </tbody></table>
       {p.usadoEntregado && (
         <>
@@ -403,7 +413,7 @@ export function SeccionPreventa({ cliente, puedeEditar, version, avisar }) {
         {p.sucursal && <><dt>Sucursal</dt><dd>{p.sucursal}</dd></>}
         <dt>Unidad</dt><dd>{[p.unidad.marca, p.unidad.modelo, p.unidad.version].filter(Boolean).join(' ')}{p.unidad.color1 ? ` · ${p.unidad.color1}` : ''}{p.unidad.stockTipo === '0km' ? ` · interno ${p.unidad.interno}` : p.unidad.stockTipo === 'Usado' ? ` · ${p.unidad.dominio}` : ' · cargada a mano'}</dd>
         <dt>Precio</dt><dd>lista {pesos(p.precioLista)} · descuento {pesos(p.descuento)} · <b>venta {pesos(p.precioVenta)}</b></dd>
-        <dt>Forma de pago</dt><dd>{[['contadoInmediato', 'contado'], ['contadoAlRetirar', 'al retirar'], ['usado', 'usado'], ['financiacion', 'financiación']].filter(([k]) => Number(p.pagos[k]) > 0).map(([k, l]) => `${l} ${pesos(p.pagos[k])}`).join(' · ')}</dd>
+        <dt>Forma de pago</dt><dd>{[['contadoInmediato', 'contado'], ['contadoAlRetirar', 'al retirar'], ['usado', 'usado'], ['financiacion', 'financiación'], ['tarjeta', 'tarjetas'], ['cheques', 'cheques'], ['otros', 'otros']].filter(([k]) => Number(p.pagos[k]) > 0).map(([k, l]) => `${l} ${pesos(p.pagos[k])}`).join(' · ')}{p.pagos.observacion ? ` · ${p.pagos.observacion}` : ''}</dd>
         {p.usadoEntregado && <><dt>Usado que entrega</dt><dd>{p.usadoEntregado.marca} {p.usadoEntregado.modelo} · {p.usadoEntregado.dominio}</dd></>}
         <dt>Vendedores</dt><dd>{p.vendedores.map((x) => x.nombre).join(' y ')}</dd>
         <dt>Gastos</dt><dd>{pesos(p.totalGastos)} · patenta {p.patenta === 'Cliente' ? 'el cliente' : 'la concesionaria'}{p.gastos.observacion ? ` · ${p.gastos.observacion}` : ''}</dd>
