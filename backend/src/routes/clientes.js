@@ -7,10 +7,11 @@ const svc = require('../clientes/servicio');
 const router = express.Router();
 
 const { ErrorTitular, deCliente: titularesDe, definirTitulares } = require('../titulares/servicio');
+const preventas = require('../preventas/servicio');
 
 const conErrores = (fn) => async (req, res, next) => {
   try { await fn(req, res); } catch (err) {
-    if (err instanceof svc.ErrorCliente || err instanceof ErrorTitular) return res.status(err.status).json({ error: err.message, ...err.extra });
+    if (err instanceof svc.ErrorCliente || err instanceof ErrorTitular || err instanceof preventas.ErrorPreventa) return res.status(err.status).json({ error: err.message, ...err.extra });
     return next(err);
   }
 };
@@ -64,7 +65,7 @@ router.post('/:id/reabrir', conErrores(async (req, res) => {
   res.json({ cliente: vista(r.cliente), vendedor: r.vendedor, cambio: r.cambio });
 }));
 /** Vendedores activos, para elegir a quién se le da un caso (Recepción no ve la lista de usuarios). */
-router.get('/vendedores', requiereRol('recepcion', 'gerente', 'duenio', 'vendedor'), conErrores(async (_req, res) => {
+router.get('/vendedores', requiereRol('recepcion', 'gerente', 'duenio', 'vendedor', 'admin'), conErrores(async (_req, res) => {
   res.json({ vendedores: (await svc.vendedoresActivos()).map((v) => ({ id: v.id, nombre: v.nombre })) });
 }));
 
@@ -80,6 +81,26 @@ router.put('/:id/titulares', conErrores(async (req, res) => {
   const { sequelize } = require('../db'); // eslint-disable-line global-require
   await sequelize.transaction((transaction) => definirTitulares(c, req.body?.titulares, req.user, transaction));
   res.json({ titulares: await titularesDe(c.id) });
+}));
+
+// Preventa: la ven quienes ven al cliente; la corrigen el vendedor, Administración y Gerencia; la firma cada sector.
+router.get('/:id/preventa', conErrores(async (req, res) => {
+  const c = await svc.buscarVisible(req.user, req.params.id);
+  res.json({ preventa: await preventas.ver(c, req.user), titulares: await titularesDe(c.id) });
+}));
+router.put('/:id/preventa', conErrores(async (req, res) => {
+  const c = await svc.buscarVisible(req.user, req.params.id);
+  const { sequelize } = require('../db'); // eslint-disable-line global-require
+  await sequelize.transaction((transaction) => preventas.guardar(c, req.body, req.user, transaction));
+  res.json({ preventa: await preventas.ver(c, req.user) });
+}));
+router.post('/:id/preventa/observaciones', conErrores(async (req, res) => {
+  const c = await svc.buscarVisible(req.user, req.params.id);
+  res.status(201).json({ preventa: await preventas.observar(c, req.body?.texto, req.user) });
+}));
+router.post('/:id/preventa/firmas', conErrores(async (req, res) => {
+  const c = await svc.buscarVisible(req.user, req.params.id);
+  res.json({ preventa: await preventas.firmar(c, req.body?.sector, req.user) });
 }));
 
 router.get('/:id/perfil', conErrores(async (req, res) => res.json(await svc.perfil(req.params.id, req.user))));

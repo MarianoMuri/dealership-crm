@@ -49,7 +49,23 @@ describe('titulares', () => {
     expect((await get(sofia, '/api/titulares/buscar?q=pe')).status).toBe(400);
     expect((await get(sofia, '/api/titulares/buscar?q=')).status).toBe(400);
     expect(await Auditoria.count({ where: { accion: 'Búsqueda de titular' } })).toBe(4);
+  });
 
+  test('busca nombre y apellido en cualquier orden, sin importar acentos, y por celular', async () => {
+    const t = (await post(lucas, '/api/titulares', datos())).body.titular;
+    await post(lucas, '/api/titulares', datos({ nombre: 'Pereyra, Juana', dni: '30111333', cuit: null, celular: '011 4555-9999' }));
+    const ids = async (q) => (await get(sofia, `/api/titulares/buscar?q=${encodeURIComponent(q)}`)).body.titulares.map((x) => x.nombre);
+    expect(await ids('juan pérez')).toEqual(['Pérez, Juan Carlos']);
+    expect(await ids('PÉREZ juan')).toEqual(['Pérez, Juan Carlos']);
+    expect(await ids('juan')).toEqual(['Pereyra, Juana', 'Pérez, Juan Carlos']);
+    if (sequelize.getDialect() === 'postgres') { // sin acento (la base real es PostgreSQL)
+      expect(await ids('perez')).toEqual(['Pérez, Juan Carlos']);
+      expect(await ids('juan perez')).toEqual(['Pérez, Juan Carlos']);
+    }
+    // Celular: con o sin característica, 15, 0 o +54 9.
+    for (const q of ['291 455-1201', '2914551201', '+54 9 291 455 1201', '0291 15 455-1201', '4551201']) expect(await ids(q)).toEqual(['Pérez, Juan Carlos']);
+    expect(await ids('1145559999')).toEqual(['Pereyra, Juana']);
+    expect(t.id).toBeGreaterThan(0);
   });
 
   test('cada cambio queda registrado con el dato anterior y el nuevo', async () => {

@@ -210,3 +210,50 @@ button.link{background:none;border:0;color:var(--brand,#1f4fd8);cursor:pointer;f
 @media(max-width:820px){.titular-fila{grid-template-columns:1fr 1fr}}
 .consentimiento{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 4px;padding:10px 12px;background:#f8fafc;border-radius:8px}.consentimiento span{font-weight:600;font-size:14px}
 .paginas{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}.paginas .muted{margin-right:auto}
+
+/* Preventa */
+.pv-titulo{border-top:2px solid #e2e8f0;padding-top:14px;margin-top:22px}
+.pv-total{font-size:13px;margin:4px 0 8px;color:#334155}.pv-total.mal{color:#b91c1c}.pv-total.bien b{color:#0f172a}
+.pv-cuenta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;margin:6px 0 10px}
+.pv-cuenta.mal{border-color:#fca5a5;background:#fef2f2}.pv-cuenta.bien .pv-dif{color:#15803d}.pv-cuenta.mal .pv-dif{color:#b91c1c;font-weight:600}.pv-dif{margin-left:auto}
+.pv-notas{list-style:none;padding:0;margin:0 0 8px;font-size:13px}.pv-notas li{border-left:3px solid #e2e8f0;padding:4px 10px;margin-bottom:6px;white-space:pre-line}
+.pv-nota{display:flex;gap:8px;align-items:flex-end;margin-bottom:6px}.pv-nota textarea{flex:1;min-height:44px}
+.pv-check{align-self:end;padding-bottom:10px}
+.pv-firmas{display:grid;grid-template-columns:minmax(0,260px);gap:8px;margin-bottom:10px}
+.pv-firma{border:1px dashed #cbd5e1;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:13px;min-height:62px}
+.pv-firma.firmada{border-style:solid;border-color:#86efac;background:#f0fdf4}
+.pv-firma small{display:block;color:#64748b;font-size:11px}
+.pv-sector{font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:#475569}
+.hoja-preventa{font-size:12px;color:#0f172a}
+.hoja-preventa h5{margin:12px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;background:#f1f5f9;padding:4px 6px}
+.hp-cab{display:flex;gap:14px;align-items:center;border-bottom:2px solid #0f172a;padding-bottom:8px}
+.hp-cab img{max-height:48px;max-width:120px}.hp-cab span{color:#475569}.hp-num{margin-left:auto;text-align:right}
+.hp-t{width:100%;border-collapse:collapse;margin-bottom:4px}.hp-t th,.hp-t td{border:1px solid #e2e8f0;padding:3px 6px;text-align:left;vertical-align:top}
+.hp-t th{width:34%;font-weight:500;color:#475569;background:#fafafa}
+.hp-notas{border:1px solid #e2e8f0;break-inside:avoid}.hp-notas>div{padding:4px 6px;border-top:1px solid #e2e8f0;white-space:pre-line}.hp-notas>div:first-child{border-top:0}
+.hp-notas span{display:block;color:#475569;font-size:.9em}
+.hp-firmas{display:grid;grid-template-columns:minmax(0,240px);justify-content:end;gap:22px 14px;margin-top:34px}
+.hp-firmas>div{text-align:center;font-size:11px;color:#475569}
+.hp-linea{display:block;border-bottom:1px solid #0f172a;height:26px;margin-bottom:3px;color:#15803d;font-size:11px;line-height:38px}
+/* Para imprimir la hoja: se imprime solo la copia que está fuera de la app. */
+.solo-imprimir{display:none}
+@media print{
+  @page{size:A4;margin:10mm}
+  body.con-hoja>*:not(.solo-imprimir){display:none!important}
+  body.con-hoja>.solo-imprimir{display:block}
+  body.con-hoja{background:#fff}
+  .solo-imprimir .hoja-preventa{font-size:10px}
+  .solo-imprimir .hp-cuerpo{columns:2;column-gap:16px}
+  .solo-imprimir .hp-t th{width:42%}
+  .solo-imprimir .hp-t,.solo-imprimir .hp-notas{width:calc(100% - 2px)}
+  .solo-imprimir .hp-firmas{margin-top:22px}
+  .solo-imprimir .hp-t th,.solo-imprimir .hp-t td{padding:2px 5px}
+  .solo-imprimir .hoja-preventa h5{break-after:avoid}
+  .solo-imprimir .hp-t,.solo-imprimir .hp-firmas{break-inside:avoid}
+}
+
+/* Buscador de titular con lupa */
+.lupa{display:flex;align-items:stretch}.lupa input{flex:1;border-top-right-radius:0;border-bottom-right-radius:0}
+.lupa button{border:1px solid #cbd5e1;border-left:0;background:#f1f5f9;border-radius:0 8px 8px 0;padding:0 14px;font-size:16px;cursor:pointer}.lupa button:disabled{opacity:.5;cursor:default}
+.lupa .lupa-mas{margin-left:6px;border:1px solid #16a34a;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;font-size:18px;padding:0 13px}
+.tf-resumen{font-size:12px}
