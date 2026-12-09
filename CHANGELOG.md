@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Arreglado
+- Tests: en PostgreSQL la base se vacía con TRUNCATE entre tests en lugar de recrear todas las tablas. Antes, en GitHub, a veces se pasaba de 5 segundos y fallaban tests sin motivo; ahora la suite tarda unos 30 s en lugar de 90.
+
 ### Agregado
 - Prueba de manejo como en Tecnom: se elige "Otro", "Prueba ofrecida, unidad no disponible", "Prueba ofrecida, no aceptada", una de las unidades ofrecidas en los presupuestos o el stock disponible (0km o usado). Cada unidad presupuestada tiene su botón de prueba. Todo queda en el historial de "Ver cliente".
 - Presupuestos sin bonificación: el vendedor presupuesta a precio de lista; el precio final lo ponen Gerencia o el Dueño al cerrar el negocio.
