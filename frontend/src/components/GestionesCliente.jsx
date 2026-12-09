@@ -169,7 +169,8 @@ export function usePresupuesto(cliente, tipoInicial = '') {
   const [items, setItems] = useState([]);
   const [f, setF] = useState({ tipoOperacion: '', condiciones: '', anticipo: '', validoHasta: paraInputFecha(new Date(Date.now() + 2 * 86400000)).slice(0, 10) }); // 48 hs de vigencia
   const [sinUsado, setSinUsado] = useState(!cliente.tieneUsado);
-  const [u, setU] = useState({ marca: '', modelo: cliente.usadoModelo || '', anio: '', km: '', dominio: cliente.usadoPatente || '', permuta: Boolean(cliente.tieneUsado), otros: '', toma: '' });
+  // Modelo y dominio vacíos: los carga el vendedor (no se copian del usado declarado).
+  const [u, setU] = useState({ marca: '', modelo: '', anio: '', km: '', dominio: '', permuta: Boolean(cliente.tieneUsado), otros: '', toma: '' });
   const [enviarPor, setEnviarPor] = useState({ whatsapp: false, email: false, imprimir: false });
   const elegirTipo = (t) => { setTipo(t); setItems([]); };
   return { tipo, elegirTipo, items, setItems, f, setF, sinUsado, setSinUsado, u, setU, enviarPor, setEnviarPor };

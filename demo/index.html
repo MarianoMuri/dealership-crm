@@ -391,8 +391,8 @@ function presCuerpo(c,conTipo){return `<div style="display:flex;justify-content:
    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><b style="font-size:16px">Datos de la unidad actual del cliente</b><label class="in"><input type="checkbox" id="prSin" ${c.usado?'':'checked'} onchange="$('#prUs').style.display=this.checked?'none':'block';totalPres()"> No tiene unidad actual</label></div>
    <div id="prUs" style="display:${c.usado?'block':'none'}"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px">
     <div><label>Marca</label><select class="f" id="usMa"><option value="">Marca</option>${['Chevrolet','Fiat','Ford','Peugeot','Renault','Toyota','Volkswagen','Otra'].map(m=>`<option>${m}</option>`).join('')}</select></div>
-    <div><label>Modelo</label><input class="f" id="usMo" value="${esc(c.modeloUsado||'')}"></div><div><label>Año</label><input class="f" id="usAn" type="number"></div><div><label>Kilómetros</label><input class="f" id="usKm" type="number" min="0"></div>
-    <div><label>Valor toma</label><input class="f" id="prT" type="number" min="0" oninput="totalPres()"><div class="hint">Hasta la que cotizó Gerencia.</div></div><div><label>Dominio</label><input class="f" id="usDo" value="${esc(c.patente||'')}"></div>
+    <div><label>Modelo</label><input class="f" id="usMo"></div><div><label>Año</label><input class="f" id="usAn" type="number"></div><div><label>Kilómetros</label><input class="f" id="usKm" type="number" min="0"></div>
+    <div><label>Valor toma</label><input class="f" id="prT" type="number" min="0" oninput="totalPres()"><div class="hint">Hasta la que cotizó Gerencia.</div></div><div><label>Dominio</label><input class="f" id="usDo"></div>
     <div style="grid-column:span 2"><label>¿Permuta?</label><div><label class="in"><input type="radio" name="usPe" value="si" checked onchange="totalPres()"> Permuta</label> &nbsp; <label class="in"><input type="radio" name="usPe" value="no" onchange="totalPres()"> No permuta</label></div></div></div>
     <label style="margin-top:6px;display:block">Otros datos</label><input class="f" id="usOt"></div>
    <div id="prTot" style="margin-top:10px;background:#eef7ee;border-radius:6px;padding:8px 12px;display:none"></div>
@@ -1059,7 +1059,7 @@ function confirmarReabrir(id){const c=cli(id),err=t=>{$('#mfErr').textContent=t;
   cerrarModal();toast(`Caso de ${esc(c.nombre)} reabierto: pasó a Leads nuevos de ${esc(v)}.`);render();}
 // Al elegir qué presupuestar en "Crear oportunidad", los campos del presupuesto aparecen ahí mismo.
 function usadoDelForm(){const u=$('#cUsado')?.value==='si';return {usado:u,modeloUsado:u?$('#cMod').value:'',patente:u?$('#cPat').value:'',email:($('#cMail')?.value||'').trim()};}
-function syncUsadoPres(){if(!$('#prSin'))return;const u=usadoDelForm();$('#prSin').checked=!u.usado;$('#prUs').style.display=u.usado?'block':'none';$('#usMo').value=u.modeloUsado;$('#usDo').value=u.patente;totalPres();}
+function syncUsadoPres(){if(!$('#prSin'))return;const u=usadoDelForm();$('#prSin').checked=!u.usado;$('#prUs').style.display=u.usado?'block':'none';totalPres();}
 function presInline(t){const box=$('#cPresBox');if(!box)return;presItems=[];presTipo=t;
   if(!t){box.style.display='none';box.innerHTML='';$('#cGuardar').textContent='Guardar cliente';return;}
   box.style.display='block';box.innerHTML=presCuerpo(usadoDelForm(),false);dibujarPres();$('#cGuardar').textContent='Guardar cliente y presupuesto';}
