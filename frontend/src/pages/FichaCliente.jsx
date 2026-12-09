@@ -10,6 +10,7 @@ import AyudaVendedor from '../components/AyudaVendedor';
 import HistorialCliente from '../components/HistorialCliente';
 import PerfilCliente from '../components/PerfilCliente';
 import GestionesCliente, { AgendarPrueba, ConsultaWeb, ofrecidasDe } from '../components/GestionesCliente';
+import { EditorTitulares, SeccionTitulares } from '../components/Titulares';
 import { PeritajesCliente } from './Peritajes';
 
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
@@ -17,10 +18,10 @@ const CON_UNIDAD = ['Reservado', 'Vendido', 'Entregado'];
 const TIPOS_CONTACTO = [['LLAMADO', 'Llamado'], ['WHATSAPP', 'WhatsApp'], ['MAIL', 'Mail'], ['VISITA', 'Visita'], ['GENERAL', 'Otro']];
 
 /** Formulario chico dentro de un modal: arma el body, llama a la API y avisa. */
-function Accion({ titulo, boton, onCerrar, onListo, enviar, children }) {
+function Accion({ titulo, boton, onCerrar, onListo, enviar, children, ancho }) {
   const accion = useAccion(async () => { const r = await enviar(); onListo(r); });
   return (
-    <Modal titulo={titulo} onCerrar={onCerrar}>
+    <Modal titulo={titulo} onCerrar={onCerrar} ancho={ancho}>
       <form onSubmit={(e) => { e.preventDefault(); accion.ejecutar(); }}>
         {children}
         <ErrorMsg error={accion.error} />
@@ -160,11 +161,22 @@ function InformarVenta({ cliente, onCerrar, onListo }) {
   const [unidad, setUnidad] = useState({ tipo: tipo0, interes: cliente.interesTipo === tipo0 ? (cliente.interes || '') : '', otro: false });
   const [fecha, setFecha] = useState(paraInputFecha(new Date()));
   const [observaciones, setObservaciones] = useState('');
+  // Titulares (comprador y condóminos): si ya estaban cargados en esta venta, vienen; si no, se buscan o se crean.
+  const previos = useDatos(`/api/clientes/${cliente.id}/titulares`);
+  const [titulares, setTitulares] = useState(null);
+  const lista = titulares ?? (previos.datos?.titulares || []).map((x) => ({ titular: x.titular, rol: x.rol, porcentaje: x.porcentaje }));
   return (
-    <Accion titulo="Vendido" boton="Guardar" onCerrar={onCerrar} onListo={onListo}
+    <Accion titulo="Vendido" boton="Guardar" ancho={900} onCerrar={onCerrar} onListo={onListo}
       enviar={() => api(`/api/clientes/${cliente.id}/venta-informada`, {
-        method: 'POST', body: { tipo: unidad.tipo, unidad: unidad.interes, fecha: desdeInputFecha(fecha), observaciones },
+        method: 'POST',
+        body: {
+          tipo: unidad.tipo, unidad: unidad.interes, fecha: desdeInputFecha(fecha), observaciones,
+          titulares: lista.map((x) => ({ titularId: x.titular.id, rol: x.rol, porcentaje: Number(x.porcentaje), acceso: x.acceso })),
+        },
       })}>
+      <h4 className="sub-tit">Titular (datos para patentar o transferir)</h4>
+      {previos.cargando && !previos.datos ? <p className="muted">Cargando…</p> : <EditorTitulares valor={lista} onCambio={setTitulares} />}
+      <h4 className="sub-tit">Venta</h4>
       <InteresadoEn valor={unidad} onCambio={setUnidad} tipos={['0km', 'Usado']} etiqueta="Tipo de venta" />
       <Campo label="Fecha de venta"><input type="datetime-local" value={fecha} max={paraInputFecha(new Date())} onChange={(e) => setFecha(e.target.value)} required /></Campo>
       <Campo label="Observaciones"><textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={1990} /></Campo>
@@ -365,6 +377,7 @@ export default function FichaCliente() {
           {conUnidad && !['recepcion', 'usados'].includes(usuario.rol) && (
             <EstadoCuenta key={`ec${version}`} clienteId={cliente.id} avisar={avisar} puedePrecio={jefe} puedeEnviar={jefe || ['admin', 'caja'].includes(usuario.rol)} />
           )}
+          <SeccionTitulares clienteId={cliente.id} version={version} puedeEditar={jefe || usuario.rol === 'admin' || (usuario.rol === 'vendedor' && esSuyo)} />
           {conUnidad && <Documentacion key={`doc${version}`} clienteId={cliente.id} puedeMarcar={jefe || usuario.rol === 'admin'} />}
         </div>
         <div>

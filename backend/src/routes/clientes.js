@@ -6,9 +6,11 @@ const svc = require('../clientes/servicio');
 
 const router = express.Router();
 
+const { ErrorTitular, deCliente: titularesDe, definirTitulares } = require('../titulares/servicio');
+
 const conErrores = (fn) => async (req, res, next) => {
   try { await fn(req, res); } catch (err) {
-    if (err instanceof svc.ErrorCliente) return res.status(err.status).json({ error: err.message, ...err.extra });
+    if (err instanceof svc.ErrorCliente || err instanceof ErrorTitular) return res.status(err.status).json({ error: err.message, ...err.extra });
     return next(err);
   }
 };
@@ -64,6 +66,20 @@ router.post('/:id/reabrir', conErrores(async (req, res) => {
 /** Vendedores activos, para elegir a quién se le da un caso (Recepción no ve la lista de usuarios). */
 router.get('/vendedores', requiereRol('recepcion', 'gerente', 'duenio', 'vendedor'), conErrores(async (_req, res) => {
   res.json({ vendedores: (await svc.vendedoresActivos()).map((v) => ({ id: v.id, nombre: v.nombre })) });
+}));
+
+// Titulares de la venta (comprador y condóminos con su porcentaje): los ve y corrige quien ve al cliente.
+router.get('/:id/titulares', conErrores(async (req, res) => {
+  const c = await svc.buscarVisible(req.user, req.params.id);
+  res.json({ titulares: await titularesDe(c.id) });
+}));
+router.put('/:id/titulares', conErrores(async (req, res) => {
+  const c = await svc.buscarVisible(req.user, req.params.id);
+  if (req.user.rol === 'vendedor' && c.vendedorId !== req.user.id) throw new svc.ErrorCliente('Cliente inexistente.', 404);
+  if (!['vendedor', 'gerente', 'duenio', 'admin'].includes(req.user.rol)) throw new svc.ErrorCliente('Tu rol no puede cambiar los titulares.', 403);
+  const { sequelize } = require('../db'); // eslint-disable-line global-require
+  await sequelize.transaction((transaction) => definirTitulares(c, req.body?.titulares, req.user, transaction));
+  res.json({ titulares: await titularesDe(c.id) });
 }));
 
 router.get('/:id/perfil', conErrores(async (req, res) => res.json(await svc.perfil(req.params.id, req.user))));

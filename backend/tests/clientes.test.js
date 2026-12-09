@@ -20,6 +20,12 @@ beforeEach(async () => {
 });
 afterAll(() => sequelize.close());
 
+// Titular con todos los datos para patentar (lo pide "Vendido").
+const titularCompleto = async (quien, extra = {}) => (await api().post('/api/titulares').set('Authorization', quien.auth).send({
+  nombre: 'Martín Rodríguez', dni: '30111222', cuit: '20301112220', fechaNacimiento: '1983-05-10', condicionIva: 'Consumidor final', estadoCivil: 'Soltero/a',
+  calle: 'Alsina', numero: '120', codigoPostal: '8000', localidad: 'Bahía Blanca', provincia: 'Buenos Aires', celular: '291 455-1201', ...extra,
+})).body.titular;
+
 const alta = (datos = {}, quien = recepcion) => api().post('/api/clientes').set('Authorization', quien.auth).send({
   nombre: 'Martín Rodríguez', telefono: '291 455-1201', origen: 'Salón', tieneUsado: false, ...datos,
 });
@@ -191,7 +197,9 @@ describe('seguimiento, no compró y venta informada', () => {
   });
 
   test('Vendido: unidad obligatoria, fecha del momento o la que elija (nunca futura) y observaciones', async () => {
-    const vender = (body) => api().post(`/api/clientes/${c.id}/venta-informada`).set('Authorization', lucas.auth).send(body);
+    const t = await titularCompleto(lucas);
+    const tit = [{ titularId: t.id, rol: 'Comprador', porcentaje: 100, acceso: t.acceso }];
+    const vender = (body) => api().post(`/api/clientes/${c.id}/venta-informada`).set('Authorization', lucas.auth).send({ titulares: tit, ...body });
     expect((await vender({})).body.error).toMatch(/Elegí la unidad vendida/);
     expect((await vender({ unidad: 'Onix', fecha: new Date(Date.now() + 86400000).toISOString() })).body.error).toMatch(/no puede ser futura/);
     await sequelize.query('UPDATE clientes SET "createdAt" = :d WHERE id = :id', { replacements: { d: new Date(Date.now() - 86400000), id: c.id } });
@@ -199,12 +207,15 @@ describe('seguimiento, no compró y venta informada', () => {
     const ayer = new Date(Date.now() - 2 * 3600 * 1000);
     const v = await vender({ tipo: 'Usado', unidad: 'Etios 2019 · AE 774 ZX', fecha: ayer.toISOString(), observaciones: 'Paga con transferencia el lunes' });
     expect(v.body.cliente).toMatchObject({ estado: 'Venta informada', interes: 'Etios 2019 · AE 774 ZX', interesTipo: 'Usado' });
-    const ev = (await api().get(`/api/clientes/${c.id}`).set('Authorization', lucas.auth)).body.eventos[0].detalle;
+    const evs = (await api().get(`/api/clientes/${c.id}`).set('Authorization', lucas.auth)).body.eventos.map((e) => e.detalle);
+    expect(evs).toContain('Titulares: Martín Rodríguez (comprador, 100 %).');
+    const ev = evs.find((e) => e.startsWith('Vendido'));
     expect(ev).toMatch(/^Vendido \(Usado\) · Etios 2019 · AE 774 ZX · fecha de venta .+ · Paga con transferencia el lunes\. Pendiente de seña en Caja\.$/);
   });
 
   test('la venta informada no cierra la venta: la confirma la seña en Caja', async () => {
-    const v = await api().post(`/api/clientes/${c.id}/venta-informada`).set('Authorization', lucas.auth).send({ unidad: 'Strada Volcano Negro' });
+    const t = await titularCompleto(lucas);
+    const v = await api().post(`/api/clientes/${c.id}/venta-informada`).set('Authorization', lucas.auth).send({ unidad: 'Strada Volcano Negro', titulares: [{ titularId: t.id, rol: 'Comprador', porcentaje: 100, acceso: t.acceso }] });
     expect(v.body.cliente.estado).toBe('Venta informada');
     const strada = await Unidad.create({ vin: '8AP359A1DTU123458', motor: 'M1', modelo: 'Strada', version: 'Volcano', color: 'Negro', precio: 31800000, estado: 'Disponible' });
     await api().post('/api/pagos').set('Authorization', caja.auth)

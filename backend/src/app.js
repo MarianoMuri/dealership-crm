@@ -11,6 +11,7 @@ const usuarios = require('./routes/usuarios');
 const presupuestoPublico = require('./routes/presupuestoPublico');
 const concesionaria = require('./routes/concesionaria');
 const notificaciones = require('./routes/notificaciones');
+const titulares = require('./routes/titulares');
 const pagos = require('./routes/pagos');
 const clientes = require('./routes/clientes');
 const tablero = require('./routes/tablero');
@@ -42,6 +43,7 @@ function crearApp() {
   app.use('/api/usuarios', autenticar, usuarios);
   app.use('/api/concesionaria', autenticar, concesionaria);
   app.use('/api/notificaciones', autenticar, notificaciones);
+  app.use('/api/titulares', autenticar, titulares);
   app.use('/api/clientes/:id', autenticar, gestiones); // presupuestos, pruebas de manejo y archivos
   app.use('/api/clientes', autenticar, clientes);
   app.use('/api/tablero', autenticar, tablero);
