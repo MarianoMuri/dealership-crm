@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { sequelize, Usuario, Cliente, Evento, Alerta, Auditoria, Derivacion, ORIGENES, MOTIVOS_NO_COMPRA } = require('../db');
 const { normalizarCelularAR } = require('../whatsapp/telefono');
+const { notificar } = require('../notificaciones');
 const { diaLocal } = require('../util/fechas');
 
 class ErrorCliente extends Error {
@@ -113,6 +114,9 @@ async function crear(datos, actor) {
     }, { transaction });
 
     await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Alta (${origen}). ${actor.rol === 'vendedor' ? `Lo cargó el vendedor ${actor.nombre} y le quedó asignado` : `Lo cargó ${ROL_NOMBRE[actor.rol] || actor.rol} (${actor.nombre}) y se asignó a ${vendedor.nombre}`}.${c.tieneUsado ? ` Declara usado: ${c.usadoModelo} (${c.usadoPatente}).` : ' Sin usado.'}` }, { transaction });
+    if (vendedor.id !== actor.id) {
+      await notificar(vendedor.id, 'Dato asignado', `${actor.nombre} te asignó 1 oportunidad: ${nombre} (${origen}).`, c.id, { transaction });
+    }
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Alta de cliente', detalle: `${nombre} · ${origen} · asignado a ${vendedor.nombre}${c.tieneUsado ? ` · usado ${c.usadoPatente}` : ''}` }, { transaction });
     c.vendedor = vendedor;
     return c;
@@ -177,6 +181,9 @@ async function reconsulta(id, datos, actor) {
       clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre,
       detalle: `Volvió a consultar (${origen}). Lo recibió ${ROL_NOMBRE[actor.rol] || actor.rol} (${actor.nombre}) y ${quien}.${interes ? ` Pregunta por ${interes}.` : ''}${comentario ? ` ${comentario}.` : ''} ${c.estado === 'Lead nuevo' && estadoAntes !== 'Lead nuevo' ? `Vuelve a Lead nuevo (estaba ${estadoAntes}).` : 'Vuelve a Leads nuevos.'}`,
     }, { transaction });
+    await notificar(nuevo.id, 'Dato asignado', cambia
+      ? `${actor.nombre} te asignó 1 oportunidad: ${c.nombre} volvió a consultar (${origen}).`
+      : `${c.nombre} volvió a consultar (${origen}): está otra vez en tus leads nuevos.`, c.id, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Volvió a consultar', detalle: `${c.nombre} · ${origen} · ${cambia ? `${anterior?.nombre || '—'} → ${nuevo.nombre}` : `sigue con ${nuevo.nombre}`}` }, { transaction });
     if (cambia) {
       await Alerta.create({ tipo: 'Cliente pasado a otro vendedor', detalle: `${c.nombre} volvió a consultar y ${actor.nombre} se lo dio a ${nuevo.nombre}. Lo tenía ${anterior?.nombre || 'nadie'} (${c.estado}).` }, { transaction });
@@ -226,6 +233,9 @@ async function reabrir(id, datos, actor) {
       clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre,
       detalle: `Caso reabierto por ${actor.nombre} (estaba ${estadoAntes}${motivoAntes ? ` · ${motivoAntes}` : ''}). Causa: ${detalle}. ${asignado}. Vuelve a Lead nuevo.\nPlanificación: ${f(prox)} · ${proximaAccion}`,
     }, { transaction });
+    if (nuevo.id !== actor.id) {
+      await notificar(nuevo.id, 'Dato asignado', `${actor.nombre} reabrió el caso de ${c.nombre} y te lo asignó.`, c.id, { transaction });
+    }
     await Auditoria.create({ usuario: actor.nombre, area: 'Cliente', accion: 'Caso reabierto', detalle: `${c.nombre} · estaba ${estadoAntes} · ${cambia ? `${anterior?.nombre || '—'} → ${nuevo.nombre}` : `sigue con ${nuevo.nombre}`}` }, { transaction });
     if (cambia) {
       await Alerta.create({ tipo: 'Cliente pasado a otro vendedor', detalle: `${actor.nombre} reabrió el caso de ${c.nombre} y se lo dio a ${nuevo.nombre}. Lo tenía ${anterior?.nombre || 'nadie'} (${estadoAntes}).` }, { transaction });

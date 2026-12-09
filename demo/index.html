@@ -361,13 +361,14 @@ function verPresCliente(numero,imprimir){const p=S.presupuestos.find(x=>x.numero
 // Simula que el cliente abrió el link: queda en el historial y al vendedor le llega el aviso (campanita).
 function simularVista(numero){const p=S.presupuestos.find(x=>x.numero===numero),c=cli(p.cli);p.vistas=(p.vistas||0)+1;p.ultimaVista='13/11/2026 22:00';
   evs(c).push({fecha:'13/11/2026 22:00',desc:`El cliente abrió el presupuesto ${p.numero} ${p.vistas===1?'por primera vez':'(vez '+p.vistas+')'}.`,quien:'Cliente'});
-  (S.notifs=S.notifs||[]).unshift({para:c.vendedor,texto:`${c.nombre} vio el presupuesto ${p.numero}${p.vistas>1?' (vez '+p.vistas+')':''}.`,cli:c.id,leida:false,fecha:'13/11/2026 22:00'});
+  notifDemo(c.vendedor,`${c.nombre} vio el presupuesto ${p.numero}${p.vistas>1?' (vez '+p.vistas+')':''}.`,c.id);
   toast(`👁 ${esc(c.nombre)} abrió el link. A ${esc(c.vendedor)} le llegó el aviso (campanita y mail).`);
   const enPerfil=$('#modal').innerHTML.includes('Perfil del cliente');render();if(enPerfil)verCliCal(c.id);}
+function notifDemo(para,texto,cli){(S.notifs=S.notifs||[]).unshift({para,texto,cli,leida:false,fecha:'13/11/2026 22:00'});}
 function dibujarCampana(){const el=$('#campana');if(!el)return;const yo=quienSoy(),mis=(S.notifs||[]).filter(n=>n.para===yo),nl=mis.filter(n=>!n.leida).length;
   if(role()!=='vendedor'){el.innerHTML='';return;}
   el.innerHTML=`<button class="btn sm" style="background:transparent;border:1px solid #475066;color:#fff;position:relative" onclick="abrirCampana()" title="Avisos">🔔${nl?`<span style="position:absolute;top:-6px;right:-6px;background:#e8513b;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px">${nl}</span>`:''}</button>
-   <div id="campLista" style="display:none;position:absolute;right:0;top:34px;width:320px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.18);z-index:60;padding:6px;text-align:left">${mis.length?mis.map(n=>`<div style="padding:8px 10px;border-radius:6px;cursor:pointer;${n.leida?'':'background:#eef4fd'}" onclick="verCliCal('${n.cli}')">👁 ${esc(n.texto)}<div style="font-size:12px;color:var(--muted)">${esc(n.fecha)}</div></div>`).join(''):'<div style="padding:10px;color:var(--muted)">No tenés avisos.</div>'}</div>`;}
+   <div id="campLista" style="display:none;position:absolute;right:0;top:34px;width:320px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.18);z-index:60;padding:6px;text-align:left">${mis.length?mis.map(n=>`<div style="padding:8px 10px;border-radius:6px;cursor:pointer;${n.leida?'':'background:#eef4fd'}" onclick="verCliCal('${n.cli}')">${n.texto.includes('vio el presupuesto')?'👁':n.texto.includes('peritó')?'🔧':'👤'} ${esc(n.texto)}<div style="font-size:12px;color:var(--muted)">${esc(n.fecha)}</div></div>`).join(''):'<div style="padding:10px;color:var(--muted)">No tenés avisos.</div>'}</div>`;}
 function abrirCampana(){const l=$('#campLista');const abrir=l.style.display==='none';(S.notifs||[]).filter(n=>n.para===quienSoy()).forEach(n=>n.leida=true);dibujarCampana();$('#campLista').style.display=abrir?'block':'none';}
 function enviarPresDemo(numero,canal){const p=S.presupuestos.find(x=>x.numero===numero),c=cli(p.cli),t=textoPresDemo(p,c);
   if(canal==='email'&&!c.email){toast('El cliente no tiene mail cargado.');return;}
@@ -1038,6 +1039,7 @@ function confirmarReconsulta(id,origen){const c=cli(id),v=$('#rcV').value,antes=
   if(['Lead nuevo','Consulta','Próximo'].includes(c.estado)){c.estado='Lead nuevo';c.prox=null;c.proxHora=null;c.proxDetalle=null;}
   if(v!==antes){(c.derivadoDe=c.derivadoDe||[]).push({de:antes,a:v,motivo:'Volvió a consultar'});c.vendedor=v;c.asignado='2026-11-13T22:00';audit('Cliente','Pasado a otro vendedor',`${c.nombre} volvió a consultar · ${antes} → ${v}`,'',true);}
   anotar(id,`Volvió a consultar (${origen}). Lo recibió ${quienSoy()} y ${v!==antes?`se lo dio a ${v} (antes lo tenía ${antes})`:`se lo dio de nuevo a ${v}`}.${com?' '+com+'.':''} ${c.estado==='Lead nuevo'&&estadoAntes!=='Lead nuevo'?'Vuelve a Lead nuevo (estaba '+(estadoAntes==='Consulta'?'En seguimiento':estadoAntes)+').':'Vuelve a Leads nuevos.'}`);
+  notifDemo(v,v!==antes?`${quienSoy()} te asignó 1 oportunidad: ${c.nombre} volvió a consultar (${origen}).`:`${c.nombre} volvió a consultar (${origen}): está otra vez en tus leads nuevos.`,id);
   cerrarModal();toast(`${c.nombre} volvió a consultar: pasó a Leads nuevos de ${v}.`);render();}
 // Reabrir un caso cerrado (como en Tecnom): vuelve a Leads nuevos y se trabaja como un cliente nuevo.
 const REABREN=['vendedor','recepcion','gerente','duenio'];
@@ -1056,6 +1058,7 @@ function confirmarReabrir(id){const c=cli(id),err=t=>{$('#mfErr').textContent=t;
   if(v!==antes){(c.derivadoDe=c.derivadoDe||[]).push({de:antes,a:v,motivo:'Caso reabierto'});audit('Cliente','Pasado a otro vendedor',`${quienSoy()} reabrió el caso de ${c.nombre} · ${antes} → ${v}`,'',true);}
   Object.assign(c,{estado:'Lead nuevo',vendedor:v,asignado:'2026-11-13T22:00',reconsulta:null,motivo:null,cierre:null,prox:f.slice(0,10),proxHora:f.slice(11,16),proxDetalle:acc});
   anotar(id,`Caso reabierto por ${quienSoy()} (estaba ${estAntes}${mot?' · '+mot:''}). Causa: ${det}. ${v!==antes?`Se asignó a ${v} (antes lo tenía ${antes})`:`Sigue con ${v}`}. Vuelve a Lead nuevo.\nPlanificación: ${fmtF(f.slice(0,10))} ${f.slice(11,16)} · ${acc}`);
+  if(role()!=='vendedor')notifDemo(v,`${quienSoy()} reabrió el caso de ${c.nombre} y te lo asignó.`,id);
   cerrarModal();toast(`Caso de ${esc(c.nombre)} reabierto: pasó a Leads nuevos de ${esc(v)}.`);render();}
 // Al elegir qué presupuestar en "Crear oportunidad", los campos del presupuesto aparecen ahí mismo.
 function usadoDelForm(){const u=$('#cUsado')?.value==='si';return {usado:u,modeloUsado:u?$('#cMod').value:'',patente:u?$('#cPat').value:'',email:($('#cMail')?.value||'').trim()};}
@@ -1077,6 +1080,7 @@ function altaCliente(e){e.preventDefault();if(!puede('altaCliente'))return;
   const nom=$('#cNom').value,ori=$('#cOri').value,int=$('#cInt').value.trim();
   S.clientes.push({id,nombre:nom,tel:$('#cTel').value,email:$('#cMail').value.trim(),origen:ori,vendedor:v,usado,patente:usado?$('#cPat').value:'',modeloUsado:usado?$('#cMod').value:'',estado:'Lead nuevo',fecha:'2026-11-13',asignado:'2026-11-13T22:00',interes:int||undefined,interesTipo:pres||undefined,eventos:[]});
   const quien=esV?`Lo cargó el vendedor ${quienSoy()} y le quedó asignado`:`Lo cargó ${ROLES[role()].n}${QUIEN[role()]!==ROLES[role()].n?' ('+QUIEN[role()]+')':''} y se asignó a ${v}`;
+  if(!esV)notifDemo(v,`${quienSoy()} te asignó 1 oportunidad: ${nom} (${ori}).`,id);
   anotar(id,`Alta (${ori}). ${quien}.${usado?` Declara usado: ${$('#cMod').value} (${$('#cPat').value}).`:' Sin usado.'}`);
   if(usado)S.tasaciones.push({id:'T'+(S.tasaciones.length+1),cliente:id,patente:$('#cPat').value,modelo:$('#cMod').value,tasado:null,mercado:12000000,tasador:'',fecha:'2026-11-13',resultado:'Pendiente'});
   enviarMsg(id,`Hola ${nom.split(' ')[0]}, gracias por consultar. Te va a atender ${v}. Recordá: todos los pagos se hacen solo en Caja o por transferencia a la cuenta de la empresa, siempre con recibo oficial.`);
@@ -1085,7 +1089,7 @@ function altaCliente(e){e.preventDefault();if(!puede('altaCliente'))return;
   go(esV?'tablero':'clientes');
 }
 function tasar(id){if(!puede('tasar'))return;const t=S.tasaciones.find(x=>x.id===id);const v=+$('#tv_'+id).value;if(!v){toast('Ingresá un valor');return;}
-  t.tasado=v;t.tasador='Usados – Raúl';t.resultado='No tomado';anotar(t.cliente,`Tasación de su usado ${t.modelo} (${t.patente}) cargada.`);toast('Tasación guardada. Queda registrada aunque el cliente no entregue el auto.');render();}
+  t.tasado=v;t.tasador='Usados – Raúl';t.resultado='No tomado';anotar(t.cliente,`Tasación de su usado ${t.modelo} (${t.patente}) cargada.`);{const cc=cli(t.cliente);if(cc)notifDemo(cc.vendedor,`Usados peritó el usado de ${cc.nombre}: ${t.modelo} (${t.patente}).`,cc.id);}toast('Tasación guardada. Queda registrada aunque el cliente no entregue el auto.');render();}
 function registrarPago(e){e.preventDefault();if(!puede('pagar'))return;
   const cid=$('#pCli').value,c=cli(cid);const monto=+$('#pMon').value;const ter=$('#pQui').value==='ter';
   if(ter&&!$('#pTer').value.trim()){toast('Si paga un tercero, hay que cargar quién es.');return;}

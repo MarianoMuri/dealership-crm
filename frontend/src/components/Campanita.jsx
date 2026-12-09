@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { fechaHora } from '../lib/formato';
 
+const ICONO = { 'Dato asignado': '👤', Peritaje: '🔧', 'Presupuesto visto': '👁' };
+
 /** Avisos del usuario (por ejemplo, "el cliente vio el presupuesto"). Se actualiza solo cada minuto. */
 export default function Campanita() {
   const [datos, setDatos] = useState({ noLeidas: 0, notificaciones: [] });
@@ -37,7 +39,7 @@ export default function Campanita() {
           {!datos.notificaciones.length && <p className="muted">No tenés avisos.</p>}
           {datos.notificaciones.map((n) => (
             <Link key={n.id} to={n.clienteId ? `/clientes/${n.clienteId}` : '#'} className={n.leida ? '' : 'nueva'} onClick={() => setAbierta(false)}>
-              <span>{n.tipo === 'Presupuesto visto' ? '👁 ' : ''}{n.texto}</span>
+              <span>{ICONO[n.tipo] || '🔔'} {n.texto}</span>
               <small className="muted">{fechaHora(n.createdAt)}</small>
             </Link>
           ))}

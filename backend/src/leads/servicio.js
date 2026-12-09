@@ -1,4 +1,5 @@
 const { Op } = require('sequelize');
+const { notificar } = require('../notificaciones');
 const config = require('../config');
 const { sequelize, Cliente, Evento, Auditoria, Usuario } = require('../db');
 const { normalizarCelularAR } = require('../whatsapp/telefono');
@@ -41,6 +42,7 @@ async function ingresarLead({ nombre, telefono, email, origen, consulta = {} }, 
     if (existente) {
       await Evento.create({ clienteId: existente.id, tipo: 'SISTEMA', autor, detalle: `Nueva consulta (${origen})${resumen ? `: ${resumen}` : ''}.` }, { transaction });
       await existente.update({ consulta: { ...(existente.consulta || {}), ...k }, ...cambiosDeLeadNuevo(existente) }, { transaction }); // mismo tratamiento que un lead nuevo
+      await notificar(existente.vendedorId, 'Dato asignado', `${existente.nombre} volvió a consultar (${origen}): está otra vez en tus leads nuevos.`, existente.id, { transaction });
       await Auditoria.create({ usuario: autor, area: 'Lead', accion: 'Consulta repetida', detalle: `${existente.nombre} · ${origen}${k.leadId ? ` · lead ${k.leadId}` : ''} · sigue con ${existente.vendedor?.nombre || '—'}` }, { transaction });
       return { cliente: existente, nuevo: false };
     }
@@ -55,6 +57,7 @@ async function ingresarLead({ nombre, telefono, email, origen, consulta = {} }, 
       clienteId: c.id, tipo: 'SISTEMA', autor,
       detalle: `Alta (${origen}). Llegó solo por ${autor === 'Meta Lead Ads' ? `un formulario de ${origen}` : 'el formulario de la web'} y se asignó a ${vendedor.nombre}. Usado: preguntarlo al atender.${resumen ? `\nConsulta: ${resumen}` : ''}`,
     }, { transaction });
+    await notificar(vendedor.id, 'Dato asignado', `Te entró 1 oportunidad nueva de ${origen}: ${c.nombre}${k.producto ? ` (${k.producto})` : ''}.`, c.id, { transaction });
     await Auditoria.create({ usuario: autor, area: 'Lead', accion: 'Alta de cliente', detalle: `${c.nombre} · ${origen}${k.leadId ? ` · lead ${k.leadId}` : ''} · asignado a ${vendedor.nombre}` }, { transaction });
     c.vendedor = vendedor;
     return { cliente: c, nuevo: true };
