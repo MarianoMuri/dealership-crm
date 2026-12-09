@@ -1,4 +1,7 @@
-/** Qué secciones ve cada rol. El backend vuelve a controlar cada acción: esto solo ordena la pantalla. */
+/**
+ * Qué secciones ve cada rol. El backend vuelve a controlar cada acción: esto solo ordena la pantalla.
+ * El Gerente y el Dueño tienen permiso para todo, así que ven todas las secciones.
+ */
 export const SECCIONES = [
   { ruta: '/panel', titulo: 'Panel', roles: ['duenio', 'gerente'] },
   { ruta: '/tablero', titulo: 'Tablero', roles: ['recepcion', 'vendedor', 'gerente', 'duenio'] },
@@ -13,7 +16,7 @@ export const SECCIONES = [
   { ruta: '/financiacion', titulo: 'Financiación', roles: ['gerente', 'duenio'] },
   { ruta: '/comisiones', titulo: 'Comisiones', roles: ['vendedor', 'gerente', 'duenio'] },
   { ruta: '/auditoria', titulo: 'Historial', roles: ['gerente', 'duenio'] },
-  { ruta: '/usuarios', titulo: 'Usuarios', roles: ['gerente', 'duenio'] },
+  { ruta: '/usuarios', titulo: 'Usuarios', roles: ['gerente', 'duenio', 'recepcion'] },
   { ruta: '/concesionaria', titulo: 'Concesionaria', roles: ['gerente', 'duenio'] },
 ];
 

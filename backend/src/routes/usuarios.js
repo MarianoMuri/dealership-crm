@@ -6,12 +6,23 @@ const { enviarInvitacion } = require('../mail');
 const config = require('../config');
 
 const router = express.Router();
-router.use(requiereRol('duenio', 'gerente'));
+// Usuarios: Dueño y Gerente (todos los roles menos Dueño) y Recepción (solo vendedores).
+router.use(requiereRol('duenio', 'gerente', 'recepcion'));
 
 const NOMBRE_ROL = { duenio: 'Dueño', gerente: 'Gerente', admin: 'Administración', recepcion: 'Recepción', vendedor: 'Vendedor', caja: 'Caja', usados: 'Usados / Tasación' };
 
-/** El Dueño asigna cualquier rol. El Gerente, todos menos Dueño y Gerente. */
-const rolesQueAsigna = (actor) => (actor.rol === 'duenio' ? ROLES : ROLES.filter((r) => !['duenio', 'gerente'].includes(r)));
+/**
+ * Quién crea qué usuarios: el Dueño y el Gerente, todos los roles menos Dueño; Recepción, solo vendedores.
+ * Los usuarios con rol Dueño los crea, cambia o desactiva solo el administrador del sistema
+ * (ADMINISTRADORES en la configuración, o el comando crear-duenio).
+ */
+const esAdministrador = (actor) => config.administradores.includes(String(actor.email || '').toLowerCase());
+const rolesQueAsigna = (actor) => {
+  if (esAdministrador(actor)) return ROLES;
+  if (['duenio', 'gerente'].includes(actor.rol)) return ROLES.filter((r) => r !== 'duenio');
+  if (actor.rol === 'recepcion') return ['vendedor'];
+  return [];
+};
 const puedeTocar = (actor, usuario) => rolesQueAsigna(actor).includes(usuario.rol);
 
 // En desarrollo y tests se devuelve el link para poder probar sin mail; en producción, nunca.
@@ -23,6 +34,7 @@ router.get('/', async (req, res) => {
   const usuarios = await Usuario.findAll({ order: [['activo', 'DESC'], ['nombre', 'ASC']] });
   res.json({
     rolesQueAsigna: rolesQueAsigna(req.user),
+    administrador: esAdministrador(req.user),
     usuarios: usuarios.map((u) => ({ ...usuarioPublico(u), ultimoIngreso: u.ultimoIngreso })),
   });
 });

@@ -25,7 +25,8 @@ async function autenticar(req, res, next) {
 
 const requiereRol = (...roles) => (req, res, next) => {
   if (!req.user) return res.status(401).json({ error: 'Tenés que iniciar sesión.' });
-  if (!roles.includes(req.user.rol)) return res.status(403).json({ error: 'Tu rol no puede hacer esta acción.' });
+  // El Gerente y el Dueño tienen permiso para todo (queda todo en el historial igual).
+  if (!roles.includes(req.user.rol) && !['gerente', 'duenio'].includes(req.user.rol)) return res.status(403).json({ error: 'Tu rol no puede hacer esta acción.' });
   return next();
 };
 

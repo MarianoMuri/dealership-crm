@@ -165,35 +165,50 @@ describe('alta de usuarios e invitación', () => {
 });
 
 describe('reglas de roles', () => {
-  test('solo Dueño y Gerente administran usuarios', async () => {
-    for (const rol of ['vendedor', 'caja', 'recepcion', 'admin', 'usados']) {
+  const config = require('../src/config'); // eslint-disable-line global-require
+  afterEach(() => { config.administradores.length = 0; });
+
+  test('Dueño y Gerente administran usuarios; Recepción solo crea vendedores; el resto no entra', async () => {
+    for (const rol of ['vendedor', 'caja', 'admin', 'usados']) {
       const x = await crearUsuario(rol);
       expect((await api().get('/api/usuarios').set('Authorization', x.auth)).status).toBe(403);
       expect((await api().post('/api/usuarios').set('Authorization', x.auth).send({ nombre: 'Nuevo Usuario', email: `n.${rol}@crm.test`, rol: 'vendedor' })).status).toBe(403);
     }
+    const rec = await crearUsuario('recepcion');
+    const lista = await api().get('/api/usuarios').set('Authorization', rec.auth);
+    expect(lista.body.rolesQueAsigna).toEqual(['vendedor']);
+    expect((await api().post('/api/usuarios').set('Authorization', rec.auth).send({ nombre: 'Vendedor Nuevo', email: 'vn@crm.test', rol: 'vendedor' })).status).toBe(201);
+    expect((await api().post('/api/usuarios').set('Authorization', rec.auth).send({ nombre: 'Caja Nueva', email: 'cn@crm.test', rol: 'caja' })).status).toBe(403);
+    const caja = await crearUsuario('caja');
+    expect((await api().patch(`/api/usuarios/${caja.u.id}`).set('Authorization', rec.auth).send({ activo: false })).status).toBe(403);
   });
 
-  test('el Gerente no puede crear ni tocar Dueños o Gerentes', async () => {
+  test('Gerente y Dueño crean todos los roles menos Dueño; a los Dueños los maneja solo el administrador', async () => {
     const gerente = await crearUsuario('gerente', 'Marcelo Ríos');
     const otroGerente = await crearUsuario('gerente', 'Otro Gerente');
-    expect((await api().post('/api/usuarios').set('Authorization', gerente.auth).send({ nombre: 'Nuevo Dueño', email: 'nd@crm.test', rol: 'duenio' })).status).toBe(403);
+    for (const q of [gerente, duenio]) {
+      expect((await api().post('/api/usuarios').set('Authorization', q.auth).send({ nombre: 'Nuevo Dueño', email: `nd${q.u.id}@crm.test`, rol: 'duenio' })).status).toBe(403);
+      expect((await api().get('/api/usuarios').set('Authorization', q.auth)).body.rolesQueAsigna).not.toContain('duenio');
+    }
+    expect((await api().post('/api/usuarios').set('Authorization', gerente.auth).send({ nombre: 'Gerente Nuevo', email: 'gn@crm.test', rol: 'gerente' })).status).toBe(201);
+    expect((await api().patch(`/api/usuarios/${otroGerente.u.id}`).set('Authorization', gerente.auth).send({ rol: 'vendedor' })).status).toBe(200);
     expect((await api().patch(`/api/usuarios/${duenio.u.id}`).set('Authorization', gerente.auth).send({ activo: false })).status).toBe(403);
-    expect((await api().patch(`/api/usuarios/${otroGerente.u.id}`).set('Authorization', gerente.auth).send({ rol: 'vendedor' })).status).toBe(403);
-
-    const vend = await crearUsuario('vendedor');
-    expect((await api().patch(`/api/usuarios/${vend.u.id}`).set('Authorization', gerente.auth).send({ rol: 'gerente' })).status).toBe(403);
-    expect((await api().patch(`/api/usuarios/${vend.u.id}`).set('Authorization', gerente.auth).send({ rol: 'caja' })).status).toBe(200);
+    // Un Dueño no puede desactivar ni cambiar a otro Dueño: solo el administrador del sistema.
+    const otro = await crearUsuario('duenio', 'Segundo Dueño');
+    expect((await api().patch(`/api/usuarios/${otro.u.id}`).set('Authorization', duenio.auth).send({ activo: false })).status).toBe(403);
+    config.administradores.push(duenio.u.email);
+    expect((await api().get('/api/usuarios').set('Authorization', duenio.auth)).body).toMatchObject({ administrador: true, rolesQueAsigna: expect.arrayContaining(['duenio']) });
+    expect((await api().patch(`/api/usuarios/${otro.u.id}`).set('Authorization', duenio.auth).send({ activo: false })).status).toBe(200);
+    expect((await api().post('/api/usuarios').set('Authorization', duenio.auth).send({ nombre: 'Tercer Dueño', email: 'td@crm.test', rol: 'duenio' })).status).toBe(201);
   });
 
   test('nadie se desactiva ni se cambia el rol a sí mismo, y siempre queda un Dueño', async () => {
+    config.administradores.push(duenio.u.email);
     expect((await api().patch(`/api/usuarios/${duenio.u.id}`).set('Authorization', duenio.auth).send({ activo: false })).status).toBe(400);
     expect((await api().patch(`/api/usuarios/${duenio.u.id}`).set('Authorization', duenio.auth).send({ rol: 'vendedor' })).status).toBe(400);
-
-    // Con dos Dueños, uno puede desactivar al otro; el que queda no puede desactivarse a sí mismo.
     const otro = await crearUsuario('duenio', 'Segundo Dueño');
     expect((await api().patch(`/api/usuarios/${otro.u.id}`).set('Authorization', duenio.auth).send({ activo: false })).status).toBe(200);
     expect(await Usuario.count({ where: { rol: 'duenio', activo: true } })).toBe(1);
-    expect((await api().patch(`/api/usuarios/${duenio.u.id}`).set('Authorization', duenio.auth).send({ activo: false })).status).toBe(400);
   });
 
   test('cambiar el rol rige al instante y queda en el historial', async () => {
@@ -209,6 +224,6 @@ describe('reglas de roles', () => {
   test('el listado no expone contraseñas', async () => {
     const res = await api().get('/api/usuarios').set('Authorization', duenio.auth);
     expect(JSON.stringify(res.body)).not.toMatch(/claveHash|\$2[aby]\$/);
-    expect(res.body.rolesQueAsigna).toContain('duenio');
+    expect(res.body.rolesQueAsigna).toContain('gerente');
   });
 });

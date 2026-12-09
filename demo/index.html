@@ -212,7 +212,7 @@ const puede = (accion) => ({
   fin:['admin','caja','gerente','duenio'],
   docs:['admin','gerente','duenio'],
   facturar:['caja','admin'],
-}[accion]||[]).includes(role());
+}[accion]||[]).includes(role())||['gerente','duenio'].includes(role()); // Gerente y Dueño: permiso para todo
 const lockMsg = (quien) => `<div class="lock">🔒 Solo <b>${quien}</b> puede hacer esta acción. Cambiá el rol arriba a la derecha para probarlo.</div>`;
 
 // ---------- Alertas ----------
@@ -520,7 +520,7 @@ const ROLES={
   duenio:{n:'Dueño',tabs:'*',si:'Ve todo: indicadores por vendedor, alertas y movimientos de todas las áreas. Pone el precio final de las operaciones.',no:'No necesita cargar nada: controla.'},
   gerente:{n:'Gerente',tabs:'*',si:'Pone el precio final de las operaciones, envía estados de cuenta, entrega unidades y ve las alertas.',no:'No cobra ni tasa.'},
   admin:{n:'Administración',tabs:['inicio','base','stock','altas','pagos','financiacion','documentacion'],si:'Da de alta los 0km, factura, tramita financiaciones y documentación.',no:'No cobra, no tasa ni carga usados.'},
-  recepcion:{n:'Recepción',tabs:['inicio','stock','clientes','base'],si:'Carga al cliente en el primer contacto, con la pregunta del usado. El sistema asigna el vendedor.',no:'No ve pagos, tasaciones ni el panel del dueño.'},
+  recepcion:{n:'Recepción',tabs:['inicio','stock','clientes','base','usuarios'],si:'Carga al cliente en el primer contacto, con la pregunta del usado. El sistema asigna el vendedor.',no:'No ve pagos, tasaciones ni el panel del dueño.'},
   vendedor:{n:'Vendedor (Lucas Gómez)',tabs:['tablero','calendario','stock','clientes','base','pagos','financiacion','comisiones','cierre'],si:'Ve solo sus clientes y el stock. El precio final lo pone el gerente o el dueño.',no:'No puede cobrar, tasar, vender usados, aprobar descuentos ni ver alertas.'},
   caja:{n:'Caja',tabs:['inicio','base','stock','pagos','financiacion','cierre'],si:'Es la única que registra pagos y emite facturas. Cada pago bloquea la unidad y le avisa al cliente por WhatsApp.',no:'No tasa ni vende usados.'},
   usados:{n:'Usados / Tasación',tabs:['inicio','stock','altas','tasaciones','usados'],si:'Es el único que tasa y vende usados, con el 08 a nombre de la agencia.',no:'No cobra ni ve el panel del dueño.'},
@@ -1584,9 +1584,10 @@ S.usuarios=[
 ];
 const vendActivos=()=>{const a=S.usuarios.filter(u=>u.rol==='vendedor'&&u.activo).map(u=>u.nombre);return a.length?a:VENDEDORES;};
 function syncVend(){S.usuarios.filter(u=>u.rol==='vendedor').forEach(u=>{if(!VENDEDORES.includes(u.nombre))VENDEDORES.push(u.nombre);});}
-const PERMS=[['Cargar clientes',['recepcion','gerente','duenio','vendedor','admin','caja','usados']],['Tasar y vender usados',['usados']],['Cobrar y registrar pagos',['caja']],['Emitir facturas',['caja','admin']],['Alta de 0km',['admin']],['Alta de usados',['usados']],['Cambiar precio 0km',['gerente','duenio']],['Subir precio usados (bajar: con aprobación)',['usados','gerente','duenio']],['Poner el precio final de la operación y aprobar bajas de precio',['gerente','duenio']],['Pedir financiación',['vendedor']],['Tramitar financiación y documentación',['admin','gerente','duenio']],['Entregar unidades',['gerente','duenio']],['Ver comisiones propias',['vendedor']],['Ver detalle de comisiones de todos',['gerente','duenio']],['Ver panel del dueño, reportes e historial',['gerente','duenio']],['Crear y desactivar usuarios',['duenio','gerente']]];
-const puedeUsr=()=>['duenio','gerente'].includes(role());
-const rolesQueAsigna=()=>role()==='duenio'?Object.keys(ROL_N):Object.keys(ROL_N).filter(r=>!['duenio','gerente'].includes(r));
+const PERMS=[['Cargar clientes',['recepcion','gerente','duenio','vendedor','admin','caja','usados']],['Tasar y vender usados',['usados','gerente','duenio']],['Cobrar y registrar pagos',['caja','gerente','duenio']],['Emitir facturas',['caja','admin','gerente','duenio']],['Alta de 0km',['admin','gerente','duenio']],['Alta de usados',['usados','gerente','duenio']],['Cambiar precio 0km',['gerente','duenio']],['Subir precio usados (bajar: con aprobación)',['usados','gerente','duenio']],['Poner el precio final de la operación y aprobar bajas de precio',['gerente','duenio']],['Pedir financiación',['vendedor','gerente','duenio']],['Tramitar financiación y documentación',['admin','gerente','duenio']],['Entregar unidades',['gerente','duenio']],['Ver comisiones propias',['vendedor','gerente','duenio']],['Ver detalle de comisiones de todos',['gerente','duenio']],['Ver panel del dueño, reportes e historial',['gerente','duenio']],['Crear y desactivar usuarios (Recepción: solo vendedores; nadie crea Dueños salvo el administrador)',['duenio','gerente','recepcion']]];
+const puedeUsr=()=>['duenio','gerente','recepcion'].includes(role());
+// Dueño y Gerente: todos los roles menos Dueño. Recepción: solo vendedores. A los Dueños los maneja solo el administrador del sistema.
+const rolesQueAsigna=()=>['duenio','gerente'].includes(role())?Object.keys(ROL_N).filter(r=>r!=='duenio'):role()==='recepcion'?['vendedor']:[];
 function crearUsuario(e){e.preventDefault();if(!puedeUsr())return;const n=$('#usN').value.trim(),m=$('#usM').value.trim(),r=$('#usR').value;
  if(n.length<3){toast('Cargá nombre y apellido.');return;}if(!/^\S+@\S+\.\S+$/.test(m)){toast('Mail inválido.');return;}
  if(S.usuarios.some(u=>u.email.toLowerCase()===m.toLowerCase())){toast('Ya existe un usuario con ese mail.');return;}
@@ -1595,7 +1596,7 @@ function crearUsuario(e){e.preventDefault();if(!puedeUsr())return;const n=$('#us
  audit('Usuario','Usuario creado',`${n} · ${m} · rol ${ROL_N[r]}`);toast(`Usuario creado. Le llega un mail a <b>${esc(m)}</b> para elegir su contraseña.`);render();}
 function cambiarRol(id,r){if(!puedeUsr())return;const u=S.usuarios.find(x=>x.id===id);if(!rolesQueAsigna().includes(r)||!rolesQueAsigna().includes(u.rol)){toast('🔒 No podés cambiar ese rol.');render();return;}
  const ant=u.rol;u.rol=r;syncVend();audit('Usuario','Rol cambiado',`${u.nombre}: ${ROL_N[ant]} → ${ROL_N[r]}`,'',true);toast('Rol actualizado.');render();}
-function toggleUsuario(id){if(!puedeUsr())return;const u=S.usuarios.find(x=>x.id===id);if(!rolesQueAsigna().includes(u.rol)){toast('🔒 No podés desactivar ese usuario.');return;}
+function toggleUsuario(id){if(!puedeUsr())return;const u=S.usuarios.find(x=>x.id===id);if(!rolesQueAsigna().includes(u.rol)){toast(u.rol==='duenio'?'🔒 A los usuarios Dueño los maneja solo el administrador del sistema.':'🔒 No podés desactivar ese usuario.');return;}
  if(u.rol==='duenio'&&u.activo&&S.usuarios.filter(x=>x.rol==='duenio'&&x.activo).length<2){toast('Tiene que quedar al menos un Dueño activo.');return;}
  u.activo=!u.activo;audit('Usuario',u.activo?'Usuario reactivado':'Usuario desactivado',`${u.nombre} · ${ROL_N[u.rol]}`,'',!u.activo);
  // Sus clientes abiertos quedan para que Recepción se los pase a otro (siguen en el mismo lugar).

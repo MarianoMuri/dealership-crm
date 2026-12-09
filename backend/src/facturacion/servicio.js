@@ -23,7 +23,7 @@ function calcular(unidad, descuentos) {
 }
 
 async function emitir(clienteId, datos, actor) {
-  if (!['caja', 'admin'].includes(actor.rol)) throw new ErrorCaja('Las facturas las emiten Caja o Administración.', 403);
+  if (!['caja', 'admin', 'gerente', 'duenio'].includes(actor.rol)) throw new ErrorCaja('Las facturas las emiten Caja, Administración o Gerencia.', 403);
   const condicionIva = datos.condicionIva || 'Consumidor final';
   if (!CONDICIONES.includes(condicionIva)) throw new ErrorCaja('Condición frente al IVA inválida.');
   const tipo = condicionIva === 'Responsable inscripto' ? 'A' : 'B';

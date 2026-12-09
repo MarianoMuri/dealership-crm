@@ -122,9 +122,9 @@ export default function FichaUnidad() {
           )}
           <div className="acciones">
             {puedePrecio && <button type="button" className="btn" onClick={() => abrir('precio', { precio: u.precio })}>Cambiar precio</button>}
-            {!esUsado && u.estado === 'Pendiente de recepción' && usuario.rol === 'admin' && <button type="button" className="btn" onClick={() => abrir('recibir', { km: '', llaves: true, kit: true, danios: '' })}>Registrar recepción</button>}
-            {esUsado && u.estado === 'Pendiente de ingreso' && usuario.rol === 'usados' && <button type="button" className="btn" onClick={() => abrir('ingresar', { titular08: u.titular08, titularNombre: u.titularNombre || '', km: u.km })}>Actualizar 08 y km</button>}
-            {esUsado && u.estado === 'En stock' && usuario.rol === 'usados' && <button type="button" className="btn ghost" onClick={() => abrir('vender', { comprador: '', precio: u.precio })}>Registrar venta</button>}
+            {!esUsado && u.estado === 'Pendiente de recepción' && (usuario.rol === 'admin' || jefe) && <button type="button" className="btn" onClick={() => abrir('recibir', { km: '', llaves: true, kit: true, danios: '' })}>Registrar recepción</button>}
+            {esUsado && u.estado === 'Pendiente de ingreso' && (usuario.rol === 'usados' || jefe) && <button type="button" className="btn" onClick={() => abrir('ingresar', { titular08: u.titular08, titularNombre: u.titularNombre || '', km: u.km })}>Actualizar 08 y km</button>}
+            {esUsado && u.estado === 'En stock' && (usuario.rol === 'usados' || jefe) && <button type="button" className="btn ghost" onClick={() => abrir('vender', { comprador: '', precio: u.precio })}>Registrar venta</button>}
             {esUsado && (jefe || usuario.rol === 'usados') && !vendida && <button type="button" className="btn ghost" onClick={() => abrir('gasto', { concepto: op?.conceptosGasto[0], monto: '', proveedor: '' })}>Cargar gasto</button>}
             {jefe && LIBRE.includes(u.estado) && <button type="button" className="btn ghost" onClick={() => abrir('bloquear', { motivo: '' })}>Bloquear</button>}
             {jefe && BLOQUEADA.includes(u.estado) && <button type="button" className="btn ghost" onClick={desbloquear.ejecutar}>Desbloquear</button>}

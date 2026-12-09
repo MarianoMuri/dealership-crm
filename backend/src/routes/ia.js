@@ -9,7 +9,7 @@ const trabajo = require('../ia/trabajo');
 const config = require('../config');
 
 const router = express.Router();
-const roles = (...r) => (req, res, next) => (r.includes(req.user.rol) ? next() : res.status(403).json({ error: 'Tu rol no tiene acceso a esta función.' }));
+const roles = (...r) => (req, res, next) => (r.includes(req.user.rol) || ['gerente', 'duenio'].includes(req.user.rol) ? next() : res.status(403).json({ error: 'Tu rol no tiene acceso a esta función.' }));
 const soloJefe = roles('duenio', 'gerente');
 const h = (fn) => async (req, res, next) => {
   try { await fn(req, res); } catch (err) {
