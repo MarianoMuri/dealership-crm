@@ -50,7 +50,9 @@ router.post('/', async (req, res) => {
 router.patch('/:id', async (req, res) => {
   const u = await Usuario.findByPk(req.params.id);
   if (!u) return res.status(404).json({ error: 'Usuario inexistente.' });
-  if (!puedeTocar(req.user, u)) return res.status(403).json({ error: 'No podés modificar a este usuario.' });
+  // El gerente y el dueño también tienen clientes propios: cada uno puede cargar su propio celular.
+  const soloSuCelular = u.id === req.user.id && Object.keys(req.body || {}).every((k) => k === 'telefono');
+  if (!puedeTocar(req.user, u) && !soloSuCelular) return res.status(403).json({ error: 'No podés modificar a este usuario.' });
 
   const { rol, activo, nombre, telefono } = req.body || {};
   const cambios = {};

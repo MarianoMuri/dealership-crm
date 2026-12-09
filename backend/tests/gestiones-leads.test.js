@@ -94,7 +94,7 @@ describe('historial: queda quién hizo cada paso', () => {
     // Recepción carga el celular y el sistema le avisa quién lo tiene
     const co = await get(recepcion, '/api/clientes/coincidencia?telefono=2914321100');
     expect(co.body.coincidencia).toMatchObject({ cliente: { id, nombre: 'Jorge López' }, vendedor: { id: duenoOriginal } });
-    expect(co.body.coincidencia.vendedores.map((v) => v.nombre).sort()).toEqual(['Lucas Gómez', 'Sofía Díaz']);
+    expect(co.body.coincidencia.vendedores.map((v) => v.nombre).sort()).toEqual(['Lucas Gómez', 'Marcelo Ríos (Gerente)', 'Sofía Díaz']);
     expect((await get(lucas, '/api/clientes/coincidencia?telefono=2914321100')).status).toBe(403);
     const dup = await alta({ origen: 'Teléfono' });
     expect(dup.status).toBe(409);

@@ -47,7 +47,7 @@ export default function Usuarios() {
                 {asigna.map((r) => <option key={r} value={r}>{ROLES[r]}</option>)}
               </select>
             ) : ROLES[u.rol]) },
-            { titulo: 'Celular', render: (u) => (u.rol === 'vendedor' && asigna.includes(u.rol) ? (
+            { titulo: 'Celular', render: (u) => (['vendedor', 'gerente', 'duenio'].includes(u.rol) && (asigna.includes(u.rol) || u.id === usuario.id) ? (
               <input defaultValue={u.telefono || ''} placeholder="291 412 3456" aria-label={`Celular de ${u.nombre}`} style={{ maxWidth: 150 }}
                 onBlur={(e) => { if (e.target.value.trim() !== (u.telefono || '')) cambiar.ejecutar(u, { telefono: e.target.value.trim() }, `Celular de ${u.nombre} guardado: sale en sus presupuestos.`); }} />
             ) : (u.telefono || <span className="muted">—</span>)) },

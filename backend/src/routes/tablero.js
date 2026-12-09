@@ -1,6 +1,6 @@
 const express = require('express');
 const { Usuario } = require('../db');
-const { tablero, noVendidos, vendidosPorMes, ErrorCliente } = require('../clientes/servicio');
+const { tablero, noVendidos, vendidosPorMes, ErrorCliente, ATIENDEN_CLIENTES } = require('../clientes/servicio');
 
 const router = express.Router();
 
@@ -8,6 +8,7 @@ const router = express.Router();
  * GET /api/tablero                 → el vendedor ve el suyo
  * GET /api/tablero                 → Recepción ve la suma de todos los vendedores
  * GET /api/tablero?vendedorId=7    → Gerente y Dueño eligen un vendedor (sin vendedorId: todos)
+ * GET /api/tablero?vendedorId=yo   → Gerente y Dueño ven su propio tablero (los clientes que atienden ellos)
  */
 router.get('/', async (req, res) => {
   const { rol } = req.user;
@@ -19,8 +20,9 @@ router.get('/', async (req, res) => {
   }
   if (!['gerente', 'duenio'].includes(rol)) return res.status(403).json({ error: 'Tu rol no tiene tablero de ventas.' });
   if (!req.query.vendedorId || req.query.vendedorId === 'todos') return res.json(await tablero(null));
+  if (req.query.vendedorId === 'yo') return res.json(await tablero(req.user.id));
   const id = Number(req.query.vendedorId);
-  const v = id && await Usuario.findOne({ where: { id, rol: 'vendedor' } });
+  const v = id && await Usuario.findOne({ where: { id, rol: ATIENDEN_CLIENTES } });
   if (!v) return res.status(400).json({ error: 'Vendedor inexistente.' });
   return res.json(await tablero(id));
 });
@@ -30,6 +32,7 @@ router.get(['/no-vendidos', '/vendidos'], async (req, res, next) => {
   const { rol } = req.user;
   let id = null;
   if (rol === 'vendedor') id = req.user.id;
+  else if (['gerente', 'duenio'].includes(rol) && req.query.vendedorId === 'yo') id = req.user.id;
   else if (['gerente', 'duenio'].includes(rol) && req.query.vendedorId && req.query.vendedorId !== 'todos') id = Number(req.query.vendedorId);
   else if (!['recepcion', 'gerente', 'duenio'].includes(rol)) return res.status(403).json({ error: 'Tu rol no tiene tablero de ventas.' });
   try {

@@ -235,8 +235,10 @@ export default function Tablero() {
   const vendedor = usuario.rol === 'vendedor';
   const recepcion = usuario.rol === 'recepcion';
   const [vendedorId, setVendedorId] = useState('todos');
-  const usuarios = useDatos(vendedor || recepcion ? null : '/api/usuarios');
-  const vendedores = (usuarios.datos?.usuarios || []).filter((u) => u.rol === 'vendedor' && u.activo);
+  // Gerente y Dueño: el equipo (todos o un vendedor) o su propio tablero, con los clientes que atienden ellos.
+  const lista = useDatos(vendedor || recepcion ? null : '/api/clientes/vendedores');
+  const vendedores = (lista.datos?.vendedores || []).filter((u) => u.id !== usuario.id);
+  const mio = vendedorId === 'yo';
   const { datos, error, cargando } = useDatos('/api/tablero', vendedor || recepcion ? undefined : { vendedorId });
   const todos = Boolean(datos?.todos);
   const puedeAtender = !recepcion && !todos;
@@ -246,18 +248,19 @@ export default function Tablero() {
     <>
       <div className="barra" style={{ justifyContent: 'space-between' }}>
         <div>
-          <h2 style={{ margin: 0 }}>Tablero{todos ? ' · todos los vendedores' : ''}</h2>
+          <h2 style={{ margin: 0 }}>{mio ? 'Mi tablero' : `Tablero${todos ? ' · todos los vendedores' : ''}`}</h2>
           <p className="lead" style={{ margin: 0 }}>{todos ? 'La suma de los leads y seguimientos de todos los vendedores.' : 'Leads para atender y seguimientos del día.'}</p>
         </div>
         <div className="acciones" style={{ margin: 0 }}>
-          <Link className="btn ok" to="/clientes/nueva">+ Crear oportunidad</Link>
+          <Link className="btn ok" to={mio ? '/clientes/nueva?paraMi=1' : '/clientes/nueva'}>+ Crear oportunidad</Link>
           {!recepcion && <Link className="btn ghost" to="/calendario">📅 Calendario</Link>}
         </div>
       </div>
       {!vendedor && !recepcion && (
         <div className="barra">
-          <Campo label="Vendedor">
+          <Campo label="Ver">
             <select value={vendedorId} onChange={(e) => setVendedorId(e.target.value)}>
+              <option value="yo">Mis clientes (los que atiendo yo)</option>
               <option value="todos">Todos los vendedores</option>
               {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
             </select>
@@ -275,7 +278,7 @@ export default function Tablero() {
             <Kpi valor={datos.proximos?.cantidad ?? datos.proximosAVender} label="Próximos a ser vendidos" onClick={() => setPanel(panel === 'px' ? null : 'px')} activo={panel === 'px'} />
             <Kpi valor={datos.vendidosPorMes?.cantidad ?? datos.vendidos} label="Vendidos" clase="ok" onClick={() => setPanel(panel === 'v' ? null : 'v')} activo={panel === 'v'} />
             <Kpi valor={datos.noVendidos?.cantidad ?? datos.noCompraron} label="No vendidos" clase="bad" onClick={() => setPanel(panel === 'nv' ? null : 'nv')} activo={panel === 'nv'} />
-            {!todos && <Kpi valor={datos.posicion ? `#${datos.posicion}` : '—'} label="Ranking" />}
+            {!todos && !mio && <Kpi valor={datos.posicion ? `#${datos.posicion}` : '—'} label="Ranking" />}
           </div>
           {panel === 'nv' && <PanelNoVendidos datos={datos.noVendidos} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} />}
           {panel === 'v' && <PanelNoVendidos vendido datos={datos.vendidosPorMes} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} />}
