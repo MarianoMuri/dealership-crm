@@ -149,11 +149,55 @@ async function buscar(q, actor) {
 
 const vista = (t) => t.toJSON();
 
+const POR_PAGINA = 50;
+/**
+ * Base de clientes: todos los titulares en orden alfabético, con buscador y de a 50 por página (sin exportación).
+ * Administración, Caja, Recepción, Gerencia y el Dueño ven documento y contacto; el vendedor, solo nombre y
+ * localidad (para saber si ya existe) y abre los datos completos de los que están en ventas suyas.
+ */
+async function listar(actor, { q, pagina } = {}) {
+  const texto = String(q || '').trim();
+  const digitos = texto.replace(/\D/g, '');
+  const op = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
+  let where = {};
+  if (digitos.length >= 4 && digitos.length === texto.replace(/[\s.-]/g, '').length) where = { [Op.or]: [{ dni: { [Op.like]: `%${digitos}%` } }, { cuit: { [Op.like]: `%${digitos}%` } }] };
+  else if (texto) where = { [Op.or]: [{ nombre: { [op]: `%${texto.replace(/[%_\\]/g, '')}%` } }, { localidad: { [op]: `%${texto.replace(/[%_\\]/g, '')}%` } }] };
+  const p = Math.max(1, Number.parseInt(pagina, 10) || 1);
+  const { rows, count } = await Titular.findAndCountAll({
+    where, order: [['nombre', 'ASC'], ['id', 'ASC']], limit: POR_PAGINA, offset: (p - 1) * POR_PAGINA,
+    include: [{ model: TitularVenta, attributes: ['clienteId', 'createdAt'], include: [{ model: Cliente, attributes: ['vendedorId'] }] }], distinct: true,
+  });
+  if (texto) await Auditoria.create({ usuario: actor.nombre, area: 'Titular', accion: 'Búsqueda en la base de clientes', detalle: `"${texto.slice(0, 60)}" · ${count} resultado(s)` });
+  const completo = VEN_TODOS.includes(actor.rol);
+  return {
+    total: count, pagina: p, porPagina: POR_PAGINA, completo,
+    titulares: rows.map((t) => {
+      const ventas = t.TitularVenta || [];
+      const ultima = ventas.reduce((m, v) => (!m || v.createdAt > m ? v.createdAt : m), null);
+      const propio = ventas.some((v) => v.Cliente?.vendedorId === actor.id);
+      const base = { id: t.id, nombre: t.nombre, tipo: t.tipo, localidad: t.localidad, compras: ventas.length, ultimaCompra: ultima, propio };
+      return completo || propio ? { ...base, dni: t.dni, cuit: t.cuit, celular: t.celular, email: t.email } : base;
+    }),
+  };
+}
+
 async function ver(id, actor, token) {
   const t = await Titular.findByPk(id);
   if (!t || !(await puedeVer(actor, t.id, token))) throw new ErrorTitular('Titular inexistente.', 404);
   const cambios = await CambioTitular.findAll({ where: { titularId: t.id }, order: [['createdAt', 'DESC'], ['id', 'DESC']], limit: 200 });
-  return { titular: vista(t), cambios: cambios.map((c) => ({ ...c.toJSON(), etiqueta: etiquetaCampo(c.campo) })) };
+  // Sus compras (para revenderle: se ve qué compró y cuándo). El vendedor ve solo las suyas.
+  const ventas = await TitularVenta.findAll({
+    where: { titularId: t.id }, order: [['createdAt', 'DESC']],
+    include: [{ model: Cliente, attributes: ['id', 'nombre', 'estado', 'interes', 'vendedorId', 'vendidoEn'], include: [{ association: 'vendedor', attributes: ['nombre'] }] }],
+  });
+  return {
+    titular: vista(t),
+    cambios: cambios.map((c) => ({ ...c.toJSON(), etiqueta: etiquetaCampo(c.campo) })),
+    ventas: ventas.filter((v) => actor.rol !== 'vendedor' || v.Cliente.vendedorId === actor.id).map((v) => ({
+      clienteId: v.Cliente.id, rol: v.rol, porcentaje: Number(v.porcentaje), estado: v.Cliente.estado, unidad: v.Cliente.interes,
+      vendedor: v.Cliente.vendedor?.nombre || null, fecha: v.Cliente.vendidoEn || v.createdAt,
+    })),
+  };
 }
 
 function etiquetaCampo(campo) {
@@ -256,5 +300,5 @@ async function definirTitulares(cliente, lista, actor, transaction) {
 }
 
 module.exports = {
-  ErrorTitular, buscar, ver, crear, actualizar, deCliente, definirTitulares, puedeVer, exigirCompleto, CAMPOS, ETIQUETAS,
+  ErrorTitular, buscar, listar, ver, crear, actualizar, deCliente, definirTitulares, puedeVer, exigirCompleto, CAMPOS, ETIQUETAS,
 };

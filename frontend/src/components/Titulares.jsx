@@ -197,6 +197,38 @@ export function EditorTitulares({ valor, onCambio }) {
   );
 }
 
+const domicilio = (t) => [t.calle && `${t.calle} ${t.numero || ''}${t.piso ? `, ${t.piso}` : ''}`, t.codigoPostal && `CP ${t.codigoPostal}`, t.localidad, t.provincia].filter(Boolean).join(' · ');
+
+/** Todos los datos de un titular (se usa en la ficha del cliente y en la base de clientes). */
+export function DatosTitular({ t }) {
+  return (
+    <dl className="dl">
+      <dt>Documento</dt><dd>{documento(t) || '—'}</dd>
+      {t.fechaNacimiento && <><dt>Nacimiento</dt><dd>{fecha(`${t.fechaNacimiento}T12:00:00`)}</dd></>}
+      <dt>IVA</dt><dd>{t.condicionIva || '—'}</dd>
+      {t.tipo !== 'Empresa' && <><dt>Estado civil</dt><dd>{t.estadoCivil || '—'}{t.conyuge?.nombre ? ` · cónyuge: ${t.conyuge.nombre} (DNI ${t.conyuge.dni || '—'})` : ''}</dd></>}
+      {t.profesion && <><dt>Profesión</dt><dd>{t.profesion}</dd></>}
+      <dt>Domicilio</dt><dd>{domicilio(t) || '—'}</dd>
+      <dt>Contacto</dt><dd>{[t.celular, t.telefonoFijo, t.email].filter(Boolean).join(' · ') || '—'}</dd>
+      <dt>Acepta contacto</dt><dd>{[t.consentimientoEmail && 'por mail', t.consentimientoTelefono && 'por teléfono'].filter(Boolean).join(' y ') || 'No dio consentimiento'}</dd>
+      {t.empresaNombre && <><dt>Trabaja en</dt><dd>{[t.empresaNombre, t.empresaCuit && `CUIT ${t.empresaCuit}`, t.empresaDomicilio, t.empresaTelefono].filter(Boolean).join(' · ')}</dd></>}
+    </dl>
+  );
+}
+
+export function TablaCambios({ cambios }) {
+  return (
+    <table className="tabla-cambios">
+      <thead><tr><th>Fecha</th><th>Quién</th><th>Dato</th><th>Antes</th><th>Ahora</th></tr></thead>
+      <tbody>
+        {cambios.map((c) => (
+          <tr key={c.id}><td>{fechaHora(c.createdAt)}</td><td>{c.autor}</td><td>{c.campo === 'alta' ? 'Alta' : c.etiqueta}</td><td className="muted">{c.antes ?? '—'}</td><td>{c.despues ?? '—'}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /** Los datos para patentar o transferir, en la ficha del cliente (los usa Administración). */
 export function SeccionTitulares({ clienteId, puedeEditar, version }) {
   const { datos, recargar } = useDatos(`/api/clientes/${clienteId}/titulares`, { v: version });
@@ -206,24 +238,13 @@ export function SeccionTitulares({ clienteId, puedeEditar, version }) {
   const lista = datos?.titulares || [];
   if (!lista.length) return null;
   const verCambios = async (t) => setCambios({ titular: t, ...(await api(`/api/titulares/${t.id}`)) });
-  const dom = (t) => [t.calle && `${t.calle} ${t.numero || ''}${t.piso ? `, ${t.piso}` : ''}`, t.codigoPostal && `CP ${t.codigoPostal}`, t.localidad, t.provincia].filter(Boolean).join(' · ');
   return (
     <div className="card">
       <h3>Titulares (para patentar o transferir)</h3>
       {lista.map(({ titular: t, rol, porcentaje }) => (
         <div key={t.id} className="titular-ficha">
           <div className="tf-cab"><b>{t.nombre}</b> <Pill clase="p-info">{rol} · {porcentaje} %</Pill></div>
-          <dl className="dl">
-            <dt>Documento</dt><dd>{documento(t)}</dd>
-            {t.fechaNacimiento && <><dt>Nacimiento</dt><dd>{fecha(`${t.fechaNacimiento}T12:00:00`)}</dd></>}
-            <dt>IVA</dt><dd>{t.condicionIva || '—'}</dd>
-            {t.tipo !== 'Empresa' && <><dt>Estado civil</dt><dd>{t.estadoCivil || '—'}{t.conyuge?.nombre ? ` · cónyuge: ${t.conyuge.nombre} (DNI ${t.conyuge.dni || '—'})` : ''}</dd></>}
-            {t.profesion && <><dt>Profesión</dt><dd>{t.profesion}</dd></>}
-            <dt>Domicilio</dt><dd>{dom(t) || '—'}</dd>
-            <dt>Contacto</dt><dd>{[t.celular, t.telefonoFijo, t.email].filter(Boolean).join(' · ') || '—'}</dd>
-            <dt>Acepta contacto</dt><dd>{[t.consentimientoEmail && 'por mail', t.consentimientoTelefono && 'por teléfono'].filter(Boolean).join(' y ') || 'No dio consentimiento'}</dd>
-            {t.empresaNombre && <><dt>Trabaja en</dt><dd>{[t.empresaNombre, t.empresaCuit && `CUIT ${t.empresaCuit}`, t.empresaDomicilio, t.empresaTelefono].filter(Boolean).join(' · ')}</dd></>}
-          </dl>
+          <DatosTitular t={t} />
           <div className="acciones-chicas">
             {puedeEditar && <button type="button" className="btn sm ghost" onClick={() => setForm(t)}>Actualizar datos</button>}
             <button type="button" className="btn sm ghost" onClick={() => verCambios(t)}>Ver cambios</button>
@@ -233,14 +254,7 @@ export function SeccionTitulares({ clienteId, puedeEditar, version }) {
       {form && <FormTitular titular={form} onCerrar={() => setForm(null)} onGuardado={() => { setForm(null); recargar(); }} />}
       {cambios && (
         <Modal titulo={`Cambios de ${cambios.titular.nombre}`} onCerrar={() => setCambios(null)} ancho={760}>
-          <table className="tabla-cambios">
-            <thead><tr><th>Fecha</th><th>Quién</th><th>Dato</th><th>Antes</th><th>Ahora</th></tr></thead>
-            <tbody>
-              {cambios.cambios.map((c) => (
-                <tr key={c.id}><td>{fechaHora(c.createdAt)}</td><td>{c.autor}</td><td>{c.campo === 'alta' ? 'Alta' : c.etiqueta}</td><td className="muted">{c.antes ?? '—'}</td><td>{c.despues ?? '—'}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <TablaCambios cambios={cambios.cambios} />
         </Modal>
       )}
     </div>

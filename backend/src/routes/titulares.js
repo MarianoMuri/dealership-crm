@@ -9,6 +9,7 @@ const h = (fn) => async (req, res, next) => {
     return next(err);
   }
 };
+router.get('/', h(async (req, res) => res.json(await svc.listar(req.user, req.query))));
 router.get('/buscar', h(async (req, res) => res.json(await svc.buscar(req.query.q, req.user))));
 router.post('/', h(async (req, res) => res.status(201).json({ titular: await svc.crear(req.body, req.user) })));
 router.get('/:id', h(async (req, res) => res.json(await svc.ver(req.params.id, req.user, req.query.acceso))));

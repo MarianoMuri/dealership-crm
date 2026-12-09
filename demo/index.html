@@ -509,7 +509,7 @@ function verCliCal(id){
 }
 // ---------- Vistas ----------
 const TABS=[
-  ['inicio','Inicio'],['tablero','Tablero del vendedor'],['calendario','Calendario'],['stock','Stock'],['altas','Alta de stock'],['clientes','Ingreso de clientes'],['tasaciones','Tasaciones'],['pagos','Reservas y pagos'],['financiacion','Financiación'],['comisiones','Comisiones'],
+  ['inicio','Inicio'],['tablero','Tablero del vendedor'],['calendario','Calendario'],['stock','Stock'],['altas','Alta de stock'],['clientes','Ingreso de clientes'],['base','Base de clientes'],['tasaciones','Tasaciones'],['pagos','Reservas y pagos'],['financiacion','Financiación'],['comisiones','Comisiones'],
   ['usados','Usados en stock'],['cierre','Cierre y entrega'],['documentacion','Documentación'],['postventa','Postventa'],['alertas','Panel del dueño'],['reportes','Reportes'],['auditoria','Historial'],['usuarios','Usuarios'],
 ];
 let tab='inicio';
@@ -518,10 +518,10 @@ let stockFiltro={tipo:'Todos',estado:'Todos',q:''};
 const ROLES={
   duenio:{n:'Dueño',tabs:'*',si:'Ve todo: indicadores por vendedor, alertas y movimientos de todas las áreas. Pone el precio final de las operaciones.',no:'No necesita cargar nada: controla.'},
   gerente:{n:'Gerente',tabs:'*',si:'Pone el precio final de las operaciones, envía estados de cuenta, entrega unidades y ve las alertas.',no:'No cobra ni tasa.'},
-  admin:{n:'Administración',tabs:['inicio','stock','altas','pagos','financiacion','documentacion'],si:'Da de alta los 0km, factura, tramita financiaciones y documentación.',no:'No cobra, no tasa ni carga usados.'},
-  recepcion:{n:'Recepción',tabs:['inicio','stock','clientes'],si:'Carga al cliente en el primer contacto, con la pregunta del usado. El sistema asigna el vendedor.',no:'No ve pagos, tasaciones ni el panel del dueño.'},
-  vendedor:{n:'Vendedor (Lucas Gómez)',tabs:['tablero','calendario','stock','clientes','pagos','financiacion','comisiones','cierre'],si:'Ve solo sus clientes y el stock. El precio final lo pone el gerente o el dueño.',no:'No puede cobrar, tasar, vender usados, aprobar descuentos ni ver alertas.'},
-  caja:{n:'Caja',tabs:['inicio','stock','pagos','financiacion','cierre'],si:'Es la única que registra pagos y emite facturas. Cada pago bloquea la unidad y le avisa al cliente por WhatsApp.',no:'No tasa ni vende usados.'},
+  admin:{n:'Administración',tabs:['inicio','base','stock','altas','pagos','financiacion','documentacion'],si:'Da de alta los 0km, factura, tramita financiaciones y documentación.',no:'No cobra, no tasa ni carga usados.'},
+  recepcion:{n:'Recepción',tabs:['inicio','stock','clientes','base'],si:'Carga al cliente en el primer contacto, con la pregunta del usado. El sistema asigna el vendedor.',no:'No ve pagos, tasaciones ni el panel del dueño.'},
+  vendedor:{n:'Vendedor (Lucas Gómez)',tabs:['tablero','calendario','stock','clientes','base','pagos','financiacion','comisiones','cierre'],si:'Ve solo sus clientes y el stock. El precio final lo pone el gerente o el dueño.',no:'No puede cobrar, tasar, vender usados, aprobar descuentos ni ver alertas.'},
+  caja:{n:'Caja',tabs:['inicio','base','stock','pagos','financiacion','cierre'],si:'Es la única que registra pagos y emite facturas. Cada pago bloquea la unidad y le avisa al cliente por WhatsApp.',no:'No tasa ni vende usados.'},
   usados:{n:'Usados / Tasación',tabs:['inicio','stock','altas','tasaciones','usados'],si:'Es el único que tasa y vende usados, con el 08 a nombre de la agencia.',no:'No cobra ni ve el panel del dueño.'},
 };
 const tabsRol=()=>{const t=ROLES[role()].tabs;return t==='*'?TABS:TABS.filter(([k])=>t.includes(k));};
@@ -697,7 +697,12 @@ function abrirVenta(id){const c=cli(id);detModo=null;
  ventaTit=(c.titulares||[]).map(x=>({...x}));titForm=null;titRes=null;dibujarTit();
 }
 // ---------- Titulares: se cargan una vez y se reusan (se buscan por DNI, CUIT/CUIL o apellido; no se duplican) ----------
-let ventaTit=[],titForm=null,titRes=null;
+let ventaTit=[],titForm=null,titRes=null,baseQ='';
+function verTitDemo(id){const t=titDe(id);const cs=S.clientes.filter(c=>(c.titulares||[]).some(x=>x.id===id));
+ $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:820px"><div class="hd">${esc(t.nombre)}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div><div style="padding:14px 18px">
+  ${seccionTitDemo({titulares:[{id,rol:'Titular',pct:100}]}).replace(/<span class="pill"[^>]*>Titular · 100 %<\/span>/,'')}
+  <div style="font-weight:600;margin:12px 0 4px">Compras</div>${cs.length?`<table><tr><th>Unidad</th><th>Titularidad</th><th>Estado</th><th>Vendedor</th></tr>${cs.map(c=>{const x=c.titulares.find(y=>y.id===id);return `<tr><td>${esc(c.interes||'—')}</td><td>${x.rol} · ${x.pct} %</td><td>${pillEstado(c.estado)}</td><td>${esc(c.vendedor)}</td></tr>`;}).join('')}</table>`:'<div class="hint">Sin compras registradas.</div>'}
+ </div></div></div>`;}
 const titDe=id=>S.titulares.find(t=>t.id===id);
 const docTit=t=>[t.dni&&'DNI '+t.dni,t.cuit&&'CUIT/CUIL '+t.cuit].filter(Boolean).join(' · ');
 const CAMPOS_TIT=[['nombre','Apellido y nombre'],['dni','DNI'],['cuit','CUIT/CUIL'],['nac','Fecha de nacimiento','date'],['iva','IVA',['Consumidor final','Responsable inscripto','Monotributo','Exento']],['civil','Estado civil',['Soltero/a','Casado/a','Divorciado/a','Viudo/a','Unión convivencial']],['profesion','Profesión'],['calle','Calle'],['numero','Número'],['cp','Código postal'],['localidad','Localidad'],['provincia','Provincia'],['celular','Celular'],['email','Mail'],['conyuge','Cónyuge (apellido y nombre)'],['conyugeDni','DNI del cónyuge']];
@@ -908,6 +913,17 @@ altas(){
    </div></div>
   ${es0?`<div class="card" style="margin-top:16px"><h3>Pendientes de recepción (${pendRec.length})</h3><div class="sub">Dadas de alta pero todavía no llegaron a la playa. No se pueden vender hasta marcarlas como recibidas (llaves, kit, km y daños controlados).</div>
    ${pendRec.length?`<div style="overflow-x:auto"><table><tr><th>Unidad</th><th>VIN</th><th>Motor</th><th>Precio</th><th>Alta</th><th></th></tr>${pendRec.map(u=>`<tr><td><b>${esc(u.modelo)}</b> <small>${esc(u.color)}</small></td><td>${esc(u.vin)}</td><td>${esc(u.motor)}</td><td style="white-space:nowrap">${money(u.precio)}</td><td><small>${esc(u.alta||'')}</small></td><td><button class="btn sm" onclick="recibir('${u.id}')" ${ok?'':'disabled'}>Marcar recibida</button></td></tr>`).join('')}</table></div>`:'<div class="hint">No hay unidades pendientes.</div>'}</div>`:''}`;
+},
+base(){
+  const esV=role()==='vendedor',n=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=baseQ.trim(),d=q.replace(/\D/g,'');
+  const compras=t=>S.clientes.filter(c=>(c.titulares||[]).some(x=>x.id===t.id));
+  const propio=t=>compras(t).some(c=>c.vendedor===quienSoy());
+  const lista=S.titulares.filter(t=>!q||(d.length>=4&&d.length===q.replace(/[\s.-]/g,'').length?((t.dni||'').includes(d)||(t.cuit||'').includes(d)):n(t.nombre+' '+(t.localidad||'')).includes(n(q)))).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+  return `<h2>Base de clientes</h2><p class="lead">${esV?'Todos los clientes de la concesionaria, para saber si ya existen. Los datos completos los ves de tus clientes; los demás se eligen al marcar "Vendido".':'Todos los clientes (titulares) en orden alfabético, con sus datos para patentar o transferir y sus compras.'}</p>
+  <div style="display:flex;gap:8px;margin-bottom:12px"><input class="f" id="baseQ" value="${esc(baseQ)}" placeholder="Apellido, nombre, DNI, CUIT/CUIL o localidad" style="max-width:380px" onkeydown="if(event.key==='Enter'){baseQ=this.value;render()}"><button class="btn ghost" onclick="baseQ=$('#baseQ').value;render()">Buscar</button>${q?'<button class="btn ghost" onclick="baseQ=\'\';render()">Ver todos</button>':''}</div>
+  <div class="card"><table><tr><th>Cliente</th><th>Documento</th><th>Localidad</th><th>Contacto</th><th style="text-align:right">Compras</th></tr>
+  ${lista.map(t=>{const ve=!esV||propio(t);return `<tr ${ve?`style="cursor:pointer" onclick="verTitDemo('${t.id}')"`:''}><td><b>${esc(t.nombre)}</b>${esV&&propio(t)?' <span class="pill" style="background:#dbe8f5">Tuyo</span>':''}</td><td>${ve?esc(docTit(t)):'—'}</td><td>${esc(t.localidad||'—')}</td><td>${ve?esc([t.celular,t.email].filter(Boolean).join(' · ')):'—'}</td><td style="text-align:right">${compras(t).length}</td></tr>`;}).join('')||'<tr><td colspan="5" class="hint">No hay clientes con esa búsqueda.</td></tr>'}</table>
+  <div class="hint" style="margin-top:8px">${lista.length} cliente(s). Sin descarga ni exportación${q?'; la búsqueda queda registrada':''}.</div></div>`;
 },
 nueva(){
   const jefe=['gerente','duenio'].includes(role()),esV=role()==='vendedor';

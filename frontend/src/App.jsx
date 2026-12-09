@@ -9,6 +9,7 @@ import Tablero from './pages/Tablero';
 import Clientes from './pages/Clientes';
 import NuevaOportunidad from './pages/NuevaOportunidad';
 import Concesionaria from './pages/Concesionaria';
+import BaseClientes from './pages/BaseClientes';
 import FichaCliente from './pages/FichaCliente';
 import Stock from './pages/Stock';
 import FichaUnidad from './pages/FichaUnidad';
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="/clientes" element={<Seccion ruta="/clientes"><Clientes /></Seccion>} />
           <Route path="/clientes/nueva" element={<Seccion ruta="/clientes"><NuevaOportunidad /></Seccion>} />
           <Route path="/clientes/:id" element={<Seccion ruta="/clientes"><FichaCliente /></Seccion>} />
+          <Route path="/base-clientes" element={<Seccion ruta="/base-clientes"><BaseClientes /></Seccion>} />
           <Route path="/stock" element={<Seccion ruta="/stock"><Stock /></Seccion>} />
           <Route path="/stock/:tipo/:id" element={<Seccion ruta="/stock"><FichaUnidad /></Seccion>} />
           <Route path="/pagos" element={<Seccion ruta="/pagos"><ReservasPagos /></Seccion>} />

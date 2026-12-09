@@ -209,3 +209,4 @@ button.link{background:none;border:0;color:var(--brand,#1f4fd8);cursor:pointer;f
 .tabla-cambios{width:100%;border-collapse:collapse;font-size:14px}.tabla-cambios th,.tabla-cambios td{text-align:left;padding:6px;border-bottom:1px solid #eef1f5}
 @media(max-width:820px){.titular-fila{grid-template-columns:1fr 1fr}}
 .consentimiento{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 4px;padding:10px 12px;background:#f8fafc;border-radius:8px}.consentimiento span{font-weight:600;font-size:14px}
+.paginas{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}.paginas .muted{margin-right:auto}

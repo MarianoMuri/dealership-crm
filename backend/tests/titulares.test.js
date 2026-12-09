@@ -49,8 +49,7 @@ describe('titulares', () => {
     expect((await get(sofia, '/api/titulares/buscar?q=pe')).status).toBe(400);
     expect((await get(sofia, '/api/titulares/buscar?q=')).status).toBe(400);
     expect(await Auditoria.count({ where: { accion: 'Búsqueda de titular' } })).toBe(4);
-    // No hay listado completo.
-    expect((await get(admin, '/api/titulares')).status).toBe(404);
+
   });
 
   test('cada cambio queda registrado con el dato anterior y el nuevo', async () => {
@@ -101,6 +100,26 @@ describe('titulares', () => {
     expect(ok.body.titulares.map((x) => [x.titular.nombre, x.rol, x.porcentaje])).toEqual([['Pérez, Juan Carlos', 'Comprador', 70], ['Díaz, María', 'Condómino', 30]]);
     expect((await get(admin, url)).body.titulares).toHaveLength(2);
     expect((await put(sofia, url, { titulares: [] })).status).toBe(404);
+  });
+
+  test('base de clientes: orden alfabético, buscador y lo que ve cada rol', async () => {
+    const z = (await post(lucas, '/api/titulares', datos({ nombre: 'Zapata, Ana', dni: '32555666', cuit: '27325556663', localidad: 'Punta Alta' }))).body.titular;
+    const p = (await post(lucas, '/api/titulares', datos())).body.titular;
+    await put(lucas, `/api/clientes/${cliente.id}/titulares`, { titulares: [{ titularId: p.id, rol: 'Comprador', porcentaje: 100, acceso: p.acceso }] });
+    const todos = await get(admin, '/api/titulares');
+    expect(todos.body.titulares.map((t) => t.nombre)).toEqual(['Pérez, Juan Carlos', 'Zapata, Ana']);
+    expect(todos.body.titulares[0]).toMatchObject({ dni: '28444555', celular: '291 455-1201', compras: 1 });
+    expect((await get(admin, '/api/titulares?q=punta')).body.titulares.map((t) => t.id)).toEqual([z.id]);
+    expect((await get(admin, '/api/titulares?q=32555')).body.titulares.map((t) => t.id)).toEqual([z.id]);
+    // El vendedor ve la lista (para saber si existe) pero los datos solo de los suyos.
+    const v = (await get(sofia, '/api/titulares')).body.titulares;
+    expect(v[0]).toEqual({ id: p.id, nombre: 'Pérez, Juan Carlos', tipo: 'Persona', localidad: 'Bahía Blanca', compras: 1, ultimaCompra: expect.any(String), propio: false });
+    const l = (await get(lucas, '/api/titulares')).body.titulares;
+    expect(l[0]).toMatchObject({ propio: true, dni: '28444555' });
+    expect(l[1].dni).toBeUndefined();
+    // La ficha muestra sus compras.
+    const f = await get(admin, `/api/titulares/${p.id}`);
+    expect(f.body.ventas).toEqual([expect.objectContaining({ clienteId: cliente.id, rol: 'Comprador', porcentaje: 100, vendedor: 'Lucas Gómez' })]);
   });
 
   test('para patentar hacen falta todos los datos (y el cónyuge si está casado)', async () => {
