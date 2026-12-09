@@ -72,6 +72,7 @@ router.patch('/:id', async (req, res) => {
   if (nombre !== undefined && String(nombre).trim().length >= 3) cambios.nombre = String(nombre).trim();
   if (!Object.keys(cambios).length) return res.json({ usuario: usuarioPublico(u) });
 
+  let paraReasignar = 0;
   try {
     await sequelize.transaction(async (transaction) => {
       const sacaDueno = u.rol === 'duenio' && u.activo && (cambios.activo === false || (cambios.rol && cambios.rol !== 'duenio'));
@@ -80,7 +81,12 @@ router.patch('/:id', async (req, res) => {
       }
       const antes = `${NOMBRE_ROL[u.rol]}${u.activo ? '' : ' (inactivo)'}`;
       await u.update(cambios, { transaction });
-      if (cambios.activo === false) await revocarSesiones(u.id, { transaction }); // se corta en el momento
+      if (cambios.activo === false) {
+        await revocarSesiones(u.id, { transaction }); // se corta en el momento
+        // Sus clientes abiertos quedan para que Recepción los reparta.
+        // eslint-disable-next-line global-require
+        paraReasignar = await require('../clientes/servicio').alDejarDeTrabajar(u, req.user, transaction);
+      }
       const accion = cambios.activo === false ? 'Usuario desactivado' : cambios.activo === true ? 'Usuario reactivado' : cambios.rol ? 'Rol cambiado' : 'Usuario editado';
       await Auditoria.create({
         usuario: req.user.nombre, area: 'Usuario', accion,
@@ -91,7 +97,7 @@ router.patch('/:id', async (req, res) => {
     if (err.status) return res.status(err.status).json({ error: err.message });
     throw err;
   }
-  res.json({ usuario: usuarioPublico(u) });
+  res.json({ usuario: usuarioPublico(u), paraReasignar });
 });
 
 /** Reenvía el link para elegir contraseña (por ejemplo, si venció la invitación). */

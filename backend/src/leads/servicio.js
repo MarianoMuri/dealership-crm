@@ -37,12 +37,18 @@ async function ingresarLead({ nombre, telefono, email, origen, consulta = {} }, 
 
   return sequelize.transaction(async (transaction) => {
     const existente = await Cliente.findOne({
-      where: { telefonoNormalizado, estado: ABIERTOS }, include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'] }], order: [['createdAt', 'DESC']], transaction,
+      where: { telefonoNormalizado, estado: ABIERTOS }, include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre', 'activo'] }], order: [['createdAt', 'DESC']], transaction,
     });
     if (existente) {
       await Evento.create({ clienteId: existente.id, tipo: 'SISTEMA', autor, detalle: `Nueva consulta (${origen})${resumen ? `: ${resumen}` : ''}.` }, { transaction });
       await existente.update({ consulta: { ...(existente.consulta || {}), ...k }, ...cambiosDeLeadNuevo(existente) }, { transaction }); // mismo tratamiento que un lead nuevo
-      await notificar(existente.vendedorId, 'Dato asignado', `${existente.nombre} volvió a consultar (${origen}): está otra vez en tus leads nuevos.`, existente.id, { transaction });
+      if (existente.vendedor && !existente.vendedor.activo) {
+        // Lo tenía alguien que dejó de trabajar: le avisa a Recepción para que se lo pase a otro.
+        const recepcion = await Usuario.findAll({ where: { rol: 'recepcion', activo: true }, attributes: ['id'], transaction });
+        for (const r of recepcion) await notificar(r.id, 'Para reasignar', `${existente.nombre} volvió a consultar (${origen}) y lo tenía ${existente.vendedor.nombre}, que ya no trabaja: pasáselo a otro.`, existente.id, { transaction });
+      } else {
+        await notificar(existente.vendedorId, 'Dato asignado', `${existente.nombre} volvió a consultar (${origen}): está otra vez en tus leads nuevos.`, existente.id, { transaction });
+      }
       await Auditoria.create({ usuario: autor, area: 'Lead', accion: 'Consulta repetida', detalle: `${existente.nombre} · ${origen}${k.leadId ? ` · lead ${k.leadId}` : ''} · sigue con ${existente.vendedor?.nombre || '—'}` }, { transaction });
       return { cliente: existente, nuevo: false };
     }
