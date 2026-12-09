@@ -1,4 +1,5 @@
 const { Op } = require('sequelize');
+const { notificar } = require('../notificaciones');
 const config = require('../config');
 const {
   sequelize, Cliente, Unidad, Usado, Foto, Evento, Auditoria, Usuario, MOTIVOS_NO_COMPRA,
@@ -115,6 +116,7 @@ async function derivar(cliente, { resumen, motivo }) {
       proximoSeguimientoIA: null,
     }, { transaction });
     await evento(cliente, `Derivado a ${v?.nombre || 'Gerencia (no hay vendedores activos)'} por el asistente (${motivo}). Resumen: ${resumen}`, transaction);
+    if (v) await notificar(v.id, 'Dato asignado', `El asistente te derivó a ${cliente.nombre}: hay que contactarlo.`, cliente.id, { transaction });
     await Auditoria.create({ usuario: 'Asistente', area: 'Asistente', accion: 'Cliente derivado', detalle: `${cliente.nombre} → ${v?.nombre || 'sin vendedor'} · puntaje ${cliente.puntaje ?? '—'}` }, { transaction });
     return v;
   });

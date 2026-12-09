@@ -1,4 +1,5 @@
 const { Op } = require('sequelize');
+const { notificar } = require('../notificaciones');
 const {
   sequelize, Peritaje, Foto, Cliente, Evento, Auditoria, Configuracion, VTV, CUBIERTAS,
 } = require('../db');
@@ -97,6 +98,7 @@ async function crear(r, actor) {
     const p = await Peritaje.create({ ...datos, clienteId: cliente?.id || null, peritadoPor: actor.nombre }, { transaction });
     if (cliente) {
       await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Se peritó su usado ${describir(p)}. Falta la cotización de Gerencia.` }, { transaction });
+      await notificar(cliente.vendedorId, 'Peritaje', `${actor.nombre} peritó el usado de ${cliente.nombre}: ${describir(p)}. Falta la cotización de Gerencia.`, cliente.id, { transaction });
     }
     await Auditoria.create({ usuario: actor.nombre, area: 'Peritaje', accion: 'Peritaje cargado', detalle: `${describir(p)} · ${p.km.toLocaleString('es-AR')} km${cliente ? ` · cliente ${cliente.nombre}` : ''} · ${p.arreglos.length} arreglo(s)` }, { transaction });
     return p;
@@ -207,6 +209,7 @@ async function cotizar(id, r, actor) {
     }, { transaction });
     if (p.clienteId) {
       await Evento.create({ clienteId: p.clienteId, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Gerencia ${antes == null ? 'cotizó' : 'recotizó'} la toma de su ${describir(p)}: ${pesos(toma)}.` }, { transaction });
+      await notificar(p.Cliente?.vendedorId, 'Peritaje', `Gerencia ${antes == null ? 'cotizó' : 'recotizó'} la toma del usado de ${p.Cliente?.nombre || 'tu cliente'} (${describir(p)}): ${pesos(toma)}.`, p.clienteId, { transaction });
     }
   });
   return ficha(p.id, actor);
@@ -222,6 +225,7 @@ async function noTomado(id, r, actor) {
     await p.update({ estado: 'No tomado', motivoNoTomado: motivo }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Peritaje', accion: 'Usado no tomado', detalle: `${describir(p)} · ${motivo}` }, { transaction });
     if (p.clienteId) await Evento.create({ clienteId: p.clienteId, tipo: 'SISTEMA', autor: actor.nombre, detalle: `No se toma su ${describir(p)}: ${motivo}.` }, { transaction });
+    if (p.Cliente && p.Cliente.vendedorId !== actor.id) await notificar(p.Cliente.vendedorId, 'Peritaje', `${actor.nombre} marcó que no se toma el usado de ${p.Cliente.nombre} (${describir(p)}): ${motivo}.`, p.clienteId, { transaction });
   });
   return ficha(p.id, actor);
 }

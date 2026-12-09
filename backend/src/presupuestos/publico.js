@@ -1,8 +1,9 @@
 const config = require('../config');
 const {
-  Presupuesto, Cliente, Usuario, Evento, Concesionaria, Notificacion, Foto,
+  Presupuesto, Cliente, Usuario, Evento, Concesionaria, Foto,
 } = require('../db');
 const { linkFirmado } = require('../stock/fotos');
+const { notificar } = require('../notificaciones');
 
 /** Una sola foto, la del frente (la primera que se cargó) de la primera unidad del stock (0km o usado). Si no hay, va el logo. */
 async function fotoPrincipal(p) {
@@ -95,7 +96,7 @@ async function registrarVista(token) {
   await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: 'Cliente', detalle: `El cliente abrió el presupuesto ${p.numero} ${vez}.` });
   if (c.vendedor) {
     const texto = `${c.nombre} vio el presupuesto ${p.numero}${vistas > 1 ? ` (vez ${vistas})` : ''}.`;
-    await Notificacion.create({ usuarioId: c.vendedor.id, tipo: 'Presupuesto visto', texto, clienteId: c.id });
+    await notificar(c.vendedor.id, 'Presupuesto visto', texto, c.id);
     if (c.vendedor.activo && c.vendedor.email) {
       // eslint-disable-next-line global-require
       require('../mail').enviarMail({
