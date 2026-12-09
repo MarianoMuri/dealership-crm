@@ -91,8 +91,8 @@ export default function Stock() {
   const opciones = useDatos('/api/stock/opciones');
   const { datos, error, cargando, recargar } = useDatos('/api/stock', { tipo: tipo === '0km' ? '0km' : 'usados', estado, q: busqueda });
   // 0km: Administración. Usados: el sector Usados da de alta desde un peritaje cotizado; el Excel (con valores de toma) es de Gerencia.
-  const daAlta = (tipo === '0km' && usuario.rol === 'admin') || (tipo === 'usado' && (usuario.rol === 'usados' || esJefe(usuario)));
-  const importa = (tipo === '0km' && usuario.rol === 'admin') || (tipo === 'usado' && esJefe(usuario));
+  const daAlta = esJefe(usuario) || (tipo === '0km' && usuario.rol === 'admin') || (tipo === 'usado' && usuario.rol === 'usados');
+  const importa = esJefe(usuario) || (tipo === '0km' && usuario.rol === 'admin');
   const verCosto = datos?.unidades?.some((u) => u.costo !== undefined);
   const cambiarTipo = (t) => { setTipo(t); setEstado(''); };
   const cerrar = (texto) => { setModal(null); avisar(texto); recargar(); };

@@ -67,7 +67,9 @@ describe('alta de 0km', () => {
   });
 
   test('solo Administración da de alta 0km', async () => {
-    for (const q of [usados, vendedor, caja, gerente]) expect((await post(q, '/api/stock/0km', km0())).status).toBe(403);
+    for (const q of [usados, vendedor, caja]) expect((await post(q, '/api/stock/0km', km0())).status).toBe(403);
+    // El Gerente y el Dueño tienen permiso para todo.
+    expect((await post(gerente, '/api/stock/0km', km0({ vin: '8AP359A1DTU999999' }))).status).toBe(201);
   });
 
   test('recepción en playa: con todo bien queda Disponible; con daños, Bloqueada y alerta', async () => {

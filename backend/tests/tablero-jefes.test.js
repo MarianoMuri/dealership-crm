@@ -55,6 +55,6 @@ describe('gerente y dueño atienden sus propios clientes', () => {
 
   test('cada uno carga su propio celular (sale en sus presupuestos)', async () => {
     expect((await patch(gerente, `/api/usuarios/${gerente.u.id}`, { telefono: '2914123456' })).status).toBe(200);
-    expect((await patch(gerente, `/api/usuarios/${gerente.u.id}`, { activo: false })).status).toBe(403);
+    expect((await patch(gerente, `/api/usuarios/${gerente.u.id}`, { activo: false })).status).toBe(400); // nadie se desactiva a sí mismo
   });
 });

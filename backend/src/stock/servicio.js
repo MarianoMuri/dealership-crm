@@ -100,7 +100,7 @@ async function crear0km(datos, actor, transaction) {
 }
 
 async function alta0km(r, actor) {
-  exigir(actor.rol === 'admin', 'El alta de 0km la hace Administración.');
+  exigir(actor.rol === 'admin' || esJefe(actor), 'El alta de 0km la hace Administración.');
   const { errores, datos } = validar0km(r, new Set());
   if (errores.length) throw new ErrorStock(errores[0], 400, { errores });
   return sequelize.transaction(async (transaction) => {
@@ -117,7 +117,7 @@ async function alta0km(r, actor) {
  */
 async function importar(tipo, filas, confirmar, actor) {
   // La carga de usados por Excel trae valores de toma: la hace Gerencia.
-  exigir(tipo === '0km' ? actor.rol === 'admin' : esJefe(actor), tipo === '0km' ? 'El alta de 0km la hace Administración.' : 'La carga de usados por Excel (con valores de toma) la hace Gerencia.');
+  exigir(tipo === '0km' ? actor.rol === 'admin' || esJefe(actor) : esJefe(actor), tipo === '0km' ? 'El alta de 0km la hace Administración.' : 'La carga de usados por Excel (con valores de toma) la hace Gerencia.');
   if (!Array.isArray(filas) || !filas.length) throw new ErrorStock('El archivo no tiene filas.');
   if (filas.length > MAX_IMPORT) throw new ErrorStock(`Máximo ${MAX_IMPORT} filas por archivo.`);
 
@@ -146,7 +146,7 @@ async function importar(tipo, filas, confirmar, actor) {
 
 /** Recepción en playa: recién ahí el 0km queda disponible para la venta. */
 async function recibir0km(id, r, actor) {
-  exigir(actor.rol === 'admin', 'La recepción de 0km la registra Administración.');
+  exigir(actor.rol === 'admin' || esJefe(actor), 'La recepción de 0km la registra Administración.');
   const u = await buscar('0km', id);
   if (u.estado !== 'Pendiente de recepción') throw new ErrorStock(`La unidad está "${u.estado}".`);
   const km = Number(r.km);
@@ -247,7 +247,7 @@ async function pasarAStock(u, actor, transaction) {
 
 /** Corrige a nombre de quién está y los km de un usado pendiente. Si ya tiene fotos, entra al stock. */
 async function ingresarUsado(id, r, actor) {
-  exigir(actor.rol === 'usados', 'El ingreso de usados lo registra el sector Usados.');
+  exigir(actor.rol === 'usados' || esJefe(actor), 'El ingreso de usados lo registra el sector Usados.');
   const u = await buscar('usado', id);
   if (u.estado !== 'Pendiente de ingreso') throw new ErrorStock(`El usado está "${u.estado}".`);
   if (!TITULAR_08.includes(r.titular08)) throw new ErrorStock('Indicá el estado del 08.');
@@ -437,7 +437,7 @@ async function agregarGasto(id, r, actor) {
 }
 
 async function venderUsado(id, r, actor) {
-  exigir(actor.rol === 'usados', 'La venta de usados la registra el sector Usados.');
+  exigir(actor.rol === 'usados' || esJefe(actor), 'La venta de usados la registra el sector Usados.');
   const u = await buscar('usado', id);
   if (u.estado !== 'En stock') throw new ErrorStock(`Solo se vende un usado "En stock". Este está "${u.estado}".`);
   const comprador = String(r.comprador || '').trim();

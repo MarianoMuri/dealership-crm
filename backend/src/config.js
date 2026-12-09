@@ -4,6 +4,8 @@ const config = {
   port: Number(process.env.PORT || 3000),
   databaseUrl: process.env.DATABASE_URL || '', // vacío = SQLite en memoria (solo desarrollo y tests)
   produccion: process.env.NODE_ENV === 'production',
+  // Administradores del sistema (mails separados por coma): son los únicos que crean, cambian o desactivan usuarios Dueño.
+  administradores: String(process.env.ADMINISTRADORES || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
   // URL del frontend: se usa para armar los links de invitación y para CORS
   appUrl: process.env.APP_URL || 'http://localhost:5173',
   corsOrigins: (process.env.CORS_ORIGINS || process.env.APP_URL || 'http://localhost:5173')

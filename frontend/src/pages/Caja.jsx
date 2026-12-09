@@ -235,10 +235,10 @@ export default function Caja() {
     <>
       <h2>Caja</h2>
       <p className="lead">Los pagos se registran solo acá. Cada pago genera recibo, queda en el historial y le llega al cliente por WhatsApp.</p>
-      {usuario.rol === 'caja' && <RegistrarPago avisar={avisar} />}
+      {(usuario.rol === 'caja' || jefe) && <RegistrarPago avisar={avisar} />}
       <Descuentos jefe={jefe} avisar={avisar} />
       <Financiaciones tramita={jefe || ['admin', 'caja'].includes(usuario.rol)} avisar={avisar} />
-      <Facturas puedeEmitir={['caja', 'admin'].includes(usuario.rol)} avisar={avisar} />
+      <Facturas puedeEmitir={jefe || ['caja', 'admin'].includes(usuario.rol)} avisar={avisar} />
     </>
   );
 }

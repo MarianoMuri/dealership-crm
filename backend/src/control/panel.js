@@ -94,7 +94,7 @@ async function porcentajeComision(transaction) {
 }
 
 async function cambiarPorcentaje(valor, actor) {
-  if (actor.rol !== 'duenio') throw new ErrorCaja('El porcentaje de comisión lo define el Dueño.', 403);
+  if (!['duenio', 'gerente'].includes(actor.rol)) throw new ErrorCaja('El porcentaje de comisión lo definen el Dueño o el Gerente.', 403);
   const v = Number(valor);
   if (!(v > 0 && v <= 10)) throw new ErrorCaja('Porcentaje inválido (entre 0,01 y 10).');
   return sequelize.transaction(async (transaction) => {

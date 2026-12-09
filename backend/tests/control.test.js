@@ -174,7 +174,7 @@ describe('comisiones', () => {
 
   test('el vendedor y el % quedan fijos al facturar: reasignar o cambiar el % no altera lo facturado', async () => {
     await ventaPagadaYFacturada();
-    expect((await put(gerente, '/api/comisiones/porcentaje', { porcentaje: 2 })).status).toBe(403);
+    expect((await put(lucas, '/api/comisiones/porcentaje', { porcentaje: 2 })).status).toBe(403);
     expect((await put(duenio, '/api/comisiones/porcentaje', { porcentaje: 1.5 })).body.porcentaje).toBe(1.5);
     await carla.update({ vendedorId: sofia.u.id });
     const g = (await get(duenio, `/api/comisiones?mes=${mesActual()}`)).body;

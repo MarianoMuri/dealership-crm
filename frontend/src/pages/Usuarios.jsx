@@ -35,6 +35,9 @@ export default function Usuarios() {
     <>
       <h2>Usuarios</h2>
       <p className="lead">Cada persona entra con su mail y su contraseña. Al desactivar a alguien, se le cortan todas las sesiones en el momento.</p>
+      <p className="muted">{datos.administrador ? 'Sos administrador del sistema: podés crear, cambiar y desactivar también a los usuarios Dueño.'
+        : usuario.rol === 'recepcion' ? 'Podés crear y desactivar vendedores.'
+          : 'Podés crear todos los roles menos Dueño. A los usuarios Dueño los maneja solo el administrador del sistema.'}</p>
       <div className="barra"><div className="der"><button type="button" className="btn" onClick={() => setNuevo(true)}>+ Nuevo usuario</button></div></div>
       {link && <div className="ok-box">Link de invitación (solo en desarrollo; en producción llega por mail): <a href={link}>{link}</a></div>}
       <ErrorMsg error={cambiar.error || reenviar.error} />

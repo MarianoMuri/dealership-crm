@@ -70,7 +70,7 @@ export default function Comisiones() {
                     { titulo: 'Comisión', num: true, render: (v) => pesos(v.comision) },
                   ]} />
               </div>
-              {usuario.rol === 'duenio' && (
+              {['duenio', 'gerente'].includes(usuario.rol) && (
                 <form className="card" onSubmit={(e) => { e.preventDefault(); cambiar.ejecutar(); }}>
                   <h3>Cambiar el porcentaje</h3>
                   <p className="sub">Solo el Dueño. Las facturas ya emitidas conservan el porcentaje con el que se hicieron.</p>

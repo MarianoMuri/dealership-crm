@@ -19,6 +19,8 @@ services:
           property: connectionString
       - key: JWT_SECRET
         generateValue: true
+      - key: ADMINISTRADORES
+        sync: false          # tu mail: el único que maneja usuarios con rol Dueño
       - key: APP_URL
         sync: false          # la URL pública, ej. https://crm.tudominio.com
       - key: EMPRESA_NOMBRE
