@@ -58,12 +58,12 @@ export default function NuevaOportunidad() {
   const [co, setCo] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const elegirPresupuesto = (t) => { setPresupuestar(t); if (t) presu.elegirTipo(t); };
-  // El usado que declara el cliente pasa a "Datos de la unidad actual" del presupuesto.
+  // Si declara usado, se abre "Datos de la unidad actual" (vacío: modelo y dominio los carga el vendedor).
   const { setSinUsado, setU } = presu;
   useEffect(() => {
     setSinUsado(f.tieneUsado !== true);
-    setU((u) => ({ ...u, modelo: f.usadoModelo, dominio: f.usadoPatente, permuta: f.tieneUsado === true }));
-  }, [f.tieneUsado, f.usadoModelo, f.usadoPatente, setSinUsado, setU]);
+    setU((u) => ({ ...u, permuta: f.tieneUsado === true }));
+  }, [f.tieneUsado, setSinUsado, setU]);
   // Apenas carga el celular, Recepción y los jefes ven si ya es cliente de alguien.
   const revisar = async () => {
     if (esVendedor || String(f.telefono).replace(/\D/g, '').length < 8) { setCo(null); return; }

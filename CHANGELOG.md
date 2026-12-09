@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Arreglado
+- Presupuesto: en "Datos de la unidad actual del cliente", el modelo y el dominio ya no vienen cargados con el usado declarado; los completa el vendedor.
 - "Crear oportunidad": al elegir presupuestar 0km, usado o plan de ahorro, los campos del presupuesto aparecen ahí mismo y se guardan junto con el cliente (antes se abrían recién después de guardar). El usado que declara el cliente pasa solo a "Datos de la unidad actual". En la demo, "Válido hasta" toma la fecha real (hoy + 7 días).
 - Próxima acción: por defecto queda "Realizar seguimiento" para el día siguiente a las 11 hs (hora argentina), tanto en el seguimiento como en la prueba de manejo. En la demo, las fechas rápidas ("Mañana a la mañana", "En 3 días", etc.) se calculan desde el día de hoy real.
 - Tests: en PostgreSQL la base se vacía con TRUNCATE entre tests en lugar de recrear todas las tablas. Antes, en GitHub, a veces se pasaba de 5 segundos y fallaban tests sin motivo; ahora la suite tarda unos 30 s en lugar de 90.
