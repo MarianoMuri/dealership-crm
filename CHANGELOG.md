@@ -10,6 +10,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Tests: en PostgreSQL la base se vacía con TRUNCATE entre tests en lugar de recrear todas las tablas. Antes, en GitHub, a veces se pasaba de 5 segundos y fallaban tests sin motivo; ahora la suite tarda unos 30 s en lugar de 90.
 
 ### Agregado
+- "No compró": link azul "Indicar Prueba de Manejo" (como en Tecnom) para registrar la prueba antes de cerrar el dato. No es obligatorio y no aparece si ya hay una prueba realizada.
 - Presupuesto por link, como en Tecnom, con un diseño moderno: al cliente le llega un link (por WhatsApp o mail) con el presupuesto y los datos de la concesionaria (logo, dirección, teléfono, web, condiciones generales), el vendedor con botón para escribirle, las unidades (sin precio de lista, sin "a pagar" ni tipo de operación: los números van en las condiciones comerciales) y las condiciones comerciales; arriba va una foto del frente de la unidad o, si no hay foto, el logo de la concesionaria; se puede imprimir o guardar en PDF y se ve bien en el celular. Cada vez que el cliente lo abre queda en el historial y al vendedor le llega el aviso en la campanita y por mail. Nueva sección "Concesionaria" (Dueño y Gerencia) para cargar esos datos, y celular del vendedor en Usuarios.
 - Fotos de los 0km: cualquier usuario las sube desde la ficha de la unidad; la primera (la del frente) sale en el presupuesto.
 - El presupuesto vale 48 hs: lo pone el sistema y el vendedor no lo puede cambiar (antes 7 días).
