@@ -356,10 +356,10 @@ function HojaPreventa({ p, titulares, cliente, onCerrar }) {
       {(p.observaciones || p.notas?.length > 0) && (
         <>
           <h5>Observaciones</h5>
-          <table className="hp-t"><tbody>
-            {p.observaciones && fila(p.autor, p.observaciones)}
-            {(p.notas || []).map((x) => <tr key={x.fecha}><th>{x.autor} ({x.rol}) · {fechaHora(x.fecha)}</th><td>{x.texto}</td></tr>)}
-          </tbody></table>
+          <div className="hp-notas">
+            {p.observaciones && <div><span>{p.autor} · al cargarla</span>{p.observaciones}</div>}
+            {(p.notas || []).map((x) => <div key={x.fecha}><span>{x.autor} ({x.rol}) · {fechaHora(x.fecha)}</span>{x.texto}</div>)}
+          </div>
         </>
       )}
       </div>
