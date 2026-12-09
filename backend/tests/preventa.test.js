@@ -54,7 +54,7 @@ describe('preventa', () => {
     expect(p.preventa.usadoEntregado).toMatchObject({ dominio: 'AB123CD', copiaTitulo: true });
     expect(p.preventa.financiacion).toMatchObject({ entidad: 'Banco Ejemplo', cuotas: 24, prenda: true });
     expect(p.titulares[0].titular.nombre).toBe('Pérez, Juan Carlos');
-    expect(p.preventa.firmas).toHaveLength(7);
+    expect(p.preventa.firmas).toEqual([expect.objectContaining({ sector: 'Gerencia', usuario: null })]);
     const ev = await Evento.findAll({ where: { clienteId: cliente.id } });
     expect(ev.map((e) => e.detalle)).toEqual(expect.arrayContaining([expect.stringMatching(/^Preventa PV-\d+ cargada: Chevrolet Tracker Premier · precio \$40\.000\.000\.$/)]));
   });
@@ -70,27 +70,30 @@ describe('preventa', () => {
     expect(cliente.estado).toBe('En seguimiento'); // no quedó nada a medias
   });
 
-  test('cada sector firma lo suyo; si se corrige, las firmas se borran', async () => {
+  test('la firma solo Gerencia (gerente o dueño); si se corrige, la firma se borra', async () => {
     await vender(hoja());
     const url = `/api/clientes/${cliente.id}/preventa/firmas`;
-    expect((await post(lucas, url, { sector: 'Gte. Ventas' })).status).toBe(403);
-    expect((await post(caja, url, { sector: 'Gte. Ventas' })).status).toBe(403);
-    expect((await post(gerente, url, { sector: 'Gte. Ventas' })).status).toBe(200);
-    expect((await post(gerente, url, { sector: 'Gte. Ventas' })).status).toBe(409);
-    expect((await post(caja, url, { sector: 'Tesorería' })).status).toBe(200);
-    const r = await post(duenio, url, { sector: 'Gte. General' });
-    const f = Object.fromEntries(r.body.preventa.firmas.map((x) => [x.sector, x.usuario]));
-    expect(f).toMatchObject({ 'Gte. Ventas': 'Marcelo Ríos', Tesorería: 'Carla Caja', 'Gte. General': 'Dueño', Gestoría: null });
-    // Lo que puede firmar Administración.
-    const vistaAdmin = (await get(admin, `/api/clientes/${cliente.id}/preventa`)).body.preventa.firmas.filter((x) => x.puedeFirmar).map((x) => x.sector);
-    expect(vistaAdmin).toEqual(['Sec. Comercial', 'Gestoría', 'Repuestos', 'Gte. Administrativo']);
-    // Corrección: se borran las firmas.
+    for (const q of [lucas, caja, admin]) expect((await post(q, url, {})).status).toBe(403);
+    const vistaAdmin = (await get(admin, `/api/clientes/${cliente.id}/preventa`)).body.preventa.firmas;
+    expect(vistaAdmin).toEqual([expect.objectContaining({ sector: 'Gerencia', puedeFirmar: false })]);
+    expect((await get(duenio, `/api/clientes/${cliente.id}/preventa`)).body.preventa.firmas[0].puedeFirmar).toBe(true);
+    const r = await post(gerente, url, {});
+    expect(r.status).toBe(200);
+    expect(r.body.preventa.firmas).toEqual([expect.objectContaining({ sector: 'Gerencia', usuario: 'Marcelo Ríos', puedeFirmar: false })]);
+    expect((await post(duenio, url, {})).status).toBe(409);
+    // Corrección: se borra la firma.
     const c = await put(lucas, `/api/clientes/${cliente.id}/preventa`, hoja({ precioVenta: 39000000, pagos: { contadoInmediato: 9000000, contadoAlRetirar: 5000000, usado: 10000000, financiacion: 15000000, financiacionTipo: 'Prendario' } }));
     expect(c.status).toBe(200);
     expect(c.body.preventa.precioVenta).toBe(39000000);
-    expect(c.body.preventa.firmas.every((x) => x.usuario === null)).toBe(true);
+    expect(c.body.preventa.firmas[0].usuario).toBeNull();
+    // El dueño también puede firmar.
+    expect((await post(duenio, url, {})).body.preventa.firmas[0].usuario).toBe('Dueño');
     const ev = await Evento.findAll({ where: { clienteId: cliente.id } });
-    expect(ev.map((e) => e.detalle)).toEqual(expect.arrayContaining([expect.stringMatching(/corregida: se borraron 3 firma\(s\), hay que volver a firmar/)]));
+    expect(ev.map((e) => e.detalle)).toEqual(expect.arrayContaining([
+      expect.stringMatching(/corregida: se borró la firma de Gerencia, hay que volver a firmar/),
+      expect.stringMatching(/firmada por Marcelo Ríos \(Gerencia\)/),
+      expect.stringMatching(/firmada por Dueño \(Dueño\)/),
+    ]));
   });
 
   test('otro vendedor no la ve ni la toca', async () => {

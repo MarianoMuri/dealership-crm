@@ -7,8 +7,8 @@ import { Campo, ErrorMsg, Modal, Pill } from './ui';
 
 /**
  * Hoja de preventa: lo mismo que la hoja en papel (unidad, precio y forma de pago, usado que entrega, vendedores
- * y comisión, gastos, quién patenta, financiación). Se carga en "Vendido"; en la ficha se corrige, se firma por
- * sector y se imprime.
+ * y comisión, gastos, quién patenta, financiación). Se carga en "Vendido"; en la ficha se corrige, la firma
+ * Gerencia (el gerente o el dueño) y se imprime.
  */
 const n = (v) => (v === '' || v === null || v === undefined ? 0 : Number(v));
 const vacio = (v) => (v === null || v === undefined ? '' : String(v));
@@ -170,7 +170,7 @@ function EditarPreventa({ cliente, previa, onCerrar, onListo }) {
   return (
     <Modal titulo={`Corregir preventa ${previa.numero}`} onCerrar={onCerrar} ancho={980}>
       <form onSubmit={(e) => { e.preventDefault(); guardar.ejecutar(); }}>
-        {firmadas > 0 && <div className="lock">Ya tiene {firmadas} firma(s). Si la corregís, las firmas se borran y cada sector tiene que volver a firmar.</div>}
+        {firmadas > 0 && <div className="lock">Ya está firmada por Gerencia. Si la corregís, la firma se borra y el gerente o el dueño tienen que volver a firmar.</div>}
         <CamposPreventa valor={v} onCambio={setV} />
         <ErrorMsg error={guardar.error} />
         <div className="acciones"><button className="btn" disabled={guardar.enviando}>Guardar preventa</button></div>
@@ -264,7 +264,7 @@ function HojaPreventa({ p, titulares, cliente, onCerrar }) {
       </div>
       <div className="hp-firmas">
         {p.firmas.map((x) => (
-          <div key={x.sector}><span className="hp-linea">{x.usuario ? `✔ ${x.usuario}` : ''}</span>{x.sector}</div>
+          <div key={x.sector}><span className="hp-linea">{x.usuario ? `✔ ${x.usuario}` : ''}</span>Firma {x.sector}</div>
         ))}
       </div>
     </div>
@@ -278,13 +278,13 @@ function HojaPreventa({ p, titulares, cliente, onCerrar }) {
   );
 }
 
-/** En la ficha: resumen, firmas por sector, corregir e imprimir. */
+/** En la ficha: resumen, firma de Gerencia, corregir e imprimir. */
 export function SeccionPreventa({ cliente, puedeEditar, version, avisar }) {
   const { datos, recargar } = useDatos(`/api/clientes/${cliente.id}/preventa`, { v: version });
   const [modal, setModal] = useState(null);
   const firmar = useAccion(async (sector) => {
     await api(`/api/clientes/${cliente.id}/preventa/firmas`, { method: 'POST', body: { sector } });
-    avisar?.(`Firmaste "${sector}".`);
+    avisar?.('Preventa firmada.');
     recargar();
   });
   const p = datos?.preventa;
@@ -292,7 +292,7 @@ export function SeccionPreventa({ cliente, puedeEditar, version, avisar }) {
   const firmadas = p.firmas.filter((f) => f.usuario).length;
   return (
     <div className="card">
-      <h3>Preventa {p.numero} <Pill clase={firmadas === p.firmas.length ? 'p-ok' : 'p-warn'}>{firmadas}/{p.firmas.length} firmas</Pill></h3>
+      <h3>Preventa {p.numero} <Pill clase={firmadas ? 'p-ok' : 'p-warn'}>{firmadas ? 'Firmada' : 'Falta la firma del gerente'}</Pill></h3>
       <dl className="dl">
         <dt>Unidad</dt><dd>{p.unidad.marca} {p.unidad.modelo}{p.unidad.color1 ? ` · ${p.unidad.color1}` : ''}</dd>
         <dt>Precio de venta</dt><dd><b>{pesos(p.precioVenta)}</b></dd>
@@ -302,11 +302,11 @@ export function SeccionPreventa({ cliente, puedeEditar, version, avisar }) {
         <dt>Gastos</dt><dd>{pesos(p.totalGastos)} · patenta {p.patenta === 'Cliente' ? 'el cliente' : 'la concesionaria'}</dd>
         {p.financiacion && <><dt>Financiación</dt><dd>{p.financiacion.entidad}{p.financiacion.cuotas ? ` · ${p.financiacion.cuotas} cuotas` : ''}</dd></>}
       </dl>
-      <h4 className="sub-tit">Firmas</h4>
+      <h4 className="sub-tit">Firma</h4>
       <div className="pv-firmas">
         {p.firmas.map((f) => (
           <div key={f.sector} className={`pv-firma ${f.usuario ? 'firmada' : ''}`}>
-            <span className="pv-sector">{f.sector}</span>
+            <span className="pv-sector">{f.sector} (gerente o dueño)</span>
             {f.usuario ? <span>✔ {f.usuario}<small>{fechaHora(f.fecha)}</small></span>
               : f.puedeFirmar ? <button type="button" className="btn sm" disabled={firmar.enviando} onClick={() => firmar.ejecutar(f.sector)}>Firmar</button>
                 : <span className="muted">Pendiente</span>}
@@ -319,7 +319,7 @@ export function SeccionPreventa({ cliente, puedeEditar, version, avisar }) {
         {puedeEditar && <button type="button" className="btn sm ghost" onClick={() => setModal('editar')}>Corregir preventa</button>}
       </div>
       {modal === 'hoja' && <HojaPreventa p={p} titulares={datos.titulares || []} cliente={cliente} onCerrar={() => setModal(null)} />}
-      {modal === 'editar' && <EditarPreventa cliente={cliente} previa={p} onCerrar={() => setModal(null)} onListo={() => { setModal(null); avisar?.('Preventa corregida. Las firmas se reinician.'); recargar(); }} />}
+      {modal === 'editar' && <EditarPreventa cliente={cliente} previa={p} onCerrar={() => setModal(null)} onListo={() => { setModal(null); avisar?.('Preventa corregida. Si estaba firmada, Gerencia tiene que volver a firmar.'); recargar(); }} />}
     </div>
   );
 }

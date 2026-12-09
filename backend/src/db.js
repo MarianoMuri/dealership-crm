@@ -517,7 +517,8 @@ Titular.hasMany(TitularVenta, { foreignKey: { name: 'titularId', allowNull: fals
 TitularVenta.belongsTo(Titular, { foreignKey: 'titularId' });
 
 // ---------- Preventa (la hoja de preventa: unidad, forma de pago, usado, vendedores, gastos, financiación) ----------
-const SECTORES_PREVENTA = ['Sec. Comercial', 'Gestoría', 'Tesorería', 'Repuestos', 'Gte. Ventas', 'Gte. Administrativo', 'Gte. General'];
+// La preventa la firma solo Gerencia (el gerente o el dueño).
+const SECTORES_PREVENTA = ['Gerencia'];
 const Preventa = sequelize.define('Preventa', {
   fecha: { type: DataTypes.DATEONLY, allowNull: false },
   unidad: { type: DataTypes.JSON, allowNull: false }, // { interno, marca, modelo, anio, color1, color2, color3, dominio, nroPosicion }
