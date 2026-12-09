@@ -699,8 +699,8 @@ function abrirVenta(id){const c=cli(id);detModo=null;
  ventaTit=(c.titulares||[]).map(x=>({...x}));titForm=null;titRes=null;dibujarTit();pvTot();
 }
 // ---------- Preventa: la hoja de preventa (unidad, forma de pago, usado, vendedores, gastos, financiación) ----------
-// Se carga en "Vendido"; en la ficha se corrige, la firma Gerencia (gerente o dueño) y se imprime. Si se corrige, se borra la firma.
-const SECTORES_PV=[['Gerencia',['gerente','duenio']]];
+// Se carga en "Vendido"; en la ficha se corrige, la firma el gerente (o el dueño) y se imprime. Si se corrige, se borra la firma.
+const SECTORES_PV=[['Gerente',['gerente','duenio']]];
 const GASTOS_PV=[['flete','Flete'],['formularios','Formularios'],['patentamiento','Gastos de patentamiento'],['cedula','Cédula azul'],['credito','Otorgamiento de crédito'],['sellado','Sellado'],['prenda','Confección de prenda'],['envio','Gastos de envío']];
 const pvN=id=>+($('#'+id)?.value||0);
 function pvCuerpo(v,c){v=v||{unidad:{},pagos:{},usado:{},gastos:{},fin:{},vend:[{n:c.vendedor,com:''},{n:'',com:''}]};
@@ -751,19 +751,19 @@ function seccionPvDemo(c){const p=c.preventa;if(!p)return '';const r=role(),firm
    <span style="color:var(--muted)">${[['ci','contado'],['cr','al retirar'],['usado','usado'],['fin','financiación']].filter(([k])=>p.pagos[k]>0).map(([k,l])=>l+' '+money(p.pagos[k])).join(' · ')}
    ${p.usado?`<br>Usado que entrega: ${esc(p.usado.marca)} ${esc(p.usado.modelo)} · ${esc(p.usado.dominio)}`:''}<br>Vendedores: ${p.vend.map(x=>esc(x.n)).join(' y ')} · Gastos ${money(pvTotG(p))} · patenta ${p.patenta==='Cliente'?'el cliente':'la concesionaria'}${p.fin?`<br>Financiación: ${esc(p.fin.entidad)}${p.fin.cuotas?' · '+esc(p.fin.cuotas)+' cuotas':''}`:''}</span></div>
   <div style="display:grid;grid-template-columns:minmax(0,240px);gap:6px;margin:8px 0">${SECTORES_PV.map(([s,roles])=>{const f=p.firmas[s];
-   return `<div style="border:1px ${f?'solid #86c79a;background:#f0faf2':'dashed var(--line)'};border-radius:6px;padding:6px 8px;font-size:12px"><b style="font-size:11px;text-transform:uppercase;color:var(--muted)">${s} (gerente o dueño)</b><br>${f?`✔ ${esc(f.quien)}`:roles.includes(r)?`<button class="btn sm" style="margin-top:4px" onclick="firmarPv('${c.id}','${s}')">Firmar</button>`:'<span style="color:var(--muted)">Pendiente</span>'}</div>`;}).join('')}</div>
+   return `<div style="border:1px ${f?'solid #86c79a;background:#f0faf2':'dashed var(--line)'};border-radius:6px;padding:6px 8px;font-size:12px"><b style="font-size:11px;text-transform:uppercase;color:var(--muted)">Firma del ${s.toLowerCase()}</b><br>${f?`✔ Firmó ${esc(f.quien)}`:roles.includes(r)?`<button class="btn sm" style="margin-top:4px" onclick="firmarPv('${c.id}','${s}')">Firmar</button>`:'<span style="color:var(--muted)">Pendiente</span>'}</div>`;}).join('')}</div>
   <button class="btn sm ghost" onclick="hojaPv('${c.id}')">🖨 Ver e imprimir hoja</button> ${edita?`<button class="btn sm ghost" onclick="corregirPv('${c.id}')">Corregir preventa</button>`:''}`;}
 function refrescarFicha(c){const enPerfil=$('#modal').innerHTML.includes('Perfil del cliente');render();if(enPerfil)verCliCal(c.id);}
 function firmarPv(id,s){const c=cli(id),p=c.preventa;if(p.firmas[s]){toast('Ya está firmado.');return;}
- p.firmas[s]={quien:quienSoy(),fecha:'13/11/2026 22:00'};evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${p.numero} firmada por ${quienSoy()} (${role()==='duenio'?'Dueño':'Gerencia'}).`,quien:quienSoy()});audit('Preventa','Firma',c.nombre+' · '+s);
+ p.firmas[s]={quien:quienSoy(),fecha:'13/11/2026 22:00'};evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${p.numero} firmada por ${quienSoy()} (${role()==='duenio'?'dueño':'gerente'}).`,quien:quienSoy()});audit('Preventa','Firma',c.nombre+' · '+s);
  toast('Preventa firmada.');refrescarFicha(c);}
 function corregirPv(id){const c=cli(id),p=c.preventa,n=Object.keys(p.firmas).length;
  $('#modal').innerHTML=`<div class="ov" onclick="if(event.target===this)cerrarModal()"><div class="md" style="max-width:900px"><div class="hd">Corregir preventa ${p.numero}<span style="cursor:pointer" onclick="cerrarModal()">✕</span></div>
-  ${n?`<div class="bx" style="background:#fdf0d5">Ya está firmada por Gerencia. Si la corregís, la firma se borra y el gerente o el dueño tienen que volver a firmar.</div>`:''}
+  ${n?`<div class="bx" style="background:#fdf0d5">Ya está firmada. Si la corregís, la firma se borra y el gerente (o el dueño) tiene que volver a firmar.</div>`:''}
   <div class="bx">${pvCuerpo(p,c)}</div><div class="ft"><button class="btn" style="margin:0" onclick="guardarPv('${c.id}')">Guardar preventa</button></div></div></div>`;pvTot();}
 function guardarPv(id){const c=cli(id),p=c.preventa,v=leerPv(c);if(!v)return;const n=Object.keys(p.firmas).length;
- c.preventa={...p,...v,firmas:{}};evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${p.numero} corregida${n?': se borró la firma de Gerencia, hay que volver a firmar':''}.`,quien:quienSoy()});audit('Preventa','Preventa corregida',c.nombre);
- cerrarModal();toast('Preventa corregida.'+(n?' Gerencia tiene que volver a firmar.':''));refrescarFicha(c);}
+ c.preventa={...p,...v,firmas:{}};evs(c).push({fecha:'13/11/2026 22:00',desc:`Preventa ${p.numero} corregida${n?': se borró la firma del gerente, hay que volver a firmar':''}.`,quien:quienSoy()});audit('Preventa','Preventa corregida',c.nombre);
+ cerrarModal();toast('Preventa corregida.'+(n?' El gerente tiene que volver a firmar.':''));refrescarFicha(c);}
 function hojaPv(id){const c=cli(id),p=c.preventa,w=window.open('','_blank');if(!w)return;
  const f=(l,v)=>`<tr><th>${l}</th><td>${v||'—'}</td></tr>`,t=(h,rows)=>`<h5>${h}</h5><table>${rows}</table>`,fd=d=>d?d.split('-').reverse().join('/'):'';
  const tits=(c.titulares||[]).map(x=>{const ti=titDe(x.id);return t(`${x.rol} (${x.pct} %)`,f('Nombre','<b>'+esc(ti.nombre)+'</b>')+f('Documento',esc(docTit(ti)))+f('Domicilio',esc(`${ti.calle} ${ti.numero}, ${ti.localidad}, CP ${ti.cp}, ${ti.provincia}`))+f('IVA / estado civil',esc(ti.iva+' · '+ti.civil))+(ti.conyuge?f('Cónyuge',esc(ti.conyuge)):'')+f('Contacto',esc([ti.celular,ti.email].filter(Boolean).join(' · '))));}).join('');
@@ -782,7 +782,7 @@ function hojaPv(id){const c=cli(id),p=c.preventa,w=window.open('','_blank');if(!
   ${t('Gastos',GASTOS_PV.map(([k,l])=>f(k==='cedula'?`${l} (${p.gastos.cant||0})`:l,money(p.gastos[k]))).join('')+f('Total gastos','<b>'+money(pvTotG(p))+'</b>')+f('Patenta',p.patenta)+f('Hoja de ruta',p.hojaRuta?'Sí':'No'))}
   ${p.fin?t('Financiación',f('Entidad',esc(p.fin.entidad))+f('Capital / plazo / cuotas',[money(p.fin.capital),esc(p.fin.plazo),p.fin.cuotas&&esc(p.fin.cuotas)+' cuotas'].filter(Boolean).join(' · '))+f('Tasa / % interés',esc([p.fin.tasa,p.fin.interes&&p.fin.interes+' %'].filter(Boolean).join(' · ')))+f('Prenda',p.fin.prenda?'Sí':'No')+f('1ª cuota / 1º vencimiento',[money(p.fin.c1),fd(p.fin.v1)].filter(Boolean).join(' · '))):''}
   ${p.obs?t('Observaciones',`<tr><td>${esc(p.obs)}</td></tr>`):''}</div>
-  <div class="firmas">${SECTORES_PV.map(([s])=>`<div><span>${p.firmas[s]?'✔ '+esc(p.firmas[s].quien):''}</span>Firma ${s}</div>`).join('')}</div></body></html>`);w.document.close();}
+  <div class="firmas">${SECTORES_PV.map(([s])=>`<div><span>${p.firmas[s]?'✔ '+esc(p.firmas[s].quien):''}</span>Firma del ${s.toLowerCase()}</div>`).join('')}</div></body></html>`);w.document.close();}
 // ---------- Titulares: se cargan una vez y se reusan (se buscan por DNI, CUIT/CUIL o apellido; no se duplican) ----------
 let ventaTit=[],titForm=null,titRes=null,baseQ='';
 function verTitDemo(id){const t=titDe(id);const cs=S.clientes.filter(c=>(c.titulares||[]).some(x=>x.id===id));

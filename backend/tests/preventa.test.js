@@ -54,7 +54,7 @@ describe('preventa', () => {
     expect(p.preventa.usadoEntregado).toMatchObject({ dominio: 'AB123CD', copiaTitulo: true });
     expect(p.preventa.financiacion).toMatchObject({ entidad: 'Banco Ejemplo', cuotas: 24, prenda: true });
     expect(p.titulares[0].titular.nombre).toBe('Pérez, Juan Carlos');
-    expect(p.preventa.firmas).toEqual([expect.objectContaining({ sector: 'Gerencia', usuario: null })]);
+    expect(p.preventa.firmas).toEqual([expect.objectContaining({ sector: 'Gerente', usuario: null })]);
     const ev = await Evento.findAll({ where: { clienteId: cliente.id } });
     expect(ev.map((e) => e.detalle)).toEqual(expect.arrayContaining([expect.stringMatching(/^Preventa PV-\d+ cargada: Chevrolet Tracker Premier · precio \$40\.000\.000\.$/)]));
   });
@@ -70,16 +70,16 @@ describe('preventa', () => {
     expect(cliente.estado).toBe('En seguimiento'); // no quedó nada a medias
   });
 
-  test('la firma solo Gerencia (gerente o dueño); si se corrige, la firma se borra', async () => {
+  test('la firma solo el gerente (o el dueño); si se corrige, la firma se borra', async () => {
     await vender(hoja());
     const url = `/api/clientes/${cliente.id}/preventa/firmas`;
     for (const q of [lucas, caja, admin]) expect((await post(q, url, {})).status).toBe(403);
     const vistaAdmin = (await get(admin, `/api/clientes/${cliente.id}/preventa`)).body.preventa.firmas;
-    expect(vistaAdmin).toEqual([expect.objectContaining({ sector: 'Gerencia', puedeFirmar: false })]);
+    expect(vistaAdmin).toEqual([expect.objectContaining({ sector: 'Gerente', puedeFirmar: false })]);
     expect((await get(duenio, `/api/clientes/${cliente.id}/preventa`)).body.preventa.firmas[0].puedeFirmar).toBe(true);
     const r = await post(gerente, url, {});
     expect(r.status).toBe(200);
-    expect(r.body.preventa.firmas).toEqual([expect.objectContaining({ sector: 'Gerencia', usuario: 'Marcelo Ríos', puedeFirmar: false })]);
+    expect(r.body.preventa.firmas).toEqual([expect.objectContaining({ sector: 'Gerente', usuario: 'Marcelo Ríos', puedeFirmar: false })]);
     expect((await post(duenio, url, {})).status).toBe(409);
     // Corrección: se borra la firma.
     const c = await put(lucas, `/api/clientes/${cliente.id}/preventa`, hoja({ precioVenta: 39000000, pagos: { contadoInmediato: 9000000, contadoAlRetirar: 5000000, usado: 10000000, financiacion: 15000000, financiacionTipo: 'Prendario' } }));
@@ -90,9 +90,9 @@ describe('preventa', () => {
     expect((await post(duenio, url, {})).body.preventa.firmas[0].usuario).toBe('Dueño');
     const ev = await Evento.findAll({ where: { clienteId: cliente.id } });
     expect(ev.map((e) => e.detalle)).toEqual(expect.arrayContaining([
-      expect.stringMatching(/corregida: se borró la firma de Gerencia, hay que volver a firmar/),
-      expect.stringMatching(/firmada por Marcelo Ríos \(Gerencia\)/),
-      expect.stringMatching(/firmada por Dueño \(Dueño\)/),
+      expect.stringMatching(/corregida: se borró la firma del gerente, hay que volver a firmar/),
+      expect.stringMatching(/firmada por Marcelo Ríos \(gerente\)/),
+      expect.stringMatching(/firmada por Dueño \(dueño\)/),
     ]));
   });
 

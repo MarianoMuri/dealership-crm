@@ -4,15 +4,15 @@ const {
 
 /**
  * Preventa: la hoja de preventa con todo lo de la operación (unidad, precio y forma de pago, usado que entrega,
- * vendedores y comisión, gastos, financiación). La carga el vendedor al marcar "Vendido" y la firma Gerencia
- * (el gerente o el dueño) en el sistema. Si cambia después de firmada, la firma se borra y hay que volver a firmar.
+ * vendedores y comisión, gastos, financiación). La carga el vendedor al marcar "Vendido" y la firma el gerente
+ * (o el dueño) en el sistema. Si cambia después de firmada, la firma se borra y hay que volver a firmar.
  */
 class ErrorPreventa extends Error {
   constructor(mensaje, status = 400) { super(mensaje); this.status = status; }
 }
 
 /** Quién firma: solo Gerencia (el gerente o el dueño). */
-const FIRMAN = { Gerencia: ['gerente', 'duenio'] };
+const FIRMAN = { Gerente: ['gerente', 'duenio'] };
 const EDITAN = ['vendedor', 'admin', 'gerente', 'duenio'];
 
 const txt = (v, max = 80) => (String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max) || null);
@@ -131,7 +131,7 @@ async function guardar(cliente, datos, actor, transaction) {
     const firmas = await PreventaFirma.count({ where: { preventaId: actual.id }, transaction });
     await actual.update({ ...d, autor: actor.nombre }, { transaction });
     if (firmas) await PreventaFirma.destroy({ where: { preventaId: actual.id }, transaction });
-    await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Preventa PV-${String(actual.id).padStart(6, '0')} corregida${firmas ? ': se borró la firma de Gerencia, hay que volver a firmar' : ''}.` }, { transaction });
+    await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Preventa PV-${String(actual.id).padStart(6, '0')} corregida${firmas ? ': se borró la firma del gerente, hay que volver a firmar' : ''}.` }, { transaction });
     p = actual;
   } else {
     p = await Preventa.create({ ...d, clienteId: cliente.id, autor: actor.nombre }, { transaction });
@@ -149,7 +149,7 @@ async function ver(cliente, actor) {
 }
 
 async function firmar(cliente, sector, actor) {
-  sector = sector || 'Gerencia'; // eslint-disable-line no-param-reassign
+  sector = sector || 'Gerente'; // eslint-disable-line no-param-reassign
   if (!SECTORES_PREVENTA.includes(sector)) throw new ErrorPreventa('Sector inválido.');
   if (!(FIRMAN[sector] || []).includes(actor.rol)) throw new ErrorPreventa('La preventa la firma solo el gerente o el dueño.', 403);
   const p = await Preventa.findOne({ where: { clienteId: cliente.id } });
@@ -157,7 +157,7 @@ async function firmar(cliente, sector, actor) {
   await sequelize.transaction(async (transaction) => {
     if (await PreventaFirma.findOne({ where: { preventaId: p.id, sector }, transaction })) throw new ErrorPreventa('La preventa ya está firmada.', 409);
     await PreventaFirma.create({ preventaId: p.id, sector, usuario: actor.nombre }, { transaction });
-    await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Preventa PV-${String(p.id).padStart(6, '0')} firmada por ${actor.nombre} (${actor.rol === 'duenio' ? 'Dueño' : 'Gerencia'}).` }, { transaction });
+    await Evento.create({ clienteId: cliente.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Preventa PV-${String(p.id).padStart(6, '0')} firmada por ${actor.nombre} (${actor.rol === 'duenio' ? 'dueño' : 'gerente'}).` }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Preventa', accion: 'Firma', detalle: `${cliente.nombre} · ${sector}` }, { transaction });
   });
   return ver(cliente, actor);
