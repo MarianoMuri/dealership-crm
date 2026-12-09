@@ -36,7 +36,7 @@ afterAll(() => sequelize.close());
 
 describe('sin mensaje de bienvenida', () => {
   test('al cargar un cliente no se le manda ningún WhatsApp', async () => {
-    const r = await post(recepcion, '/api/clientes', { nombre: 'Carla Medina', telefono: '291 412-0045', origen: 'Salón', tieneUsado: false });
+    const r = await post(recepcion, '/api/clientes', { nombre: 'Carla Medina', telefono: '2914120045', origen: 'Salón', tieneUsado: false });
     expect(r.status).toBe(201);
     expect(await MensajeWA.count()).toBe(0);
   });
@@ -46,7 +46,7 @@ describe('encuesta postventa', () => {
   let carla;
   /** Venta completa de un 0km hasta la entrega. */
   async function ventaEntregada() {
-    carla = await Cliente.create({ nombre: 'Carla Medina', telefono: '291 412-0045', telefonoNormalizado: '5492914120045', vendedorId: lucas.u.id, estado: 'Venta informada', tieneUsado: false });
+    carla = await Cliente.create({ nombre: 'Carla Medina', telefono: '2914120045', telefonoNormalizado: '5492914120045', vendedorId: lucas.u.id, estado: 'Venta informada', tieneUsado: false });
     const u = await Unidad.create({ vin: '8AP359A1DTU123458', motor: 'M1', modelo: 'Strada', version: 'Volcano', categoria: 'Utilitario', color: 'Negro', precio: 31800000, estado: 'Disponible' });
     await post(caja, '/api/pagos', { clienteId: carla.id, concepto: 'Seña', monto: 1800000, medio: 'Transferencia', unidadTipo: '0km', unidadId: u.id });
     await post(caja, '/api/pagos', { clienteId: carla.id, concepto: 'Saldo', monto: 30000000, medio: 'Transferencia' });

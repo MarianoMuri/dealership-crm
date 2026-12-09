@@ -48,7 +48,7 @@ export default function Usuarios() {
               </select>
             ) : ROLES[u.rol]) },
             { titulo: 'Celular', render: (u) => (['vendedor', 'gerente', 'duenio'].includes(u.rol) && (asigna.includes(u.rol) || u.id === usuario.id) ? (
-              <input defaultValue={u.telefono || ''} placeholder="291 412 3456" aria-label={`Celular de ${u.nombre}`} style={{ maxWidth: 150 }}
+              <input defaultValue={u.telefono || ''} placeholder="2915145142" inputMode="numeric" title="10 números, sin 0, sin 15 y sin espacios ni guiones" aria-label={`Celular de ${u.nombre}`} style={{ maxWidth: 150 }}
                 onBlur={(e) => { if (e.target.value.trim() !== (u.telefono || '')) cambiar.ejecutar(u, { telefono: e.target.value.trim() }, `Celular de ${u.nombre} guardado: sale en sus presupuestos.`); }} />
             ) : (u.telefono || <span className="muted">—</span>)) },
             { titulo: 'Estado', render: (u) => <Pill clase={u.activo ? 'p-ok' : 'p-bad'}>{u.activo ? 'Activo' : 'Inactivo'}</Pill> },

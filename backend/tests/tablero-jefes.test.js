@@ -24,14 +24,14 @@ describe('gerente y dueño atienden sus propios clientes', () => {
     const lista = (await get(recepcion, '/api/clientes/vendedores')).body.vendedores;
     expect(lista.map((v) => v.nombre)).toEqual(['Lucas Gómez', 'Dueño (Dueño)', 'Marcelo Ríos (Gerente)']);
     // El gerente carga un cliente y se lo queda.
-    const r = await post(gerente, '/api/clientes', { nombre: 'Ana Ruiz', telefono: '291 455-0001', origen: 'Salón', tieneUsado: false, vendedorId: gerente.u.id });
+    const r = await post(gerente, '/api/clientes', { nombre: 'Ana Ruiz', telefono: '2914550001', origen: 'Salón', tieneUsado: false, vendedorId: gerente.u.id });
     expect(r.status).toBe(201);
     const c = await Cliente.findByPk(r.body.cliente.id);
     expect(c.vendedorId).toBe(gerente.u.id);
     const ev = await Evento.findOne({ where: { clienteId: c.id } });
     expect(ev.detalle).toMatch(/Lo cargó Gerencia \(Marcelo Ríos\) y se asignó a Marcelo Ríos/);
     // Recepción le da uno al dueño.
-    const r2 = await post(recepcion, '/api/clientes', { nombre: 'Juan Paz', telefono: '291 455-0002', origen: 'Salón', tieneUsado: false });
+    const r2 = await post(recepcion, '/api/clientes', { nombre: 'Juan Paz', telefono: '2914550002', origen: 'Salón', tieneUsado: false });
     expect(r2.status).toBe(201);
     await Cliente.update({ vendedorId: lucas.u.id }, { where: { id: r2.body.cliente.id } });
     // Mi tablero: solo los suyos.
@@ -46,7 +46,7 @@ describe('gerente y dueño atienden sus propios clientes', () => {
   });
 
   test('se le puede reasignar un cliente al gerente; la asignación por turno sigue siendo solo entre vendedores', async () => {
-    const r = await post(recepcion, '/api/clientes', { nombre: 'Juan Paz', telefono: '291 455-0002', origen: 'Salón', tieneUsado: false });
+    const r = await post(recepcion, '/api/clientes', { nombre: 'Juan Paz', telefono: '2914550002', origen: 'Salón', tieneUsado: false });
     expect(r.body.cliente.vendedor.id).toBe(lucas.u.id);
     const p = await patch(duenio, `/api/clientes/${r.body.cliente.id}`, { vendedorId: gerente.u.id });
     expect(p.status).toBe(200);
@@ -54,7 +54,7 @@ describe('gerente y dueño atienden sus propios clientes', () => {
   });
 
   test('cada uno carga su propio celular (sale en sus presupuestos)', async () => {
-    expect((await patch(gerente, `/api/usuarios/${gerente.u.id}`, { telefono: '291 412 3456' })).status).toBe(200);
+    expect((await patch(gerente, `/api/usuarios/${gerente.u.id}`, { telefono: '2914123456' })).status).toBe(200);
     expect((await patch(gerente, `/api/usuarios/${gerente.u.id}`, { activo: false })).status).toBe(403);
   });
 });

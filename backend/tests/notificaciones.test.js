@@ -21,19 +21,19 @@ afterAll(() => sequelize.close());
 
 describe('avisos al vendedor (campanita)', () => {
   test('cuando le asignan un dato', async () => {
-    const r = await post(recepcion, '/api/clientes', { nombre: 'Pablo Fermanelli', telefono: '291 455-1201', origen: 'Salón', tieneUsado: false, vendedorId: lucas.u.id });
+    const r = await post(recepcion, '/api/clientes', { nombre: 'Pablo Fermanelli', telefono: '2914551201', origen: 'Salón', tieneUsado: false, vendedorId: lucas.u.id });
     const v = r.body.cliente.vendedorId;
     const a = await avisos(v === lucas.u.id ? lucas : sofia);
     expect(a.noLeidas).toBe(1);
     expect(a.notificaciones[0]).toMatchObject({ tipo: 'Dato asignado', clienteId: r.body.cliente.id, texto: 'Paula Vega te asignó 1 oportunidad: Pablo Fermanelli (Salón).' });
 
     // Lo que carga el vendedor para él mismo no le genera aviso.
-    await post(lucas, '/api/clientes', { nombre: 'Juan Carlos Blanco', telefono: '291 455-1202', origen: 'Salón', tieneUsado: false });
+    await post(lucas, '/api/clientes', { nombre: 'Juan Carlos Blanco', telefono: '2914551202', origen: 'Salón', tieneUsado: false });
     expect(await Notificacion.count({ where: { usuarioId: lucas.u.id, texto: { [require('sequelize').Op.like]: '%Juan Carlos%' } } })).toBe(0);
   });
 
   test('cuando entra un lead de la web, vuelve a consultar o le reabren un caso', async () => {
-    const w = await api().post('/webhooks/leads/web').set('X-Leads-Token', 'clave-web-de-prueba').send({ nombre: 'Ana Pereyra', telefono: '291 432-1100', producto: 'Tracker' });
+    const w = await api().post('/webhooks/leads/web').set('X-Leads-Token', 'clave-web-de-prueba').send({ nombre: 'Ana Pereyra', telefono: '2914321100', producto: 'Tracker' });
     expect(w.status).toBe(201);
     const c = await Cliente.findOne({ where: { nombre: 'Ana Pereyra' } });
     const n = await Notificacion.findOne({ where: { usuarioId: c.vendedorId } });
@@ -50,7 +50,7 @@ describe('avisos al vendedor (campanita)', () => {
   });
 
   test('cuando le peritan el usado a su cliente y cuando Gerencia cotiza la toma', async () => {
-    const c = await Cliente.create({ nombre: 'Diego Oliver', telefono: '291 455-4833', telefonoNormalizado: '5492914554833', estado: 'En seguimiento', vendedorId: lucas.u.id, tieneUsado: true, usadoPatente: 'AB123CD' });
+    const c = await Cliente.create({ nombre: 'Diego Oliver', telefono: '2914554833', telefonoNormalizado: '5492914554833', estado: 'En seguimiento', vendedorId: lucas.u.id, tieneUsado: true, usadoPatente: 'AB123CD' });
     const p = (await post(perito, '/api/peritajes', {
       patente: 'ab123cd', modelo: 'Gol Trend', version: '1.6', anio: 2018, km: 85000, color: 'Blanco',
       vtv: 'Vigente', vtvVence: '2027-03-31', grabadoAutopartes: true, cubiertas: 'Regulares', llaves: 2, serviceAlDia: true, arreglos: [], clienteId: c.id,

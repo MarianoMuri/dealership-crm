@@ -21,7 +21,7 @@ beforeEach(async () => {
 afterAll(() => sequelize.close());
 
 const cliente = (vendedor, extra = {}) => Cliente.create({
-  nombre: 'Diego Oliver', telefono: '291 455-4833', telefonoNormalizado: '5492914554833', estado: 'En seguimiento', vendedorId: vendedor.u.id, ...extra,
+  nombre: 'Diego Oliver', telefono: '2914554833', telefonoNormalizado: '5492914554833', estado: 'En seguimiento', vendedorId: vendedor.u.id, ...extra,
 });
 
 describe('leads de formularios', () => {
@@ -30,7 +30,7 @@ describe('leads de formularios', () => {
   test('el formulario web crea el cliente con los datos de la consulta y lo asigna', async () => {
     expect((await web({ nombre: 'Ana', telefono: '2914000000' }, 'otra')).status).toBe(401);
     const r = await web({
-      nombre: 'Ana Pereyra', telefono: '291 432-1100', email: 'ANA@mail.com', producto: 'Tracker Premier', mensaje: '¿Tienen en gris?',
+      nombre: 'Ana Pereyra', telefono: '2914321100', email: 'ANA@mail.com', producto: 'Tracker Premier', mensaje: '¿Tienen en gris?',
       utm_campaign: 'Tracker diciembre', utm_source: 'google',
     });
     expect(r.status).toBe(201);
@@ -84,7 +84,7 @@ describe('leads de formularios', () => {
 describe('historial: queda quién hizo cada paso', () => {
   test('el alta dice quién lo recibió; si vuelve a consultar no se duplica: Recepción ve quién lo tiene y elige a quién dárselo', async () => {
     const recepcion = await crearUsuario('recepcion', 'Paula Vega');
-    const alta = (b) => post(recepcion, '/api/clientes', { nombre: 'Jorge López', telefono: '291 432-1100', tieneUsado: false, ...b });
+    const alta = (b) => post(recepcion, '/api/clientes', { nombre: 'Jorge López', telefono: '2914321100', tieneUsado: false, ...b });
     const r = await alta({ origen: 'Salón' });
     expect(r.status).toBe(201);
     const id = r.body.cliente.id;

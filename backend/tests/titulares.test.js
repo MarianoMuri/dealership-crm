@@ -13,7 +13,7 @@ const put = (q, url, body) => api().put(url).set('Authorization', q.auth).send(b
 const datos = (extra = {}) => ({
   nombre: 'Pérez, Juan Carlos', dni: '28.444.555', cuit: '20-28444555-5', fechaNacimiento: '1980-03-15', condicionIva: 'Consumidor final',
   estadoCivil: 'Soltero/a', profesion: 'Comerciante', calle: 'Alsina', numero: '120', codigoPostal: '8000', localidad: 'Bahía Blanca',
-  provincia: 'Buenos Aires', celular: '291 455-1201', email: 'JUAN@mail.com', ...extra,
+  provincia: 'Buenos Aires', celular: '2914551201', email: 'JUAN@mail.com', ...extra,
 });
 
 let admin; let lucas; let sofia; let cliente;
@@ -22,7 +22,7 @@ beforeEach(async () => {
   admin = await crearUsuario('admin', 'Ana Administración');
   lucas = await crearUsuario('vendedor', 'Lucas Gómez');
   sofia = await crearUsuario('vendedor', 'Sofía Díaz');
-  cliente = await Cliente.create({ nombre: 'Juan Pérez', telefono: '291 455-1201', telefonoNormalizado: '5492914551201', estado: 'En seguimiento', vendedorId: lucas.u.id });
+  cliente = await Cliente.create({ nombre: 'Juan Pérez', telefono: '2914551201', telefonoNormalizado: '5492914551201', estado: 'En seguimiento', vendedorId: lucas.u.id });
 });
 afterAll(() => sequelize.close());
 
@@ -53,7 +53,7 @@ describe('titulares', () => {
 
   test('busca nombre y apellido en cualquier orden, sin importar acentos, y por celular', async () => {
     const t = (await post(lucas, '/api/titulares', datos())).body.titular;
-    await post(lucas, '/api/titulares', datos({ nombre: 'Pereyra, Juana', dni: '30111333', cuit: null, celular: '011 4555-9999' }));
+    await post(lucas, '/api/titulares', datos({ nombre: 'Pereyra, Juana', dni: '30111333', cuit: null, celular: '1145559999' }));
     const ids = async (q) => (await get(sofia, `/api/titulares/buscar?q=${encodeURIComponent(q)}`)).body.titulares.map((x) => x.nombre);
     expect(await ids('juan pérez')).toEqual(['Pérez, Juan Carlos']);
     expect(await ids('PÉREZ juan')).toEqual(['Pérez, Juan Carlos']);
@@ -124,7 +124,7 @@ describe('titulares', () => {
     await put(lucas, `/api/clientes/${cliente.id}/titulares`, { titulares: [{ titularId: p.id, rol: 'Comprador', porcentaje: 100, acceso: p.acceso }] });
     const todos = await get(admin, '/api/titulares');
     expect(todos.body.titulares.map((t) => t.nombre)).toEqual(['Pérez, Juan Carlos', 'Zapata, Ana']);
-    expect(todos.body.titulares[0]).toMatchObject({ dni: '28444555', celular: '291 455-1201', compras: 1 });
+    expect(todos.body.titulares[0]).toMatchObject({ dni: '28444555', celular: '2914551201', compras: 1 });
     expect((await get(admin, '/api/titulares?q=punta')).body.titulares.map((t) => t.id)).toEqual([z.id]);
     expect((await get(admin, '/api/titulares?q=32555')).body.titulares.map((t) => t.id)).toEqual([z.id]);
     // El vendedor ve la lista (para saber si existe) pero los datos solo de los suyos.
@@ -151,7 +151,7 @@ describe('titulares', () => {
   test('empresa: hace falta el representante o apoderado, y sus cambios quedan registrados', async () => {
     const e = (await post(lucas, '/api/titulares', {
       tipo: 'Empresa', nombre: 'Transportes del Sur SRL', cuit: '30712345671', condicionIva: 'Responsable inscripto',
-      calle: 'Colón', numero: '800', codigoPostal: '8000', localidad: 'Bahía Blanca', provincia: 'Buenos Aires', telefonoFijo: '0291 455-0000',
+      calle: 'Colón', numero: '800', codigoPostal: '8000', localidad: 'Bahía Blanca', provincia: 'Buenos Aires', telefonoFijo: '2914550000',
     })).body.titular;
     const url = `/api/clientes/${cliente.id}/titulares`;
     const sin = await put(lucas, url, { titulares: [{ titularId: e.id, rol: 'Comprador', porcentaje: 100, acceso: e.acceso }] });
@@ -167,7 +167,7 @@ describe('titulares', () => {
   test('si le vuelve a comprar dentro de unos años, el titular ya está: se busca y se reusa', async () => {
     const t = (await post(lucas, '/api/titulares', datos())).body.titular;
     await put(lucas, `/api/clientes/${cliente.id}/titulares`, { titulares: [{ titularId: t.id, rol: 'Comprador', porcentaje: 100, acceso: t.acceso }] });
-    const nueva = await Cliente.create({ nombre: 'Juan Pérez', telefono: '291 455-1201', telefonoNormalizado: '5492914551201', estado: 'En seguimiento', vendedorId: sofia.u.id });
+    const nueva = await Cliente.create({ nombre: 'Juan Pérez', telefono: '2914551201', telefonoNormalizado: '5492914551201', estado: 'En seguimiento', vendedorId: sofia.u.id });
     const b = await get(sofia, '/api/titulares/buscar?q=28444555');
     expect(b.body.titulares[0].id).toBe(t.id);
     const { acceso } = b.body.titulares[0];

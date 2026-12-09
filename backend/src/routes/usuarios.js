@@ -59,7 +59,9 @@ router.patch('/:id', async (req, res) => {
   // Celular del vendedor: sale en el presupuesto para que el cliente le escriba.
   if (telefono !== undefined && String(telefono || '').trim() !== (u.telefono || '')) {
     const t = String(telefono || '').trim();
-    if (t && t.replace(/\D/g, '').length < 10) return res.status(400).json({ error: 'El celular tiene que tener código de área (ej. 291 412 3456).' });
+    // eslint-disable-next-line global-require
+    const mal = t && require('../whatsapp/telefono').errorCelular(t);
+    if (mal) return res.status(400).json({ error: mal });
     cambios.telefono = t ? t.slice(0, 30) : null;
   }
   if (rol !== undefined && rol !== u.rol) {

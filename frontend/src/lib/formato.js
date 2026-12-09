@@ -47,3 +47,20 @@ export const describirUnidad = (u) => (u.tipo === '0km'
 
 export const clasePuntaje = (p) => (p == null ? 'bajo' : p >= 70 ? 'alto' : p >= 40 ? 'medio' : 'bajo');
 export const ATIENDE = { ia: 'Asistente IA', vendedor: 'Vendedor', apagado: 'Asistente apagado' };
+
+/**
+ * Regla para cargar un celular a mano (la misma que valida el sistema): 10 números, característica sin 0 y
+ * número sin 15, sin espacios, guiones ni puntos. Ej.: 2915145142. Devuelve el motivo si está mal, o null.
+ */
+export function errorCelular(entrada, etiqueta = 'El celular') {
+  const v = String(entrada ?? '').trim();
+  const ej = 'Ej.: 2915145142';
+  if (!v) return null; // si es obligatorio, lo dice el formulario
+  if (/\D/.test(v)) return `${etiqueta} va solo con números, sin espacios, guiones, puntos ni +. ${ej}.`;
+  if (v.startsWith('0')) return `${etiqueta} va sin el 0 adelante: característica sin 0 + número. ${ej}.`;
+  if (v.length === 12 && [2, 3, 4].some((a) => v.slice(a, a + 2) === '15')) return `${etiqueta} va sin el 15. ${ej}.`;
+  if (v.startsWith('54')) return `${etiqueta} va sin el 54 ni el 9 del código de país. ${ej}.`;
+  if (v.length !== 10) return `${etiqueta} tiene que tener 10 números (característica sin 0 + número sin 15); tiene ${v.length}. ${ej}.`;
+  if (v.startsWith('15')) return `${etiqueta} va con la característica (sin el 15). ${ej}.`;
+  return null;
+}

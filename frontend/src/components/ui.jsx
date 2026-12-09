@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { claseEstado } from '../lib/formato';
+import { claseEstado, errorCelular } from '../lib/formato';
 
 export const Pill = ({ children, clase }) => <span className={`pill ${clase || claseEstado(children)}`}>{children}</span>;
 
@@ -87,5 +87,20 @@ export function Tabla({ columnas, filas, vacio = 'Sin datos.', claveFila = (f) =
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Celular cargado a mano: avisa mientras escriben y no deja guardar si no son 10 números sin 0 ni 15. */
+export function CampoCelular({ label = 'Celular', valor, onCambio, etiqueta, required, ...resto }) {
+  const ref = useRef(null);
+  const error = errorCelular(valor, etiqueta || (label === 'Celular' ? 'El celular' : `El ${label.toLowerCase()}`));
+  useEffect(() => { ref.current?.setCustomValidity(error || ''); }, [error]);
+  return (
+    <label className="campo">
+      <span>{label}</span>
+      <input ref={ref} value={valor} onChange={(e) => onCambio(e.target.value)} inputMode="numeric" maxLength={13} placeholder="2915145142"
+        aria-invalid={Boolean(error)} className={error ? 'invalido' : undefined} required={required} {...resto} />
+      {error ? <small className="campo-error">{error}</small> : <small className="muted">10 números, sin 0, sin 15 y sin espacios ni guiones. Ej.: 2915145142</small>}
+    </label>
   );
 }

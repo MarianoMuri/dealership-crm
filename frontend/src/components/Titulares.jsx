@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { api } from '../lib/api';
 import { useAccion, useDatos } from '../lib/hooks';
 import { fecha, fechaHora } from '../lib/formato';
-import { Campo, ErrorMsg, Modal, Pill } from './ui';
+import { Campo, ErrorMsg, Modal, Pill, CampoCelular } from './ui';
 
 /**
  * Titulares: los datos del comprador para patentar o transferir (como la hoja de preventa).
@@ -81,8 +81,8 @@ export function FormTitular({ titular, acceso, onCerrar, onGuardado }) {
           <Campo label="Código postal"><input value={f.codigoPostal} onChange={set('codigoPostal')} required maxLength={10} /></Campo>
           <Campo label="Localidad"><input value={f.localidad} onChange={set('localidad')} required maxLength={80} /></Campo>
           <Campo label="Provincia"><input value={f.provincia} onChange={set('provincia')} required maxLength={60} /></Campo>
-          <Campo label="Celular"><input value={f.celular} onChange={set('celular')} inputMode="tel" maxLength={30} /></Campo>
-          <Campo label="Teléfono fijo"><input value={f.telefonoFijo} onChange={set('telefonoFijo')} inputMode="tel" maxLength={30} /></Campo>
+          <CampoCelular valor={f.celular || ''} onCambio={(x) => setF({ ...f, celular: x })} />
+          <CampoCelular label="Teléfono fijo" valor={f.telefonoFijo || ''} onCambio={(x) => setF({ ...f, telefonoFijo: x })} />
           <Campo label="Mail"><input type="email" value={f.email} onChange={set('email')} maxLength={120} /></Campo>
         </div>
         <div className="consentimiento">
@@ -97,7 +97,7 @@ export function FormTitular({ titular, acceso, onCerrar, onGuardado }) {
               <Campo label="Nombre de la empresa"><input value={f.empresaNombre} onChange={set('empresaNombre')} maxLength={120} /></Campo>
               <Campo label="CUIT de la empresa"><input value={f.empresaCuit} onChange={set('empresaCuit')} inputMode="numeric" /></Campo>
               <Campo label="Domicilio"><input value={f.empresaDomicilio} onChange={set('empresaDomicilio')} maxLength={160} /></Campo>
-              <Campo label="Teléfono"><input value={f.empresaTelefono} onChange={set('empresaTelefono')} maxLength={30} /></Campo>
+              <CampoCelular label="Teléfono" etiqueta="El teléfono de la empresa" valor={f.empresaTelefono || ''} onCambio={(x) => setF({ ...f, empresaTelefono: x })} />
             </div>
           </>
         )}
@@ -124,7 +124,7 @@ export function FormTitular({ titular, acceso, onCerrar, onGuardado }) {
               <Campo label="Profesión"><input value={f.conyuge.profesion} onChange={setC('profesion')} maxLength={80} /></Campo>
               <Campo label="Empresa donde trabaja"><input value={f.conyuge.empresaNombre} onChange={setC('empresaNombre')} maxLength={120} /></Campo>
               <Campo label="CUIT de la empresa"><input value={f.conyuge.empresaCuit} onChange={setC('empresaCuit')} inputMode="numeric" /></Campo>
-              <Campo label="Teléfono de la empresa"><input value={f.conyuge.empresaTelefono} onChange={setC('empresaTelefono')} maxLength={30} /></Campo>
+              <CampoCelular label="Teléfono de la empresa" etiqueta="El teléfono de la empresa del cónyuge" valor={f.conyuge.empresaTelefono || ''} onCambio={(x) => setF({ ...f, conyuge: { ...f.conyuge, empresaTelefono: x } })} />
             </div>
           </>
         )}

@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { errorCelular } = require('../whatsapp/telefono');
 const { Op } = require('sequelize');
 const config = require('../config');
 const {
@@ -95,6 +96,13 @@ function leer(d) {
   };
   for (const [k, max] of Object.entries(TEXTO)) r[k] = limpio(d[k], max);
   if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) throw new ErrorTitular('Mail inválido.');
+  // Celular y teléfonos: 10 números, sin 0, sin 15 y sin espacios ni guiones (ej.: 2915145142).
+  for (const [k, etiqueta] of [['celular', 'El celular'], ['telefonoFijo', 'El teléfono fijo'], ['empresaTelefono', 'El teléfono de la empresa']]) {
+    const mal = r[k] && errorCelular(r[k], etiqueta);
+    if (mal) throw new ErrorTitular(mal);
+  }
+  const malCony = r.conyuge?.empresaTelefono && errorCelular(r.conyuge.empresaTelefono, 'El teléfono de la empresa del cónyuge');
+  if (malCony) throw new ErrorTitular(malCony);
   if (r.email) r.email = r.email.toLowerCase();
   return Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined));
 }

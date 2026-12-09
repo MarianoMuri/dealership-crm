@@ -20,7 +20,7 @@ beforeEach(async () => {
 afterAll(() => sequelize.close());
 
 const cliente = (nombre, vendedor, extra = {}) => Cliente.create({
-  nombre, telefono: '291 455-1201', telefonoNormalizado: `549291${Math.floor(Math.random() * 1e7)}`, estado: 'En seguimiento', vendedorId: vendedor.u.id, ...extra,
+  nombre, telefono: '2914551201', telefonoNormalizado: `549291${Math.floor(Math.random() * 1e7)}`, estado: 'En seguimiento', vendedorId: vendedor.u.id, ...extra,
 });
 const rango = (desdeDias, hastaDias) => `desde=${new Date(Date.now() + desdeDias * dia).toISOString()}&hasta=${new Date(Date.now() + hastaDias * dia).toISOString()}`;
 
@@ -56,7 +56,7 @@ describe('calendario', () => {
 
 describe('ver cliente (solo lectura)', () => {
   test('trae el proceso actual y los anteriores, con demora de atención y replanificaciones', async () => {
-    const tel = '291 422-3667';
+    const tel = '2914223667';
     const viejo = (await post(gerente, '/api/clientes', { nombre: 'Paula Fernández', telefono: tel, origen: 'Web', tieneUsado: false, vendedorId: sofia.u.id })).body.cliente;
     await post(sofia, `/api/clientes/${viejo.id}/no-compro`, { motivo: 'Postergó la compra', comentario: 'Solo averigua' });
     const nuevo = (await post(gerente, '/api/clientes', { nombre: 'Paula Fernández', telefono: tel, origen: 'Referido', tieneUsado: false, vendedorId: lucas.u.id })).body.cliente;
@@ -80,7 +80,7 @@ describe('ver cliente (solo lectura)', () => {
 
 describe('historial de procesos anteriores', () => {
   test('el vendedor que tiene ahora el cliente ve lo que pasó cuando lo atendía otro', async () => {
-    const tel = '291 455-4833';
+    const tel = '2914554833';
     const viejo = (await post(gerente, '/api/clientes', { nombre: 'Diego Joaquín Oliver', telefono: tel, origen: 'Salón', tieneUsado: false, vendedorId: sofia.u.id })).body.cliente;
     const quien = sofia;
     const otro = lucas;

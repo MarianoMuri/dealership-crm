@@ -11,7 +11,7 @@ const put = (q, url, body) => api().put(url).set('Authorization', q.auth).send(b
 
 const TITULAR = {
   nombre: 'Pérez, Juan Carlos', dni: '28444555', cuit: '20284445555', fechaNacimiento: '1980-03-15', condicionIva: 'Consumidor final',
-  estadoCivil: 'Soltero/a', calle: 'Alsina', numero: '120', codigoPostal: '8000', localidad: 'Bahía Blanca', provincia: 'Buenos Aires', celular: '291 455-1201',
+  estadoCivil: 'Soltero/a', calle: 'Alsina', numero: '120', codigoPostal: '8000', localidad: 'Bahía Blanca', provincia: 'Buenos Aires', celular: '2914551201',
 };
 // Precio de venta 40.000.000 + gastos 1.700.000 = 41.700.000 a pagar.
 const hoja = (extra = {}) => ({
@@ -35,7 +35,7 @@ beforeEach(async () => {
   duenio = await crearUsuario('duenio', 'Dueño');
   lucas = await crearUsuario('vendedor', 'Lucas Gómez');
   sofia = await crearUsuario('vendedor', 'Sofía Díaz');
-  cliente = await Cliente.create({ nombre: 'Juan Pérez', telefono: '291 455-1201', telefonoNormalizado: '5492914551201', estado: 'En seguimiento', vendedorId: lucas.u.id });
+  cliente = await Cliente.create({ nombre: 'Juan Pérez', telefono: '2914551201', telefonoNormalizado: '5492914551201', estado: 'En seguimiento', vendedorId: lucas.u.id });
   tit = (await post(lucas, '/api/titulares', TITULAR)).body.titular;
   await Concesionaria.create({ nombre: 'Concesionaria Ejemplo', sucursales: ['Casa central', 'Sucursal Ruta 3'] });
 });
@@ -113,7 +113,7 @@ describe('preventa', () => {
   });
 
   test('la numeración es consecutiva', async () => {
-    const otro = await Cliente.create({ nombre: 'Ana Ruiz', telefono: '291 455-0002', telefonoNormalizado: '5492914550002', estado: 'En seguimiento', vendedorId: lucas.u.id });
+    const otro = await Cliente.create({ nombre: 'Ana Ruiz', telefono: '2914550002', telefonoNormalizado: '5492914550002', estado: 'En seguimiento', vendedorId: lucas.u.id });
     await vender(hoja({ precioLista: 'x' })); // falla: no consume número
     await vender(hoja());
     await post(lucas, `/api/clientes/${otro.id}/venta-informada`, {
