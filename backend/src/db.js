@@ -458,6 +458,11 @@ const Concesionaria = sequelize.define('Concesionaria', {
   condicionesGenerales: { type: DataTypes.TEXT },
   sucursales: { type: DataTypes.JSON }, // ["Casa central", "Sucursal Ruta 3"…]: se elige en la preventa
 }, { tableName: 'concesionaria' });
+// Los mensajes automáticos usan siempre el nombre de esta pantalla (ver src/empresa.js).
+Concesionaria.afterSave((c) => require('./empresa').recordar(c.nombre));
+Concesionaria.afterDestroy(() => require('./empresa').recordar(null));
+Concesionaria.afterBulkDestroy(() => require('./empresa').refrescar());
+Concesionaria.afterBulkUpdate(() => require('./empresa').refrescar());
 
 // No aceptada / No disponible: se ofreció la prueba y el cliente no la quiso, o no había unidad para hacerla.
 const ESTADOS_PRUEBA = ['Agendada', 'Realizada', 'Cancelada', 'No aceptada', 'No disponible'];

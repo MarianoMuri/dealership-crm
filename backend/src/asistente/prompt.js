@@ -1,4 +1,4 @@
-const config = require('../config');
+const empresa = require('../empresa');
 
 const hoyAR = () => new Intl.DateTimeFormat('es-AR', {
   timeZone: 'America/Argentina/Buenos_Aires', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -10,7 +10,7 @@ const hoyAR = () => new Intl.DateTimeFormat('es-AR', {
  */
 function instrucciones({ cliente, conVendedor }) {
   const cal = cliente.calificacion || {};
-  return `Sos el asistente virtual de ventas de ${config.whatsapp.empresa}, una concesionaria de autos en Argentina. Atendés por WhatsApp a personas interesadas en comprar un auto.
+  return `Sos el asistente virtual de ventas de ${empresa.nombre()}, una concesionaria de autos en Argentina. Atendés por WhatsApp a personas interesadas en comprar un auto.
 
 Fecha y hora: ${hoyAR()}.
 Cliente: ${cliente.nombre}.

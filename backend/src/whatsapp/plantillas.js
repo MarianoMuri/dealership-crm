@@ -1,4 +1,5 @@
 const config = require('../config');
+const empresa = require('../empresa');
 
 const pesos = (n) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
 
@@ -15,7 +16,7 @@ function confirmacionPago({ cliente, pago }) {
     nombre: 'confirmacion_pago',
     parametros: [
       primerNombre,                           // {{1}} Hola Carla
-      limpiar(config.whatsapp.empresa),       // {{2}} Concesionaria Demo
+      limpiar(empresa.nombre()),       // {{2}} Concesionaria Demo
       limpiar(pago.concepto).toLowerCase(),   // {{3}} seña
       pesos(pago.monto),                      // {{4}} $1.200.000
       limpiar(pago.unidad),                   // {{5}} Strada Volcano Negro
@@ -34,7 +35,7 @@ function estadoCuenta({ cliente, unidad, pagado, saldo }) {
     nombre: 'estado_cuenta',
     parametros: [
       limpiar(cliente.nombre).split(' ')[0],          // {{1}}
-      limpiar(config.whatsapp.empresa),               // {{2}}
+      limpiar(empresa.nombre()),               // {{2}}
       limpiar(unidad),                                // {{3}}
       pesos(pagado),                                  // {{4}} total registrado en Caja
       pesos(Math.max(saldo, 0)),                      // {{5}} saldo
@@ -53,7 +54,7 @@ function encuestaPostventa({ cliente, unidad, vendedor }) {
     parametros: [
       limpiar(cliente.nombre).split(' ')[0],          // {{1}}
       limpiar(unidad),                                // {{2}}
-      limpiar(config.whatsapp.empresa),               // {{3}}
+      limpiar(empresa.nombre()),               // {{3}}
       limpiar(vendedor).split(' ')[0] || 'tu asesor', // {{4}}
     ],
   };
@@ -68,7 +69,7 @@ const RESPUESTA_POSITIVA = 'Muy bien';
 function encuestaVenta({ cliente, unidad, link }) {
   return {
     nombre: 'encuesta_venta',
-    parametros: [limpiar(cliente.nombre).split(' ')[0], limpiar(unidad), limpiar(config.whatsapp.empresa), link],
+    parametros: [limpiar(cliente.nombre).split(' ')[0], limpiar(unidad), limpiar(empresa.nombre()), link],
   };
 }
 
@@ -81,7 +82,7 @@ function seguimientoLead({ cliente, novedad }) {
     nombre: 'seguimiento_lead',
     parametros: [
       limpiar(cliente.nombre).split(' ')[0] || 'Hola', // {{1}}
-      limpiar(config.whatsapp.empresa),                 // {{2}}
+      limpiar(empresa.nombre()),                 // {{2}}
       limpiar(novedad),                                 // {{3}}
     ],
   };
