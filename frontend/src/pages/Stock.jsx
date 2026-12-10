@@ -8,9 +8,12 @@ import { leerExcel } from '../lib/excel';
 import { Campo, Cargando, ErrorMsg, Kpi, Modal, Pill, Tabla, useAviso } from '../components/ui';
 import AltaUsado from '../components/AltaUsado';
 
-const ESTADOS = {
-  '0km': ['Pendiente de recepción', 'Disponible', 'Bloqueada', 'Reservada', 'Vendida', 'Entregada'],
-  usado: ['Pendiente de ingreso', 'En stock', 'Bloqueado', 'Reservado', 'Vendido'],
+/** Filtro de estado: las mismas cuatro opciones para 0km y usados (el 0km dice "Disponible" y el usado "En stock", etc.). */
+const FILTRO_ESTADO = {
+  Disponible: { '0km': 'Disponible', usado: 'En stock' },
+  Reservado: { '0km': 'Reservada', usado: 'Reservado' },
+  Vendido: { '0km': 'Vendida,Entregada', usado: 'Vendido' },
+  Bloqueado: { '0km': 'Bloqueada', usado: 'Bloqueado' },
 };
 
 function Alta0km({ onCerrar, onListo }) {
@@ -89,7 +92,7 @@ export default function Stock() {
   const [busqueda, setBusqueda] = useState('');
   const [modal, setModal] = useState(null);
   const opciones = useDatos('/api/stock/opciones');
-  const { datos, error, cargando, recargar } = useDatos('/api/stock', { tipo: tipo === '0km' ? '0km' : 'usados', estado, q: busqueda });
+  const { datos, error, cargando, recargar } = useDatos('/api/stock', { tipo: tipo === '0km' ? '0km' : 'usados', estado: estado ? FILTRO_ESTADO[estado][tipo] : '', q: busqueda });
   // 0km: Administración. Usados: el sector Usados da de alta desde un peritaje cotizado; el Excel (con valores de toma) es de Gerencia.
   const daAlta = esJefe(usuario) || (tipo === '0km' && usuario.rol === 'admin') || (tipo === 'usado' && usuario.rol === 'usados');
   const importa = esJefe(usuario) || (tipo === '0km' && usuario.rol === 'admin');
@@ -142,7 +145,7 @@ export default function Stock() {
         <Campo label="Estado">
           <select value={estado} onChange={(e) => setEstado(e.target.value)}>
             <option value="">Todos</option>
-            {ESTADOS[tipo].map((s) => <option key={s}>{s}</option>)}
+            {Object.keys(FILTRO_ESTADO).map((s) => <option key={s}>{s}</option>)}
           </select>
         </Campo>
         <Campo label="Buscar"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tipo === '0km' ? 'Modelo o VIN' : 'Modelo o patente'} /></Campo>

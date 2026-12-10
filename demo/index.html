@@ -705,6 +705,8 @@ function abrirVenta(id){const c=cli(id);detModo=null;
 const SECTORES_PV=[['Gerente',['gerente','duenio']]];
 const GASTOS_PV=[['flete','Flete'],['formularios','Formularios'],['patentamiento','Gastos de patentamiento'],['cedula','Cédula azul'],['credito','Otorgamiento de crédito'],['sellado','Sellado'],['prenda','Confección de prenda'],['envio','Gastos de envío'],['grabado','Grabado de autopartes (GP02)'],['selladoPrenda','Sellado de prenda'],['impProv','Impuesto provincial'],['propPatente','Proporcional de patente'],['otros','Otros']];
 const pvN=id=>+($('#'+id)?.value||0);
+// Filtro de estado: una sola opción por estado, para 0km y usados juntos (el 0km dice "Disponible" y el usado "En stock", etc.).
+const GRUPO_EST={Disponible:['Disponible','En stock'],Reservado:['Reservada','Reservado'],Vendido:['Vendida','Vendido','Entregada','Entregado'],Bloqueado:['Bloqueada','Bloqueado']};
 function pvStock(){return S.unidades.filter(u=>!['Vendida','Entregada'].includes(u.estado));}
 function pvCuerpo(v,c){v=v||{unidad:{},pagos:{},usado:{},gastos:{},fin:{},vend:[{n:c.vendedor,com:''},{n:'',com:''}]};
  const i=(id,l,val,t='text',x='')=>`<div><label>${l}</label><input class="f" id="${id}" type="${t}" value="${esc(val??'')}" ${t==='number'?'min="0"':''} ${x}></div>`;
@@ -994,10 +996,10 @@ stock(){
     ...S.usados.map(u=>({tipo:'Usado',desc:u.modelo,id:u.patente,key:u.id,estado:u.estado,valor:u.precio||u.lista||u.mercado,cliente:u.comprador||'',dias:u.ingreso?dias(u.ingreso,u.venta||'2026-11-13'):null,origen:u.origen||'Toma de 0km'})),
   ];
   const f=stockFiltro;
-  const vis=items.filter(i=>(f.tipo==='Todos'||i.tipo===f.tipo)&&(f.estado==='Todos'||i.estado===f.estado)&&(i.desc+' '+i.id+' '+i.cliente).toLowerCase().includes(f.q.toLowerCase()));
+  const vis=items.filter(i=>(f.tipo==='Todos'||i.tipo===f.tipo)&&(f.estado==='Todos'||(GRUPO_EST[f.estado]||[f.estado]).includes(i.estado))&&(i.desc+' '+i.id+' '+i.cliente).toLowerCase().includes(f.q.toLowerCase()));
   const c=(t,e)=>items.filter(i=>i.tipo===t&&(!e||i.estado===e)).length;
   const valor=items.filter(i=>['Disponible','En stock'].includes(i.estado)).reduce((a,i)=>a+i.valor,0);
-  const estados=['Todos',...new Set(items.map(i=>i.estado))];
+  const estados=['Todos',...Object.keys(GRUPO_EST)];
   const pe=e=>({Disponible:'p-ok','En stock':'p-ok',Reservada:'p-warn','Pendiente de ingreso':'p-warn','Pendiente de recepción':'p-warn',Bloqueada:'p-bad',Vendida:'p-mute',Vendido:'p-mute'}[e]||'p-info');
   return `<h2>Stock</h2><p class="lead">Todas las unidades, 0km y usados, en un solo lugar. Nadie puede borrar una unidad: solo cambia de estado.</p>
   <div class="grid g4" style="margin-bottom:16px">
