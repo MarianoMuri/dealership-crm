@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const config = require('../config');
+const empresa = require('../empresa');
 const { sequelize, Cliente, EncuestaVenta, Evento, Alerta, Usuario } = require('../db');
 const { enviarMail } = require('../mail');
 
@@ -44,9 +45,9 @@ async function enviarMailsPendientes() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email || '')) { await e.update({ mailEnviadoEn: new Date() }); continue; } // mail inválido: no se reintenta
     const r = await enviarMail({
       para: c.email,
-      asunto: `¿Cómo fue tu compra en ${config.whatsapp.empresa}?`,
+      asunto: `¿Cómo fue tu compra en ${empresa.nombre()}?`,
       texto: `Hola ${primerNombre(c.nombre)}, ¿cómo va todo con tu ${e.unidad}? Nos ayudás con esta encuesta de 1 minuto: ${link(e.token)}`,
-      parrafos: [`Hola ${primerNombre(c.nombre)}, ¿cómo va todo con tu ${e.unidad}?`, `En ${config.whatsapp.empresa} queremos saber cómo fue tu compra. Nos ayudás con esta encuesta de 1 minuto.`],
+      parrafos: [`Hola ${primerNombre(c.nombre)}, ¿cómo va todo con tu ${e.unidad}?`, `En ${empresa.nombre()} queremos saber cómo fue tu compra. Nos ayudás con esta encuesta de 1 minuto.`],
       boton: { texto: 'Responder la encuesta', url: link(e.token) },
     });
     if (r.enviado) {

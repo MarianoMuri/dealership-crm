@@ -28,10 +28,10 @@ export default function Concesionaria() {
   return (
     <>
       <h2>Datos de la concesionaria</h2>
-      <p className="lead">Salen en el presupuesto que recibe el cliente, igual que en Tecnom.</p>
+      <p className="lead">Salen en el presupuesto y la encuesta de venta que recibe el cliente. El nombre y el logo se cambian solo acá.</p>
       <form className="card" onSubmit={(e) => { e.preventDefault(); guardar.ejecutar(); }}>
         <div className="grid g2">
-          <Campo label="Nombre"><input value={f.nombre} onChange={set('nombre')} required maxLength={200} /></Campo>
+          <Campo label="Nombre" ayuda="También firma todos los WhatsApp y mails automáticos."><input value={f.nombre} onChange={set('nombre')} required maxLength={200} /></Campo>
           <Campo label="Dirección"><input value={f.direccion} onChange={set('direccion')} maxLength={200} placeholder="Calle 123, Ciudad" /></Campo>
           <Campo label="Teléfono"><input value={f.telefono} onChange={set('telefono')} maxLength={40} /></Campo>
           <Campo label="WhatsApp de la concesionaria" ayuda="Se usa si el vendedor no tiene celular cargado."><input value={f.whatsapp} onChange={set('whatsapp')} maxLength={40} placeholder="291 412 3456" /></Campo>

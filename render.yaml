@@ -23,8 +23,8 @@ services:
         sync: false          # tu mail: el único que maneja usuarios con rol Dueño
       - key: APP_URL
         sync: false          # la URL pública, ej. https://crm.tudominio.com
-      - key: EMPRESA_NOMBRE
-        sync: false
+      - key: EMPRESA_NOMBRE # respaldo: el nombre real se carga en la pantalla Concesionaria
+        value: Concesionaria
       - key: TEL_ADMINISTRACION
         sync: false
       - key: WA_SIMULAR

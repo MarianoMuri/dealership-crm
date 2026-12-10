@@ -14,6 +14,7 @@ if (!config.auth.jwtSecret || config.auth.jwtSecret.length < 32) {
 (async () => {
   // PostgreSQL: aplica las migraciones pendientes. SQLite (desarrollo rápido): sync.
   await prepararBase();
+  await require('./empresa').refrescar(); // nombre de la pantalla Concesionaria para los mensajes
   iniciarProcesador(); // cada minuto reintenta los WhatsApp pendientes
   iniciarResumenDiario(); // a partir de las 8: resumen de ayer por mail al Dueño y Gerencia
   iniciarSeguimientos(); // cada 15 minutos: seguimientos del asistente y pase a "Dormido"

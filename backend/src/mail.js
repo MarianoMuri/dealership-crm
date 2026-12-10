@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const config = require('./config');
+const empresa = require('./empresa');
 
 /**
  * Envío de mails.
@@ -17,7 +18,7 @@ const escapar = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<'
 function html({ parrafos, boton }) {
   const ps = parrafos.map((p) => `<p style="margin:0 0 14px;font:15px/1.5 Arial,sans-serif;color:#1c2230">${escapar(p)}</p>`).join('');
   const b = boton ? `<p style="margin:22px 0"><a href="${escapar(boton.url)}" style="background:#1f4fd8;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font:bold 15px Arial,sans-serif">${escapar(boton.texto)}</a></p><p style="font:12px Arial,sans-serif;color:#6b7385">Si el botón no funciona, copiá este link: ${escapar(boton.url)}</p>` : '';
-  return `<div style="max-width:520px;margin:0 auto;padding:24px">${ps}${b}<p style="font:12px Arial,sans-serif;color:#6b7385;margin-top:28px">${escapar(config.whatsapp.empresa)} · mensaje automático</p></div>`;
+  return `<div style="max-width:520px;margin:0 auto;padding:24px">${ps}${b}<p style="font:12px Arial,sans-serif;color:#6b7385;margin-top:28px">${escapar(empresa.nombre())} · mensaje automático</p></div>`;
 }
 
 async function enviarConResend({ para, asunto, texto, contenidoHtml }, { fetchImpl = global.fetch, intentos = 3, pausaMs = 500 } = {}) {
@@ -69,7 +70,7 @@ function armar({ para, asunto, parrafos, boton }, opciones) {
 
 const enviarInvitacion = (usuario, token, opciones) => armar({
   para: usuario.email,
-  asunto: `Tu usuario en el CRM de ${config.whatsapp.empresa}`,
+  asunto: `Tu usuario en el CRM de ${empresa.nombre()}`,
   parrafos: [
     `Hola ${usuario.nombre.split(' ')[0]}, te crearon un usuario en el CRM.`,
     `Elegí tu contraseña con el botón. El link vence en ${config.auth.invitacionHoras} horas y sirve una sola vez.`,
