@@ -64,6 +64,7 @@ const ACCIONES = {
   confirmacion_pago: 'Confirmación de pago enviada',
   estado_cuenta: 'Estado de cuenta enviado',
   encuesta_postventa: 'Encuesta postventa enviada',
+  encuesta_venta: 'Encuesta de venta enviada por WhatsApp',
 };
 
 /** Texto de la alerta cuando un WhatsApp no sale o Meta no lo entrega. */
@@ -131,7 +132,12 @@ async function procesarPendientes(opciones = {}) {
 }
 
 function iniciarProcesador(intervaloMs = 60 * 1000) {
-  const t = setInterval(() => procesarPendientes().catch((e) => console.error('[whatsapp] cola:', e)), intervaloMs);
+  const t = setInterval(() => {
+    procesarPendientes().catch((e) => console.error('[whatsapp] cola:', e));
+    // Las encuestas de venta salen también por mail (si el cliente tiene mail).
+    // eslint-disable-next-line global-require
+    require('../encuestas/servicio').enviarMailsPendientes().catch((e) => console.error('[encuesta] mail:', e));
+  }, intervaloMs);
   t.unref();
   return t;
 }

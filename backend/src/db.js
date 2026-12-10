@@ -249,6 +249,26 @@ const Financiacion = sequelize.define('Financiacion', {
   pagoId: { type: DataTypes.INTEGER }, // pago generado al liquidarse
 }, { tableName: 'financiaciones' });
 
+// Encuesta de venta: le llega al cliente a los días de la entrega (WhatsApp y mail) con un link propio.
+const EncuestaVenta = sequelize.define('EncuestaVenta', {
+  token: { type: DataTypes.STRING(64), allowNull: false, unique: true },
+  unidad: { type: DataTypes.STRING },
+  vendedor: { type: DataTypes.STRING },
+  enviarDesde: { type: DataTypes.DATE, allowNull: false },
+  venceEn: { type: DataTypes.DATE, allowNull: false },
+  mailEnviadoEn: { type: DataTypes.DATE },
+  respondidaEn: { type: DataTypes.DATE },
+  experiencia: { type: DataTypes.INTEGER }, // 0 a 10
+  atencion: { type: DataTypes.INTEGER }, // 1 a 5
+  entregaOk: { type: DataTypes.BOOLEAN },
+  pagosOk: { type: DataTypes.BOOLEAN },
+  comentario: { type: DataTypes.TEXT },
+  ip: { type: DataTypes.STRING(64) },
+  dispositivo: { type: DataTypes.STRING(300) },
+}, { tableName: 'encuestas_venta' });
+Cliente.hasOne(EncuestaVenta, { foreignKey: { name: 'clienteId', allowNull: false, unique: true } });
+EncuestaVenta.belongsTo(Cliente, { foreignKey: { name: 'clienteId', allowNull: false } });
+
 // ---------- Stock ----------
 const ESTADOS_0KM = ['Pendiente de recepción', 'Disponible', 'Bloqueada', 'Reservada', 'Vendida', 'Entregada'];
 const ESTADOS_USADO = ['Pendiente de ingreso', 'En stock', 'Bloqueado', 'Reservado', 'Vendido'];
@@ -596,7 +616,7 @@ module.exports = {
   Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
   Unidad, Usado, CambioPrecio, Gasto, Foto, Peritaje, ESTADOS_PERITAJE, VTV, CUBIERTAS,
   Derivacion, Presupuesto, TIPOS_PRESUPUESTO, TIPOS_OPERACION, PruebaManejo, ESTADOS_PRUEBA, Adjunto,
-  Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, ENTIDADES_FINANCIACION, LineaFinanciacion, ResumenDiario,
+  Descuento, Factura, Financiacion, EncuestaVenta, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, ENTIDADES_FINANCIACION, LineaFinanciacion, ResumenDiario,
   Documento, Configuracion, Concesionaria, Notificacion,
   Titular, CambioTitular, TitularVenta, CONDICIONES_IVA, ESTADOS_CIVILES,
   Preventa, PreventaFirma, SECTORES_PREVENTA,

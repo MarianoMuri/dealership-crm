@@ -62,6 +62,17 @@ function encuestaPostventa({ cliente, unidad, vendedor }) {
 const RESPUESTA_POSITIVA = 'Muy bien';
 
 /**
+ * Plantilla "encuesta_venta" (Utility): a los días de la entrega, el link a la encuesta de venta.
+ * {{1}} nombre · {{2}} unidad · {{3}} concesionaria · {{4}} link propio del cliente.
+ */
+function encuestaVenta({ cliente, unidad, link }) {
+  return {
+    nombre: 'encuesta_venta',
+    parametros: [limpiar(cliente.nombre).split(' ')[0], limpiar(unidad), limpiar(config.whatsapp.empresa), link],
+  };
+}
+
+/**
  * Plantilla "seguimiento_lead" (Marketing): el asistente retoma el contacto con un cliente que dejó de responder.
  * La novedad ({{3}}) sale de datos reales del stock, nunca la inventa la IA.
  */
@@ -88,5 +99,5 @@ function cuerpoPlantilla({ nombre, parametros }) {
 }
 
 module.exports = {
-  confirmacionPago, estadoCuenta, encuestaPostventa, seguimientoLead, RESPUESTA_POSITIVA, cuerpoPlantilla, pesos,
+  confirmacionPago, estadoCuenta, encuestaPostventa, encuestaVenta, seguimientoLead, RESPUESTA_POSITIVA, cuerpoPlantilla, pesos,
 };

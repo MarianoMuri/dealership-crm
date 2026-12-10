@@ -9,6 +9,7 @@ const { autenticar } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
 const usuarios = require('./routes/usuarios');
 const presupuestoPublico = require('./routes/presupuestoPublico');
+const encuestaPublica = require('./routes/encuestaPublica');
 const concesionaria = require('./routes/concesionaria');
 const notificaciones = require('./routes/notificaciones');
 const titulares = require('./routes/titulares');
@@ -58,6 +59,7 @@ function crearApp() {
   app.use('/api/ia', autenticar, ia);
   app.use('/api', autenticar, control); // /ventas, /panel, /alertas, /auditoria, /comisiones
   app.use('/p', presupuestoPublico); // link del presupuesto para el cliente (sin login)
+  app.use('/e', encuestaPublica); // encuesta de venta para el cliente (sin login)
   app.use('/webhooks/leads', leads); // formularios web y de Instagram/Facebook
   app.use('/webhooks/whatsapp', webhook); // lo llama Meta: se valida con la firma, no con login
 

@@ -177,9 +177,9 @@ const S = {
     {id:'D2',cliente:'C5',vendedor:'Lucas Gómez',monto:500000,motivo:'Precio final · igualar oferta otra agencia',estado:'Aprobado',quien:'Dueña'},
   ],
   encuestas:[
-    {cliente:'C1',sena:'1.000.000 por transferencia',autoAnterior:'Lo entregó en la agencia',afuera:false},
-    {cliente:'C2',sena:'1.500.000 en caja',autoAnterior:'Lo entregó en la agencia',afuera:false},
-    {cliente:'C5',sena:'500.000 en efectivo al vendedor + transferencia',autoAnterior:'Lo vendió a un conocido del vendedor',afuera:true},
+    {cliente:'C1',exp:9,aten:5,entrega:true,pagos:true,comentario:''},
+    {cliente:'C2',exp:8,aten:4,entrega:false,pagos:true,comentario:'Me la entregaron dos días después de lo acordado.'},
+    {cliente:'C5',exp:5,aten:2,entrega:true,pagos:false,comentario:'Le dejé $500.000 en efectivo al vendedor de seña y no me dieron recibo.'},
   ],
   mensajes:[
     {fecha:'2026-11-08',a:'Carla Medina',txt:'Hola Carla, recibimos su seña de $1.200.000 por Strada Volcano Negro. Recibo R-0007. Ante cualquier duda comuníquese con Administración.'},
@@ -241,7 +241,8 @@ function calcularAlertas(){
   Object.entries(cont).filter(([,n])=>n>=2).forEach(([n,k])=>A.push({nivel:'bad',vend:'Lucas Gómez',tipo:'Tercero que se repite',txt:`"${n}" aparece ${k} veces entre compradores de usados y pagadores de terceros.`,acc:'Cruzar con los clientes de cada vendedor.'}));
   S.encuestas.forEach(e=>{
     const c=cli(e.cliente);
-    if(e.afuera) A.push({nivel:'bad',vend:c.vendedor,tipo:'Encuesta postventa',txt:`${c.nombre} dice: "${e.autoAnterior}". Seña declarada: ${e.sena}.`,acc:'Comparar con los pagos registrados: la seña en efectivo al vendedor no figura en Caja.'});
+    if(!e.pagos) A.push({nivel:'bad',vend:c.vendedor,tipo:'Posible pago fuera de Caja',txt:`${c.nombre} respondió en la encuesta que pagó algo que no figura en sus recibos${e.comentario?`: "${e.comentario}"`:''}.`,acc:'Llamarlo hoy y comparar con los pagos registrados en Caja.'});
+    else if(e.exp<=6||e.aten<=3||!e.entrega||e.comentario) A.push({nivel:'warn',vend:c.vendedor,tipo:'Encuesta de venta con reclamo',txt:`${c.nombre}: experiencia ${e.exp}/10 · atención ${e.aten}/5${e.entrega?'':' · la entrega no fue como le prometieron'}${e.comentario?` · "${e.comentario}"`:''}.`,acc:'Llamar al cliente.'});
   });
   S.descuentos.filter(d=>d.estado==='Pendiente').forEach(d=>A.push({nivel:'warn',vend:d.vendedor,tipo:'Descuento pendiente',txt:`${money(d.monto)} para ${cli(d.cliente).nombre}: "${d.motivo}".`,acc:'Aprobar o rechazar en la pestaña Cierre.'}));
   S.clientes.filter(c=>c.estado==='Reservado').forEach(c=>{
@@ -1179,17 +1180,20 @@ cierre(){
   </div>`;
 },
 postventa(){
-  return `<h2>Postventa</h2><p class="lead">A los pocos días de la entrega, al cliente le llega una encuesta corta desde la empresa.</p>
+  const sn=v=>v?'Sí':'<b style="color:var(--bad)">NO</b>';
+  return `<h2>Encuesta de venta</h2><p class="lead">A los 3 días de la entrega, al cliente le llega por WhatsApp (y por mail, si tiene) un link propio a esta encuesta. La responde una sola vez y las respuestas quedan en su ficha. Si algo no salió bien, a Gerencia le salta una alerta.</p>
   <div class="grid g2">
-   <div class="card"><h3>Preguntas de la encuesta</h3><table>
-    <tr><td>1.</td><td>¿Cuánto dejó de seña y cómo la pagó?</td></tr>
-    <tr><td>2.</td><td>¿Tenía otro auto? ¿Qué hizo con él?</td></tr>
-    <tr><td>3.</td><td>¿Alguien le ofreció comprarle el auto o hacer un pago por fuera de la agencia?</td></tr>
-    <tr><td>4.</td><td>¿Cómo calificaría la atención del vendedor?</td></tr>
-   </table></div>
+   <div class="card"><h3>Preguntas</h3><table>
+    <tr><td>1.</td><td>¿Cómo calificarías tu experiencia de compra? (0 a 10)</td></tr>
+    <tr><td>2.</td><td>Del 1 al 5, ¿qué tan satisfecho/a estás con la atención del vendedor?</td></tr>
+    <tr><td>3.</td><td>¿La entrega fue como te prometieron: fecha, horario y estado de la unidad? (Sí/No)</td></tr>
+    <tr><td>4.</td><td>¿Todo lo que pagaste figura en tus recibos? (Sí/No)</td></tr>
+    <tr><td>5.</td><td>Comentario (opcional)</td></tr>
+   </table><button class="btn sm ghost" style="margin-top:10px" onclick="verEncuestaDemo()">Ver la encuesta como la ve el cliente</button>
+   <div class="hint">Alerta si: experiencia de 0 a 6, atención de 1 a 3, algún "No" o un comentario. Si dice que pagó algo que no figura en los recibos, la alerta es de posible pago fuera de Caja.</div></div>
    <div class="card"><h3>Respuestas</h3>
-    <table><tr><th>Cliente</th><th>Vendedor</th><th>Seña declarada</th><th>Auto anterior</th></tr>
-    ${S.encuestas.map(e=>{const c=cli(e.cliente);return `<tr class="${e.afuera?'row-flag':''}"><td>${esc(c.nombre)}</td><td>${c.vendedor}</td><td>${esc(e.sena)}</td><td>${esc(e.autoAnterior)}${e.afuera?' <span class="pill p-bad">Revisar</span>':''}</td></tr>`}).join('')}
+    <table><tr><th>Cliente</th><th>Vendedor</th><th>Exp.</th><th>Aten.</th><th>Entrega</th><th>Pagos en recibos</th></tr>
+    ${S.encuestas.map(e=>{const c=cli(e.cliente),mal=!e.pagos||e.exp<=6||e.aten<=3||!e.entrega;return `<tr class="${!e.pagos?'row-flag':''}"><td>${esc(c.nombre)}${e.comentario?`<br><small>"${esc(e.comentario)}"</small>`:''}</td><td>${c.vendedor}</td><td>${e.exp}/10</td><td>${e.aten}/5</td><td>${sn(e.entrega)}</td><td>${sn(e.pagos)}${mal?' <span class="pill p-bad">Revisar</span>':''}</td></tr>`}).join('')}
     </table><div class="hint">Pablo Ibáñez dice que dejó $500.000 en efectivo al vendedor: en Caja no hay ninguna seña suya registrada.</div></div>
   </div>`;
 },
@@ -1323,7 +1327,23 @@ function pedirDesc(e){e.preventDefault();const cid=$('#dCli').value;if(!cli(cid)
 function aprobar(id,ok){const d=S.descuentos.find(x=>x.id===id);d.estado=ok?'Aprobado':'Rechazado';anotar(d.cliente,`Descuento de ${money(d.monto)} ${d.estado.toLowerCase()}.`);toast('Descuento '+d.estado.toLowerCase());render();}
 function enviarEC(cid,saldo){if(!puede('entregar'))return;S.estadoCuentaEnviado[cid]=true;anotar(cid,`Estado de cuenta enviado por WhatsApp. Saldo ${money(saldo)}.`);const pag=S.pagos.filter(p=>p.cliente===cid);
   enviarMsg(cid,`Estado de cuenta: registramos ${pag.length} pago(s) por un total de ${money(pag.reduce((a,p)=>a+p.monto,0))}. Saldo: ${money(saldo)}. Si entregó algún pago que no figura acá, comuníquese con Administración antes de retirar la unidad.`);render();}
-function entregar(cid){cli(cid).estado='Entregado';anotar(cid,'Unidad entregada. La encuesta postventa sale en 3 días.');toast('Unidad entregada. La encuesta postventa sale en 3 días.');render();}
+function entregar(cid){cli(cid).estado='Entregado';anotar(cid,'Unidad entregada. La encuesta de venta sale en 3 días por WhatsApp (y mail).');toast('Unidad entregada. La encuesta de venta sale en 3 días por WhatsApp (y mail, si tiene).');render();}
+// Vista previa de la encuesta tal como la abre el cliente desde el link.
+function verEncuestaDemo(){const w=window.open('','_blank');if(!w)return;const r=(n,v,c)=>`<div class="ops ${c}">${v.map(x=>`<label><input type="radio" name="${n}"><span>${x}</span></label>`).join('')}</div>`;
+ w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Encuesta de venta</title><style>
+ body{margin:0;font-family:system-ui,sans-serif;background:#eef2f7;color:#0f172a}.h{max-width:680px;margin:20px auto;padding:0 14px 40px}.c{background:#fff;border:1px solid #e2e8f0;border-radius:14px;margin-top:12px;padding:18px 22px}
+ .cab{border-top:10px solid #1d4ed8}h1{font-size:20px;margin:0}.s{color:#64748b;font-size:14px}b.a{color:#1d4ed8}.p{font-weight:600;margin:0 0 10px}.ops{display:grid;gap:6px}.once{grid-template-columns:repeat(11,1fr)}.cinco{grid-template-columns:repeat(5,1fr);max-width:360px}.dos{grid-template-columns:repeat(2,110px)}
+ label{position:relative}input{position:absolute;opacity:0;inset:0}span{display:block;text-align:center;border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:10px 0;font-weight:600;cursor:pointer}input:checked+span{background:#1d4ed8;color:#fff}
+ textarea{width:100%;min-height:80px;border:1px solid #e2e8f0;border-radius:10px;padding:10px;font:inherit;box-sizing:border-box}button{margin-top:16px;width:100%;border:0;background:#1d4ed8;color:#fff;font-size:16px;font-weight:700;border-radius:12px;padding:14px}
+ @media(max-width:520px){.once{grid-template-columns:repeat(6,1fr)}.dos{grid-template-columns:1fr 1fr}}</style></head><body><div class="h">
+ <div class="c cab"><h1>Encuesta de satisfacción · Venta</h1><div class="s">${esc(KONC.nombre)} · te lleva menos de 1 minuto</div></div>
+ <div class="c">Hola <b class="a">Carla</b>, gracias por elegirnos para tu <b class="a">Strada Volcano Negro</b>. Queremos saber cómo fue tu experiencia de compra con <b class="a">Lucas</b>.</div>
+ <div class="c"><p class="p">1. ¿Cómo calificarías tu experiencia de compra? *</p>${r('a',[0,1,2,3,4,5,6,7,8,9,10],'once')}</div>
+ <div class="c"><p class="p">2. Del 1 al 5, ¿qué tan satisfecho/a estás con la atención de Lucas? *</p>${r('b',[1,2,3,4,5],'cinco')}</div>
+ <div class="c"><p class="p">3. ¿La entrega fue como te prometieron: fecha, horario y estado de la unidad? *</p>${r('c',['SÍ','NO'],'dos')}</div>
+ <div class="c"><p class="p">4. ¿Todo lo que pagaste figura en tus recibos? *</p>${r('d',['SÍ','NO'],'dos')}</div>
+ <div class="c"><p class="p">5. ¿Querés dejarnos algún comentario?</p><textarea placeholder="Tu comentario (opcional)"></textarea></div>
+ <button onclick="document.body.innerHTML='<div class=h><div class=c style=text-align:center;padding:36px><div style=font-size:44px>🙌</div><h2>¡Gracias por responder!</h2><p>(Vista previa del demo: no se guarda.)</p></div></div>'">Enviar</button></div></body></html>`);w.document.close();}
 
 // ---------- Alta de stock (manual y Excel) ----------
 const nrm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');

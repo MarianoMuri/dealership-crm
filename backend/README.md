@@ -121,7 +121,7 @@ curl -X POST localhost:3000/api/pagos -H "Authorization: Bearer $TOKEN" -H 'Cont
 
 1. Crear o verificar la cuenta de **Meta Business** a nombre de la empresa
 2. En **WhatsApp Manager**, conectar el número de la empresa. Si ya está en la app WhatsApp Business, se puede usar la coexistencia y seguir usando la app.
-3. Enviar a aprobación las plantillas de `plantillas/`: `confirmacion_pago`, `estado_cuenta` y `encuesta_postventa` (categoría **Utility**) y `seguimiento_lead` (categoría **Marketing**, la usa el asistente para retomar contacto), idioma `es_AR`. La encuesta lleva tres botones de respuesta rápida: "Muy bien", "Regular" y "Mal".
+3. Enviar a aprobación las plantillas de `plantillas/`: `confirmacion_pago`, `estado_cuenta` y `encuesta_venta` (categoría **Utility**) y `seguimiento_lead` (categoría **Marketing**, la usa el asistente para retomar contacto), idioma `es_AR`. La encuesta de venta manda el link propio del cliente (`/e/...`); la misma encuesta sale por mail si el cliente tiene mail.
 4. Crear un **token de usuario del sistema** con permisos `whatsapp_business_messaging` y `whatsapp_business_management`.
 5. Completar `.env`: `WA_PHONE_NUMBER_ID`, `WA_TOKEN`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN`, `TEL_ADMINISTRACION`, y poner `WA_SIMULAR=false`.
 6. En la app de Meta, configurar el webhook con la URL `https://<dominio>/webhooks/whatsapp`, el mismo `WA_VERIFY_TOKEN`, y suscribirse al campo `messages`.

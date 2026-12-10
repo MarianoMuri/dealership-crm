@@ -1,0 +1,12 @@
+{
+  "name": "encuesta_venta",
+  "language": "es_AR",
+  "category": "UTILITY",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Hola {{1}}, ¿cómo va todo con tu {{2}}? En {{3}} queremos saber cómo fue tu compra. Nos ayudás con esta encuesta de 1 minuto: {{4}}\n\n¡Gracias!",
+      "example": { "body_text": [["Carla", "Strada Volcano Negro", "Concesionaria Demo", "https://crm.ejemplo.com/e/k8Qz2mPx7vN4tR6wY1aB3cD5"]] }
+    }
+  ]
+}

@@ -262,3 +262,5 @@ button.link{background:none;border:0;color:var(--brand,#1f4fd8);cursor:pointer;f
 .ok-msg{background:#f0fdf4;border:1px solid #86efac;color:#166534;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px}
 /* Celular mal cargado */
 input.invalido{border-color:#dc2626;background:#fef2f2}.campo-error{color:#b91c1c;font-size:12px}
+
+.txt-mal{color:#b91c1c}
