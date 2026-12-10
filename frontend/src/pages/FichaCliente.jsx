@@ -14,6 +14,7 @@ import { EditorTitulares, SeccionTitulares } from '../components/Titulares';
 import { CamposPreventa, SeccionPreventa, armarPreventa, preventaInicial } from '../components/Preventa';
 import { PeritajesCliente } from './Peritajes';
 import PedirFinanciacion from '../components/PedirFinanciacion';
+import EncuestaVenta from '../components/EncuestaVenta';
 
 const ABIERTOS = ['Lead nuevo', 'En seguimiento', 'Próximo a vender', 'Venta informada'];
 const CON_UNIDAD = ['Reservado', 'Vendido', 'Entregado'];
@@ -369,6 +370,7 @@ export default function FichaCliente() {
             <SeccionPreventa cliente={cliente} version={version} avisar={avisar}
               puedeEditar={['gerente', 'duenio', 'admin'].includes(usuario.rol) || (usuario.rol === 'vendedor' && esSuyo && !['Facturado', 'Entregado'].includes(cliente.estado))} />
           )}
+          {['admin', 'gerente', 'duenio'].includes(usuario.rol) && <EncuestaVenta clienteId={cliente.id} version={version} />}
           {conUnidad && <Documentacion key={`doc${version}`} clienteId={cliente.id} puedeMarcar={jefe || usuario.rol === 'admin'} />}
         </div>
         <div>

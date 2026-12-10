@@ -88,6 +88,12 @@ router.put('/:id/titulares', conErrores(async (req, res) => {
 }));
 
 // Preventa: la ven quienes ven al cliente; la corrigen el vendedor, Administración y Gerencia; la firma cada sector.
+// Encuesta de venta del cliente: la ven Gerencia y Administración.
+router.get('/:id/encuesta', requiereRol('admin', 'gerente', 'duenio'), conErrores(async (req, res) => {
+  const c = await svc.buscarVisible(req.user, req.params.id);
+  // eslint-disable-next-line global-require
+  res.json({ encuesta: await require('../encuestas/servicio').deCliente(c.id) });
+}));
 router.get('/:id/preventa', conErrores(async (req, res) => {
   const c = await svc.buscarVisible(req.user, req.params.id);
   res.json({ preventa: await preventas.ver(c, req.user), titulares: await titularesDe(c.id) });
