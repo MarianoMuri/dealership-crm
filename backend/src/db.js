@@ -177,7 +177,9 @@ const Configuracion = sequelize.define('Configuracion', {
 
 // ---------- Caja ----------
 const ETAPAS_FINANCIACION = ['Carpeta en armado', 'Enviada a la entidad', 'Aprobada', 'Prenda firmada', 'Liquidada'];
-const TIPOS_FINANCIACION = ['Crédito prendario', 'Plan de ahorro', 'Leasing'];
+const TIPOS_FINANCIACION = ['Crédito prendario', 'Crédito personal', 'Plan de ahorro', 'Leasing'];
+// Entidades para elegir al pedir una financiación (más las de las líneas cargadas en el asistente). "Otro" pide detalle.
+const ENTIDADES_FINANCIACION = ['Banco Nación', 'Banco Provincia', 'Banco Galicia', 'Banco Santander', 'Banco Macro', 'BBVA', 'Financiera de la marca', 'Plan de ahorro de la marca'];
 
 // Líneas de financiación que ofrece la concesionaria. Las carga y actualiza Gerencia (las tasas cambian seguido).
 // El asistente simula cuotas con estas líneas, siempre "sujeto a aprobación".
@@ -240,6 +242,8 @@ const Financiacion = sequelize.define('Financiacion', {
   entidad: { type: DataTypes.STRING, allowNull: false },
   monto: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
   cuotas: { type: DataTypes.INTEGER, allowNull: false },
+  gastos: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 }, // gastos del crédito
+  observaciones: { type: DataTypes.TEXT }, // detalle (obligatorio si la entidad es "Otro")
   estado: { type: DataTypes.ENUM(...ETAPAS_FINANCIACION, 'Rechazada'), allowNull: false, defaultValue: 'Carpeta en armado' },
   pedidoPor: { type: DataTypes.STRING, allowNull: false },
   pagoId: { type: DataTypes.INTEGER }, // pago generado al liquidarse
@@ -592,7 +596,7 @@ module.exports = {
   Usuario, Sesion, Invitacion, Cliente, Evento, Pago, MensajeWA, Alerta, Auditoria,
   Unidad, Usado, CambioPrecio, Gasto, Foto, Peritaje, ESTADOS_PERITAJE, VTV, CUBIERTAS,
   Derivacion, Presupuesto, TIPOS_PRESUPUESTO, TIPOS_OPERACION, PruebaManejo, ESTADOS_PRUEBA, Adjunto,
-  Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, LineaFinanciacion, ResumenDiario,
+  Descuento, Factura, Financiacion, ETAPAS_FINANCIACION, TIPOS_FINANCIACION, ENTIDADES_FINANCIACION, LineaFinanciacion, ResumenDiario,
   Documento, Configuracion, Concesionaria, Notificacion,
   Titular, CambioTitular, TitularVenta, CONDICIONES_IVA, ESTADOS_CIVILES,
   Preventa, PreventaFirma, SECTORES_PREVENTA,

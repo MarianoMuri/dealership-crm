@@ -1,5 +1,5 @@
 const express = require('express');
-const { Cliente, Descuento, Factura, Financiacion, TIPOS_FINANCIACION, ETAPAS_FINANCIACION } = require('../db');
+const { Cliente, Descuento, Factura, Financiacion, LineaFinanciacion, TIPOS_FINANCIACION, ETAPAS_FINANCIACION, ENTIDADES_FINANCIACION } = require('../db');
 const { procesarMensaje } = require('../whatsapp/servicio');
 const caja = require('../caja/servicio');
 const facturacion = require('../facturacion/servicio');
@@ -62,15 +62,20 @@ router.get('/facturas', h(async (req, res) => {
 }));
 
 // ---------- Financiaciones ----------
-router.get('/financiaciones/opciones', (_req, res) => res.json({ tipos: TIPOS_FINANCIACION, etapas: ETAPAS_FINANCIACION }));
+router.get('/financiaciones/opciones', h(async (_req, res) => {
+  // Entidades: las habituales más las de las líneas cargadas en el asistente; al final "Otro" (con detalle).
+  const lineas = await LineaFinanciacion.findAll({ attributes: ['entidad'], where: { activa: true } });
+  const entidades = [...new Set([...ENTIDADES_FINANCIACION, ...lineas.map((l) => l.entidad)])].sort((a, b) => a.localeCompare(b, 'es'));
+  res.json({ tipos: TIPOS_FINANCIACION, etapas: ETAPAS_FINANCIACION, entidades: [...entidades, 'Otro'] });
+}));
 router.post('/financiaciones', h(async (req, res) => {
   const f = await financiacion.pedir(req.body?.clienteId, req.body || {}, req.user);
-  res.status(201).json({ financiacion: numeros(f, ['monto']) });
+  res.status(201).json({ financiacion: numeros(f, ['monto', 'gastos']) });
 }));
 router.get('/financiaciones', h(async (req, res) => {
   if (['recepcion', 'usados'].includes(req.user.rol)) return res.status(403).json({ error: 'Tu rol no ve financiaciones.' });
   const lista = await Financiacion.findAll({ include: [{ model: Cliente, attributes: ['id', 'nombre', 'vendedorId'], where: soloSusClientes(req) }], order: [['updatedAt', 'DESC']], limit: 200 });
-  res.json({ financiaciones: lista.map((f) => numeros(f, ['monto'])) });
+  res.json({ financiaciones: lista.map((f) => numeros(f, ['monto', 'gastos'])) });
 }));
 router.post('/financiaciones/:id/avanzar', h(async (req, res) => {
   const r = await financiacion.avanzar(req.params.id, req.user);

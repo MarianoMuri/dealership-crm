@@ -11,15 +11,19 @@ async function pedir(clienteId, datos, actor) {
   if (!c || (actor.rol === 'vendedor' && c.vendedorId !== actor.id)) throw new ErrorCaja('Cliente inexistente.', 404);
   if (['Entregado', 'No compró'].includes(c.estado)) throw new ErrorCaja(`El cliente está "${c.estado}".`);
   if (!TIPOS_FINANCIACION.includes(datos.tipo)) throw new ErrorCaja('Tipo de financiación inválido.');
-  const entidad = String(datos.entidad || '').trim();
+  const entidad = String(datos.entidad || '').trim().slice(0, 120);
   if (entidad.length < 3) throw new ErrorCaja('Indicá la entidad (banco o financiera).');
+  const observaciones = String(datos.observaciones || '').trim().slice(0, 1000) || null;
+  if (entidad === 'Otro' && (!observaciones || observaciones.length < 3)) throw new ErrorCaja('Entidad "Otro": escribí en observaciones cuál es.');
   const monto = Number(datos.monto); const cuotas = Number(datos.cuotas);
+  const gastos = datos.gastos === undefined || datos.gastos === '' ? 0 : Math.round(Number(datos.gastos) * 100) / 100;
   if (!(monto > 0)) throw new ErrorCaja('El monto tiene que ser mayor a cero.');
+  if (!(gastos >= 0) || gastos > 1e12) throw new ErrorCaja('Los gastos del crédito tienen que ser un monto válido.');
   if (!(Number.isInteger(cuotas) && cuotas >= 1 && cuotas <= 120)) throw new ErrorCaja('Cuotas inválidas (1 a 120).');
 
   return sequelize.transaction(async (transaction) => {
-    const f = await Financiacion.create({ clienteId: c.id, tipo: datos.tipo, entidad, monto, cuotas, pedidoPor: actor.nombre }, { transaction });
-    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Financiación pedida: ${datos.tipo} ${entidad} · ${pesos(monto)} en ${cuotas} cuotas` }, { transaction });
+    const f = await Financiacion.create({ clienteId: c.id, tipo: datos.tipo, entidad, monto, cuotas, gastos, observaciones, pedidoPor: actor.nombre }, { transaction });
+    await Evento.create({ clienteId: c.id, tipo: 'SISTEMA', autor: actor.nombre, detalle: `Financiación pedida: ${datos.tipo} ${entidad} · ${pesos(monto)} en ${cuotas} cuotas${gastos ? ` · gastos del crédito ${pesos(gastos)}` : ''}${observaciones ? ` · ${observaciones}` : ''}` }, { transaction });
     await Auditoria.create({ usuario: actor.nombre, area: 'Financiación', accion: 'Solicitud de financiación', detalle: `${c.nombre} · ${datos.tipo} ${entidad} · ${pesos(monto)} en ${cuotas} cuotas` }, { transaction });
     return f;
   });
