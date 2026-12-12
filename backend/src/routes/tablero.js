@@ -9,17 +9,20 @@ const router = express.Router();
  * GET /api/tablero                 → Recepción ve la suma de todos los vendedores
  * GET /api/tablero?vendedorId=7    → Gerente y Dueño eligen un vendedor (sin vendedorId: todos)
  * GET /api/tablero?vendedorId=yo   → Gerente y Dueño ven su propio tablero (los clientes que atienden ellos)
+ * GET /api/tablero?q=texto         → Buscador: el vendedor busca en todos sus clientes (también los históricos);
+ *                                    Recepción, Gerente y Dueño, en los de todos los vendedores.
  */
 router.get('/', async (req, res) => {
   const { rol } = req.user;
-  if (rol === 'vendedor') return res.json(await tablero(req.user.id));
+  const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+  if (rol === 'vendedor') return res.json(await tablero(req.user.id, { q }));
   if (rol === 'recepcion') {
     // Recepción ve la suma de los leads, pero no el ranking de ventas.
-    const { ranking, posicion, ...t } = await tablero(null);
+    const { ranking, posicion, ...t } = await tablero(null, { q });
     return res.json(t);
   }
   if (!['gerente', 'duenio'].includes(rol)) return res.status(403).json({ error: 'Tu rol no tiene tablero de ventas.' });
-  if (!req.query.vendedorId || req.query.vendedorId === 'todos') return res.json(await tablero(null));
+  if (!req.query.vendedorId || req.query.vendedorId === 'todos' || (q && q.trim().length >= 2)) return res.json(await tablero(null, { q }));
   if (req.query.vendedorId === 'yo') return res.json(await tablero(req.user.id));
   const id = Number(req.query.vendedorId);
   const v = id && await Usuario.findOne({ where: { id, rol: ATIENDEN_CLIENTES } });

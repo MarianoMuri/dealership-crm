@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSesion } from '../lib/sesion';
@@ -150,8 +150,8 @@ function NoVendido({ c, conVendedor, vendido }) {
   );
 }
 
-function MesNoVendidos({ m, conVendedor, vendido }) {
-  const [abierto, setAbierto] = useState(false);
+function MesNoVendidos({ m, conVendedor, vendido, buscando }) {
+  const [abierto, setAbierto] = useState(Boolean(buscando));
   return (
     <div className="nv-mes">
       <button type="button" className="nv-fila" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
@@ -163,7 +163,7 @@ function MesNoVendidos({ m, conVendedor, vendido }) {
 }
 
 /** Panel de "Vendidos" o "No vendidos": por mes, y "Cálculo entre fechas". */
-function PanelNoVendidos({ datos, conVendedor, vendedorId, vendido = false }) {
+function PanelNoVendidos({ datos, conVendedor, vendedorId, vendido = false, buscando }) {
   const hoy = new Date().toISOString().slice(0, 10);
   const [rango, setRango] = useState({ desde: '', hasta: hoy });
   const [calc, setCalc] = useState(null);
@@ -177,8 +177,8 @@ function PanelNoVendidos({ datos, conVendedor, vendedorId, vendido = false }) {
   return (
     <div className="card nv">
       <div className={`nv-hd${vendido ? ' v' : ''}`}>{vendido ? 'Vendidos' : 'No vendidos'}{calc ? ` · del ${fecha(`${rango.desde}T12:00:00`)} al ${fecha(`${rango.hasta}T12:00:00`)} (${calc.cantidad})` : ''}</div>
-      {!meses.length && <p className="muted" style={{ padding: '10px 16px' }}>No hay {vendido ? 'ventas' : 'no vendidos'} en este período.</p>}
-      {meses.map((m) => <MesNoVendidos key={m.mes} m={m} conVendedor={conVendedor} vendido={vendido} />)}
+      {!meses.length && <p className="muted" style={{ padding: '10px 16px' }}>No hay {vendido ? 'ventas' : 'no vendidos'} {buscando ? 'que coincidan' : 'en este período'}.</p>}
+      {meses.map((m) => <MesNoVendidos key={`${buscando || ''}${m.mes}`} m={m} conVendedor={conVendedor} vendido={vendido} buscando={buscando} />)}
       <div className="nv-mes">
         <button type="button" className="nv-fila" onClick={() => setVerRango(!verRango)} aria-expanded={verRango}><span>📅 Cálculo entre fechas</span></button>
         {verRango && (
@@ -196,14 +196,14 @@ function PanelNoVendidos({ datos, conVendedor, vendedorId, vendido = false }) {
 }
 
 /** "Próximos a ser vendidos": los mismos grupos que "Oportunidades en seguimiento". */
-function PanelProximos({ datos, conVendedor }) {
+function PanelProximos({ datos, conVendedor, buscando }) {
   return (
     <div className="card nv">
       <div className="nv-hd p">Próximos a ser vendidos</div>
       <div className="grid g2" style={{ padding: 12 }}>
-        <Grupo titulo="Atrasados" grupo={datos.atrasados} vacio="Nada atrasado." conFecha alerta conVendedor={conVendedor} />
-        <Grupo titulo="Para hoy" grupo={datos.paraHoy} vacio="Nada para hoy." conFecha conVendedor={conVendedor} />
-        <Grupo titulo="Para los próximos días" grupo={datos.proximosDias} vacio="Nada agendado." conFecha conVendedor={conVendedor} />
+        {(!buscando || datos.atrasados.cantidad > 0) && <Grupo titulo="Atrasados" grupo={datos.atrasados} vacio="Nada atrasado." conFecha alerta conVendedor={conVendedor} />}
+        {(!buscando || datos.paraHoy.cantidad > 0) && <Grupo titulo="Para hoy" grupo={datos.paraHoy} vacio="Nada para hoy." conFecha conVendedor={conVendedor} />}
+        {(!buscando || datos.proximosDias.cantidad > 0) && <Grupo titulo="Para los próximos días" grupo={datos.proximosDias} vacio="Nada agendado." conFecha conVendedor={conVendedor} />}
         {datos.sinFecha.cantidad > 0 && <Grupo titulo="Reservados o con venta informada (sin próxima acción)" grupo={datos.sinFecha} vacio="" conVendedor={conVendedor} />}
       </div>
     </div>
@@ -291,6 +291,29 @@ function DatosDerivados({ lista }) {
   );
 }
 
+/** "Encontré 7: 2 en Leads nuevos, 1 en Seguimiento…": cuántos hay y en qué sección del tablero. */
+export function seccionesBusqueda(d) {
+  return [
+    ['Leads nuevos', d.leadsNuevos.cantidad],
+    ['Oportunidades en seguimiento', d.enSeguimiento.cantidad],
+    ['Próximos a ser vendidos', d.proximos?.cantidad ?? d.proximosAVender],
+    ['Vendidos', d.vendidosPorMes?.cantidad ?? d.vendidos],
+    ['No vendidos', d.noVendidos?.cantidad ?? d.noCompraron],
+  ].filter(([, n]) => n > 0);
+}
+function ResumenBusqueda({ datos, texto, vendedor }) {
+  const secciones = seccionesBusqueda(datos);
+  const total = secciones.reduce((a, [, n]) => a + n, 0);
+  return (
+    <div className="busca-resumen" role="status">
+      🔍 {total ? <>Encontré <b className="busca-total">{total}</b> {total === 1 ? 'resultado' : 'resultados'} para “<b>{texto}</b>” {vendedor ? 'en todos tus clientes' : 'en todos los vendedores'}:{' '}
+        {secciones.map(([l, n]) => <span key={l} className="busca-chip"><b>{n}</b> en {l}</span>)}
+        <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>Seguí escribiendo para achicar, o entrá al que buscás desde su sección.</div></>
+        : <>No encontré nada para “<b>{texto}</b>” {vendedor ? 'en tus clientes' : 'en ningún vendedor'}.</>}
+    </div>
+  );
+}
+
 export default function Tablero() {
   const { usuario } = useSesion();
   const vendedor = usuario.rol === 'vendedor';
@@ -300,7 +323,13 @@ export default function Tablero() {
   const lista = useDatos(vendedor || recepcion ? null : '/api/clientes/vendedores');
   const vendedores = (lista.datos?.vendedores || []).filter((u) => u.id !== usuario.id);
   const mio = vendedorId === 'yo';
-  const { datos, error, cargando } = useDatos('/api/tablero', vendedor || recepcion ? undefined : { vendedorId });
+  // Buscador: filtra el mismo tablero (como en Tecnom). Espera a que termines de escribir para consultar.
+  const [texto, setTexto] = useState('');
+  const [q, setQ] = useState('');
+  useEffect(() => { const t = setTimeout(() => setQ(texto.trim().length >= 2 ? texto.trim() : ''), 300); return () => clearTimeout(t); }, [texto]);
+  const params = { ...(vendedor || recepcion ? {} : { vendedorId }), ...(q ? { q } : {}) };
+  const { datos, error, cargando } = useDatos('/api/tablero', Object.keys(params).length ? params : undefined);
+  const buscando = datos?.busqueda || '';
   const todos = Boolean(datos?.todos);
   const puedeAtender = !recepcion && !todos;
   const [panel, setPanel] = useState(null);
@@ -317,8 +346,14 @@ export default function Tablero() {
           {!recepcion && <Link className="btn ghost" to="/calendario">📅 Calendario</Link>}
         </div>
       </div>
-      {!vendedor && !recepcion && (
-        <div className="barra">
+      <div className="barra">
+        <Campo label="Buscar" ayuda={vendedor ? 'En todos tus clientes, también los históricos.' : 'En los clientes de todos los vendedores.'}>
+          <span className="busca-tab">
+            <input type="text" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nombre, celular o patente" maxLength={60} aria-label="Buscar en el tablero" />
+            {texto && <button type="button" className="btn sm ghost" onClick={() => setTexto('')} aria-label="Limpiar búsqueda">✕</button>}
+          </span>
+        </Campo>
+        {!vendedor && !recepcion && !buscando && (
           <Campo label="Ver">
             <select value={vendedorId} onChange={(e) => setVendedorId(e.target.value)}>
               <option value="yo">Mis clientes (los que atiendo yo)</option>
@@ -326,9 +361,10 @@ export default function Tablero() {
               {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
             </select>
           </Campo>
-        </div>
-      )}
-      {!vendedor && (recepcion || todos) && <ParaReasignar />}
+        )}
+      </div>
+      {buscando && datos && <ResumenBusqueda datos={datos} texto={buscando} vendedor={vendedor} />}
+      {!vendedor && (recepcion || todos) && !buscando && <ParaReasignar />}
       <ErrorMsg error={error} />
       {cargando && !datos && <Cargando />}
       {datos && (
@@ -342,22 +378,22 @@ export default function Tablero() {
             <Kpi valor={datos.noVendidos?.cantidad ?? datos.noCompraron} label="No vendidos" clase="bad" onClick={() => setPanel(panel === 'nv' ? null : 'nv')} activo={panel === 'nv'} />
             {!todos && !mio && <Kpi valor={datos.posicion ? `#${datos.posicion}` : '—'} label="Ranking" />}
           </div>
-          {panel === 'nv' && <PanelNoVendidos datos={datos.noVendidos} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} />}
-          {panel === 'v' && <PanelNoVendidos vendido datos={datos.vendidosPorMes} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} />}
-          {panel === 'px' && <PanelProximos datos={datos.proximos} conVendedor={todos} />}
+          {(panel === 'nv' || (buscando && datos.noVendidos.cantidad > 0)) && <PanelNoVendidos datos={datos.noVendidos} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} buscando={buscando} />}
+          {(panel === 'v' || (buscando && datos.vendidosPorMes.cantidad > 0)) && <PanelNoVendidos vendido datos={datos.vendidosPorMes} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} buscando={buscando} />}
+          {(panel === 'px' || (buscando && datos.proximos.cantidad > 0)) && <PanelProximos datos={datos.proximos} conVendedor={todos} buscando={buscando} />}
           <div className="grid g2">
             <div>
-              <Grupo titulo="Demorados en la atención (más de 1 hora)" grupo={datos.leadsNuevos.demorados} vacio="Ninguno demorado." leads alerta conVendedor={todos} puedeAtender={puedeAtender} />
-              <Grupo titulo="Derivados recientemente" grupo={datos.leadsNuevos.derivadosRecientemente} vacio="Sin leads nuevos." leads conVendedor={todos} puedeAtender={puedeAtender} />
+              {(!buscando || datos.leadsNuevos.demorados.cantidad > 0) && <Grupo titulo="Demorados en la atención (más de 1 hora)" grupo={datos.leadsNuevos.demorados} vacio="Ninguno demorado." leads alerta conVendedor={todos} puedeAtender={puedeAtender} />}
+              {(!buscando || datos.leadsNuevos.derivadosRecientemente.cantidad > 0) && <Grupo titulo="Derivados recientemente" grupo={datos.leadsNuevos.derivadosRecientemente} vacio="Sin leads nuevos." leads conVendedor={todos} puedeAtender={puedeAtender} />}
             </div>
             <div>
-              <Grupo titulo="Atrasados" grupo={datos.enSeguimiento.atrasados} vacio="Nada atrasado." conFecha conVendedor={todos} />
-              <Grupo titulo="Para hoy" grupo={datos.enSeguimiento.paraHoy} vacio="Nada para hoy." conFecha conVendedor={todos} />
-              <Grupo titulo="Próximos días" grupo={datos.enSeguimiento.proximosDias} vacio="Sin seguimientos agendados." conFecha conVendedor={todos} />
+              {(!buscando || datos.enSeguimiento.atrasados.cantidad > 0) && <Grupo titulo="Atrasados" grupo={datos.enSeguimiento.atrasados} vacio="Nada atrasado." conFecha conVendedor={todos} />}
+              {(!buscando || datos.enSeguimiento.paraHoy.cantidad > 0) && <Grupo titulo="Para hoy" grupo={datos.enSeguimiento.paraHoy} vacio="Nada para hoy." conFecha conVendedor={todos} />}
+              {(!buscando || datos.enSeguimiento.proximosDias.cantidad > 0) && <Grupo titulo="Próximos días" grupo={datos.enSeguimiento.proximosDias} vacio="Sin seguimientos agendados." conFecha conVendedor={todos} />}
             </div>
           </div>
-          {datos.datosDerivados?.length > 0 && <DatosDerivados lista={datos.datosDerivados} />}
-          {datos.ranking && <div className="card">
+          {!buscando && datos.datosDerivados?.length > 0 && <DatosDerivados lista={datos.datosDerivados} />}
+          {!buscando && datos.ranking && <div className="card">
             <h3>Ranking de ventas</h3>
             <ol>{datos.ranking.map((r) => <li key={r.vendedorId}>{r.nombre} — {r.ventas}</li>)}</ol>
           </div>}
