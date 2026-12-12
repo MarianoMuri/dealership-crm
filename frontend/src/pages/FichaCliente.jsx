@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { useAccion, useDatos } from '../lib/hooks';
 import { useSesion } from '../lib/sesion';
 import { desdeInputFecha, esJefe, fechaHora, mananaALas, paraInputFecha, pesos } from '../lib/formato';
+import Necesidades from '../components/Necesidades';
 import { Campo, Cargando, ErrorMsg, Modal, Pill, useAviso } from '../components/ui';
 import Conversacion from '../components/Conversacion';
 import AyudaVendedor from '../components/AyudaVendedor';
@@ -74,13 +75,16 @@ function InteresadoEn({ valor, onCambio, tipos = ['0km', 'Usado', 'Sin definir']
 
 function Seguimiento({ cliente, onCerrar, onListo }) {
   const [f, setF] = useState({ tipo: 'LLAMADO', detalle: '', proximaAccion: 'Realizar seguimiento', proximoContacto: mananaALas(11), proximoAVender: false });
+  // Necesidades del cliente: texto libre (como en Tecnom). Se abre con el link y se guarda junto con el seguimiento.
+  const [necesidades, setNecesidades] = useState(cliente.necesidades || '');
+  const [verNec, setVerNec] = useState(Boolean(cliente.necesidades));
   const [interes, setInteres] = useState({ tipo: cliente.interesTipo || 'Sin definir', interes: cliente.interesTipo && cliente.interesTipo !== 'Sin definir' ? (cliente.interes || '') : '', otro: false });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <Accion titulo={cliente.estado === 'Lead nuevo' ? 'Atender' : 'Registrar seguimiento'} boton="Guardar" onCerrar={onCerrar} onListo={onListo}
       enviar={() => api(`/api/clientes/${cliente.id}/seguimientos`, {
         method: 'POST',
-        body: { ...f, proximoContacto: desdeInputFecha(f.proximoContacto), interesTipo: interes.tipo, interes: interes.interes },
+        body: { ...f, proximoContacto: desdeInputFecha(f.proximoContacto), interesTipo: interes.tipo, interes: interes.interes, ...(verNec ? { necesidades } : {}) },
       })}>
       {cliente.interes && <p className="muted">Consulta: {cliente.interes}</p>}
       <InteresadoEn valor={interes} onCambio={setInteres} />
@@ -95,6 +99,9 @@ function Seguimiento({ cliente, onCerrar, onListo }) {
       {['Lead nuevo', 'En seguimiento'].includes(cliente.estado) && (
         <label className="opciones"><span><input type="checkbox" checked={f.proximoAVender} onChange={(e) => setF({ ...f, proximoAVender: e.target.checked })} />Está próximo a comprar</span></label>
       )}
+      {!verNec
+        ? <button type="button" className="link" onClick={() => setVerNec(true)}>Ingresar necesidades del cliente</button>
+        : <Campo label="Necesidades del cliente"><textarea value={necesidades} onChange={(e) => setNecesidades(e.target.value)} maxLength={2000} rows={4} placeholder="Qué busca: modelo, uso, cómo piensa pagar, si entrega usado, plazos…" /></Campo>}
     </Accion>
   );
 }
@@ -341,6 +348,7 @@ export default function FichaCliente() {
               {cliente.motivoNoCompra && <><dt>No compró</dt><dd>{cliente.motivoNoCompra}</dd></>}
               {cliente.encuestaRespuesta && <><dt>Encuesta postventa</dt><dd><Pill clase={cliente.encuestaRespuesta === 'Muy bien' ? 'p-ok' : 'p-bad'}>{cliente.encuestaRespuesta}</Pill></dd></>}
             </dl>
+            <Necesidades clienteId={cliente.id} valor={cliente.necesidades} puedeEditar={atiende} onGuardado={recargar} />
             <div className="acciones">
               {atiende && seguible && cliente.estado !== 'Venta informada' && <button type="button" className="btn" onClick={() => setModal('seguimiento')}>Registrar seguimiento</button>}
               {atiende && ['Lead nuevo', 'En seguimiento', 'Próximo a vender'].includes(cliente.estado) && <button type="button" className="btn ok" onClick={() => setModal('venta')}>✔ Vendido</button>}
