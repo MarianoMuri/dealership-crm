@@ -432,20 +432,44 @@ async function informarVenta(id, datos, actor) {
  * No vendidos agrupados por mes (como en Tecnom): cada cliente con sus datos, el motivo y el último evento.
  * Sin vendedor (null): los de todos. Sin fechas: el mes actual y el anterior.
  */
+/**
+ * Buscador del tablero: por nombre (todas las palabras, en cualquier orden y sin acentos),
+ * patente o modelo del usado, o celular (con 3 números o más). Devuelve el filtro, o null si no hay búsqueda.
+ */
+const esPgB = () => sequelize.getDialect() === 'postgres';
+const sinAcentosB = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '');
+const colB = (campo) => (esPgB()
+  ? sequelize.fn('translate', sequelize.fn('lower', sequelize.fn('coalesce', sequelize.col(`Cliente.${campo}`), '')), 'áéíóúüñàèìòù', 'aeiouunaeiou')
+  : sequelize.fn('lower', sequelize.fn('coalesce', sequelize.col(`Cliente.${campo}`), '')));
+function filtroBusqueda(q) {
+  const texto = String(q || '').trim().slice(0, 60);
+  if (texto.length < 2) return null;
+  const digitos = texto.replace(/\D/g, '');
+  const palabras = sinAcentosB(texto.toLowerCase()).replace(/[%_\\,.;]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 5);
+  const enTexto = palabras.length ? { [Op.and]: palabras.map((w) => ({ [Op.or]: ['nombre', 'usadoPatente', 'usadoModelo'].map((c) => sequelize.where(colB(c), { [Op.like]: `%${w}%` })) })) } : null;
+  const enCelular = digitos.length >= 3 && digitos.length === texto.replace(/[\s\-.()+]/g, '').length
+    ? { telefonoNormalizado: { [Op.like]: `%${digitos.replace(/^0+/, '')}%` } } : null;
+  const partes = [enTexto, enCelular].filter(Boolean);
+  return partes.length === 1 ? partes[0] : { [Op.or]: partes };
+}
+
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const CIERRES = {
   no: { estados: ['No compró'], campo: 'cerradoEn' },
   si: { estados: ['Vendido', 'Entregado'], campo: 'vendidoEn' },
 };
 /** Vendidos ("si") o no vendidos ("no") del período, agrupados por mes. */
-async function cerradosPorMes(tipo, vendedorId, { desde, hasta } = {}) {
+async function cerradosPorMes(tipo, vendedorId, { desde, hasta, q } = {}) {
   const { estados, campo } = CIERRES[tipo];
   const ahora = new Date();
   const ini = desde ? new Date(`${desde}T00:00:00-03:00`) : new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth() - 1, 1, 3));
   const fin = hasta ? new Date(new Date(`${hasta}T00:00:00-03:00`).getTime() + 86400000) : new Date(ahora.getTime() + 60000);
   if (Number.isNaN(ini.getTime()) || Number.isNaN(fin.getTime()) || fin <= ini) throw new ErrorCliente('Elegí un rango de fechas válido.');
-  const where = { estado: estados, [campo]: { [Op.gte]: ini, [Op.lt]: fin } };
+  const busqueda = filtroBusqueda(q);
+  // Con búsqueda se mira toda la historia, no solo los últimos meses.
+  const where = { estado: estados, ...(busqueda && !desde ? { [campo]: { [Op.ne]: null } } : { [campo]: { [Op.gte]: ini, [Op.lt]: fin } }) };
   if (vendedorId != null) where.vendedorId = vendedorId; else where.vendedorId = { [Op.ne]: null };
+  if (busqueda) where[Op.and] = [busqueda];
   const filas = await Cliente.findAll({
     where, order: [[campo, 'DESC']], limit: 1000,
     attributes: ['id', 'nombre', 'telefono', 'email', 'origen', 'estado', 'motivoNoCompra', 'interes', 'interesTipo', campo],
@@ -465,18 +489,21 @@ async function cerradosPorMes(tipo, vendedorId, { desde, hasta } = {}) {
     });
   }
   const lista = [...meses.values()].map((m) => ({ ...m, cantidad: m.clientes.length }));
-  return { desde: ini, hasta: fin, cantidad: filas.length, meses: lista };
+  return { desde: busqueda && !desde ? null : ini, hasta: fin, cantidad: filas.length, meses: lista };
 }
 const noVendidos = (vendedorId, rango) => cerradosPorMes('no', vendedorId, rango);
 const vendidosPorMes = (vendedorId, rango) => cerradosPorMes('si', vendedorId, rango);
 
 /** Tablero de un vendedor. Sin vendedor (null): la suma de todos, para Recepción y Gerencia. */
-async function tablero(vendedorId) {
+async function tablero(vendedorId, { q } = {}) {
   const todos = vendedorId == null;
+  const busqueda = filtroBusqueda(q);
   const clientes = await Cliente.findAll({
-    where: todos ? { vendedorId: { [Op.ne]: null } } : { vendedorId }, order: [['proximoContacto', 'ASC'], ['asignadoEn', 'ASC']],
+    where: { ...(todos ? { vendedorId: { [Op.ne]: null } } : { vendedorId }), ...(busqueda ? { [Op.and]: [busqueda] } : {}) },
+    order: [['proximoContacto', 'ASC'], ['asignadoEn', 'ASC']],
     // En el tablero de todos no entran los clientes de quien dejó de trabajar: esos están en "Para reasignar".
-    include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'], ...(todos ? { where: { activo: true }, required: true } : {}) }],
+    // Con el buscador sí aparecen, para encontrarlos igual.
+    include: [{ model: Usuario, as: 'vendedor', attributes: ['id', 'nombre'], ...(todos && !busqueda ? { where: { activo: true }, required: true } : {}) }],
     attributes: ['id', 'nombre', 'telefono', 'telefonoNormalizado', 'email', 'origen', 'estado', 'tieneUsado', 'usadoPatente', 'usadoModelo', 'asignadoEn', 'reconsultaEn', 'proximoContacto', 'proximaAccion', 'interes', 'interesTipo'],
   });
   const ahora = Date.now();
@@ -540,8 +567,9 @@ async function tablero(vendedorId) {
 
   return {
     todos,
-    noVendidos: await noVendidos(todos ? null : vendedorId),
-    vendidosPorMes: await vendidosPorMes(todos ? null : vendedorId),
+    busqueda: busqueda ? String(q).trim() : null,
+    noVendidos: await noVendidos(todos ? null : vendedorId, { q }),
+    vendidosPorMes: await vendidosPorMes(todos ? null : vendedorId, { q }),
     proximos,
     datosDerivados,
     leadsNuevos: {
@@ -751,4 +779,4 @@ async function reasignar(ids, vendedorId, actor) {
   });
 }
 
-module.exports = { alDejarDeTrabajar, paraReasignar, reasignar, ATIENDEN_CLIENTES, reabrir, REABRIBLES, vendedoresActivos, noVendidos, vendidosPorMes, derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
+module.exports = { filtroBusqueda, alDejarDeTrabajar, paraReasignar, reasignar, ATIENDEN_CLIENTES, reabrir, REABRIBLES, vendedoresActivos, noVendidos, vendidosPorMes, derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
