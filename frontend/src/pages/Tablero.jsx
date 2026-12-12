@@ -379,9 +379,9 @@ export default function Tablero() {
           <div className="tb">
             <div className="tb-main">
               <div>
-                <Recuadro icono="➜]" valor={datos.leadsNuevos.cantidad} label="Leads nuevos" estilo="gris" onClick={() => alternar('leads')} abierto={abiertos.leads} />
+                <Recuadro icono="➜]" valor={datos.leadsNuevos.cantidad} label="Leads nuevos" estilo="ambar" onClick={() => alternar('leads')} abierto={abiertos.leads} />
                 {abiertos.leads && (
-                  <Seccion titulo="Leads nuevos" color="#f3c04f">
+                  <Seccion titulo="Leads nuevos" color="#f0ad4e">
                     <SubGrupo icono="⚠" titulo="Demorados en la atención" grupo={datos.leadsNuevos.demorados} vacio="Ninguno demorado." leads alerta conVendedor={todos} puedeAtender={puedeAtender} />
                     <SubGrupo icono="🕒" titulo="Derivados recientemente" grupo={datos.leadsNuevos.derivadosRecientemente} vacio="Sin leads nuevos." leads conVendedor={todos} puedeAtender={puedeAtender} />
                   </Seccion>
@@ -398,7 +398,7 @@ export default function Tablero() {
                 )}
               </div>
               <div>
-                <Recuadro icono="🌡" valor={datos.proximos?.cantidad ?? datos.proximosAVender} label="Próximos a ser vendidos" estilo="gris" onClick={datos.proximos ? () => alternar('px') : undefined} abierto={abiertos.px} />
+                <Recuadro icono="🌡" valor={datos.proximos?.cantidad ?? datos.proximosAVender} label="Próximos a ser vendidos" estilo="acero" onClick={datos.proximos ? () => alternar('px') : undefined} abierto={abiertos.px} />
                 {abiertos.px && datos.proximos && <PanelProximos datos={datos.proximos} conVendedor={todos} />}
               </div>
               <div>

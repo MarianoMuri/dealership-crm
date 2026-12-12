@@ -280,6 +280,8 @@ input.invalido{border-color:#dc2626;background:#fef2f2}.campo-error{color:#b91c1
 .tb-rec-l{font-size:16px}
 .tb-rec.gris{background:#f4f4f4;color:#1c2230}
 .tb-rec.celeste{background:#6fcff5;color:#fff}
+.tb-rec.ambar{background:#f0ad4e;color:#fff}
+.tb-rec.acero{background:#6f9ec4;color:#fff}
 .tb-rec.verde{background:#a8d672;color:#fff}
 .tb-rec.rojo{background:#e8513b;color:#fff}
 .tb-sec{padding:0;overflow:hidden;margin-top:12px}

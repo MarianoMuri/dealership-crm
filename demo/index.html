@@ -976,7 +976,7 @@ tablero(){
    <div style="display:flex;gap:14px;align-items:end;flex-wrap:wrap"><div><input class="f" id="buscaTab" style="width:260px" placeholder="Buscar en tablero" title="Nombre, celular o patente del usado" value="${esc(buscaTxt)}" oninput="escribirBusca(this)">${hayBusca()?` <button class="btn sm ghost" onclick="buscaTxt='';render()">✕</button>`:''}</div>
    ${esV?`<b>${v}</b>`:esR?'<b>Suma de todos los vendedores</b>':`<div><label>Vendedor</label><select class="f" style="width:200px" onchange="tabVend=this.value;render()">${['Todos',quienSoy(),...VENDEDORES].map(x=>`<option ${x===v?'selected':''} value="${x}">${x==='Todos'?'Todos los vendedores':x===quienSoy()?'Mis clientes (los que atiendo yo)':x}</option>`).join('')}</select></div>`}</div></div>
   <div class="grid tb" style="gap:18px">
-   <div>${tile('➜]',sg.leads.reduce((a,g)=>a+g.lista.length,0),'Leads nuevos','#f4f4f4','#1c2230','',"panAbierto.leads=!panAbierto.leads;subAbierto=null;render()")}${panel('leads','Leads nuevos','#f3c04f',sg.leads)}</div>
+   <div>${tile('➜]',sg.leads.reduce((a,g)=>a+g.lista.length,0),'Leads nuevos','#f0ad4e','#fff','',"panAbierto.leads=!panAbierto.leads;subAbierto=null;render()")}${panel('leads','Leads nuevos','#f0ad4e',sg.leads)}</div>
    <div>${tile('📂',mis.filter(c=>c.estado==='Consulta'&&!c.reconsulta).length,'Oportunidades en seguimiento','#6fcff5','#fff','',"panAbierto.seg=!panAbierto.seg;subAbierto=null;render()")}${panel('seg','Oportunidades en seguimiento','#6fcff5',sg.seg)}</div>
    <div class="card" style="grid-row:span 2">
     <button class="btn" style="width:100%;margin:0 0 10px;background:#5cb85c" onclick="go('nueva')">＋ Crear oportunidad</button>
@@ -984,7 +984,7 @@ tablero(){
     <button class="btn ghost" style="width:100%;margin:0 0 10px" onclick="go('stock')">🚗 Ver stock completo</button>
     <div class="hint" style="margin-top:4px">Las oportunidades nuevas quedan registradas en la empresa, con la pregunta del usado obligatoria. Teléfono y usado no se pueden editar después.</div>
    </div>
-   <div>${tile('🌡',n(['Reservado','Venta informada','Próximo']),'Próximos a ser vendidos','#f4f4f4','#1c2230','',"panAbierto.px=!panAbierto.px;subAbierto=null;render()")}${panel('px','Próximos a ser vendidos','#6f9ec4',sg.px)}</div>
+   <div>${tile('🌡',n(['Reservado','Venta informada','Próximo']),'Próximos a ser vendidos','#6f9ec4','#fff','',"panAbierto.px=!panAbierto.px;subAbierto=null;render()")}${panel('px','Próximos a ser vendidos','#6f9ec4',sg.px)}</div>
    <div>${tile('$',n(['Vendido','Entregado']),'Vendidos','#a8d672','#fff','',"panAbierto.v=!panAbierto.v;nvMes=null;nvCli=null;render()")}${panAbierto.v?panelNoVendidos(mis,enTodos,true):''}</div>
    <div>${tile('👎',n(['Perdido']),'No vendidos','#e8513b','#fff','',"panAbierto.nv=!panAbierto.nv;nvMes=null;nvCli=null;render()")}${panAbierto.nv?panelNoVendidos(mis,enTodos):''}</div>
    ${tile('📞',llamados,'Llamados post entrega','#f4f4f4','#1c2230',esV?'':'postventa')}
