@@ -127,6 +127,12 @@ router.patch('/:id', conErrores(async (req, res) => {
   res.json({ cliente: vista(c) });
 }));
 
+// Necesidades del cliente (texto libre): el vendedor del cliente, Gerencia o el Dueño.
+router.put('/:id/necesidades', conErrores(async (req, res) => {
+  const c = await svc.necesidades(req.params.id, (req.body || {}).necesidades, req.user);
+  res.json({ cliente: vista(c) });
+}));
+
 router.post('/:id/seguimientos', conErrores(async (req, res) => {
   const c = await svc.seguimiento(req.params.id, req.body || {}, req.user);
   res.status(201).json({ cliente: vista(c) });

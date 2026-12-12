@@ -19,6 +19,7 @@ const Cliente = sequelize.define('Cliente', {
   origen: { type: DataTypes.ENUM(...ORIGENES), allowNull: false, defaultValue: 'Salón' },
   interes: { type: DataTypes.STRING }, // modelo que busca (una unidad del stock o lo que escriba el vendedor)
   interesTipo: { type: DataTypes.ENUM('0km', 'Usado', 'Sin definir') },
+  necesidades: { type: DataTypes.TEXT }, // lo que busca el cliente, en texto libre (como en Tecnom)
   // La pregunta del usado es obligatoria al cargar el cliente. Una vez declarado, el vendedor no lo puede quitar.
   tieneUsado: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   usadoPatente: { type: DataTypes.STRING(12) },

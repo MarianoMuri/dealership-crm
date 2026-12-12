@@ -136,10 +136,11 @@ function Seccion({ titulo, color, children }) {
   );
 }
 
-/** Recuadro grande del tablero (ícono a la izquierda, número y nombre a la derecha). Al tocarlo abre su sección. */
+/** Recuadro grande del tablero (ícono a la izquierda, número y nombre a la derecha). Al tocarlo abre su sección.
+ * Con 0 queda en blanco; con 1 o más toma su color. */
 function Recuadro({ icono, valor, label, estilo, onClick, abierto }) {
   return (
-    <button type="button" className={`tb-rec ${estilo}`} onClick={onClick} aria-expanded={onClick ? Boolean(abierto) : undefined} disabled={!onClick}>
+    <button type="button" className={`tb-rec ${Number(valor) > 0 ? estilo : 'blanco'}`} onClick={onClick} aria-expanded={onClick ? Boolean(abierto) : undefined} disabled={!onClick}>
       <span className="tb-rec-ic" aria-hidden="true">{icono}</span>
       <span className="tb-rec-der"><span className="tb-rec-num">{valor}</span><span className="tb-rec-l">{label}</span></span>
     </button>

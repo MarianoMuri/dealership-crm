@@ -279,6 +279,7 @@ input.invalido{border-color:#dc2626;background:#fef2f2}.campo-error{color:#b91c1
 .tb-rec-num{font-size:46px;font-weight:700;line-height:1.05}
 .tb-rec-l{font-size:16px}
 .tb-rec.gris{background:#f4f4f4;color:#1c2230}
+.tb-rec.blanco{background:#fff;color:#1c2230;box-shadow:0 1px 3px rgba(0,0,0,.1)}
 .tb-rec.celeste{background:#6fcff5;color:#fff}
 .tb-rec.ambar{background:#f0ad4e;color:#fff}
 .tb-rec.acero{background:#6f9ec4;color:#fff}
@@ -302,3 +303,9 @@ input.invalido{border-color:#dc2626;background:#fef2f2}.campo-error{color:#b91c1
 .tb-ranking-f{text-align:center;margin-top:8px;opacity:.85}.tb-ranking-f.yo{font-weight:700;opacity:1}
 @media (max-width:900px){.tb{grid-template-columns:1fr}.tb-main{grid-template-columns:1fr}}
 .tb-main .nv{margin-top:12px}
+
+/* Necesidades del cliente (texto libre, como en Tecnom) */
+.necesidades{margin:10px 0}.necesidades-hd{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.necesidades textarea{width:100%}.nec-texto{white-space:pre-line}
+.nec-ok,.nec-no{background:none;border:0;font-size:20px;font-weight:700;cursor:pointer;padding:0 4px;line-height:1}
+.nec-ok{color:#2e9e4f}.nec-no{color:#d9534f}

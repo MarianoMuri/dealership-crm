@@ -319,6 +319,20 @@ const soloSuVendedor = (actor, c) => {
   if (!['vendedor', 'gerente', 'duenio'].includes(actor.rol)) throw new ErrorCliente('Tu rol no puede registrar seguimientos.', 403);
 };
 
+/** Necesidades del cliente: texto libre del vendedor (como en Tecnom). Queda en el historial cada cambio. */
+const NECESIDADES_MAX = 2000;
+async function necesidades(id, texto, actor) {
+  const c = await buscarVisible(actor, id);
+  soloSuVendedor(actor, c);
+  const nuevo = String(texto || '').trim().slice(0, NECESIDADES_MAX) || null;
+  if (nuevo === (c.necesidades || null)) return c;
+  await sequelize.transaction(async (transaction) => {
+    await c.update({ necesidades: nuevo }, { transaction });
+    await Evento.create({ clienteId: c.id, tipo: 'GENERAL', autor: actor.nombre, detalle: nuevo ? `Necesidades del cliente: ${nuevo}` : 'Borró las necesidades del cliente.' }, { transaction });
+  });
+  return c;
+}
+
 /** El vendedor registra qué hizo y agenda la próxima acción (obligatoria). */
 async function seguimiento(id, datos, actor) {
   const c = await buscarVisible(actor, id);
@@ -347,6 +361,11 @@ async function seguimiento(id, datos, actor) {
     cambios.interes = datos.interesTipo === 'Sin definir' ? (interes || c.interes) : interes;
     if (cambios.interes !== c.interes || cambios.interesTipo !== c.interesTipo) interesTexto = ` · Interesado en: ${datos.interesTipo}${cambios.interes ? ` · ${cambios.interes}` : ''}`;
   }
+  let necesidadesTexto = '';
+  if (typeof datos.necesidades === 'string') {
+    const n = datos.necesidades.trim().slice(0, NECESIDADES_MAX) || null;
+    if (n !== (c.necesidades || null)) { cambios.necesidades = n; if (n) necesidadesTexto = `\nNecesidades del cliente: ${n}`; }
+  }
   if (c.estado === 'Lead nuevo') cambios.estado = 'En seguimiento';
   if (datos.proximoAVender === true && ['Lead nuevo', 'En seguimiento'].includes(c.estado)) cambios.estado = 'Próximo a vender';
 
@@ -358,7 +377,7 @@ async function seguimiento(id, datos, actor) {
     const agenda = anterior
       ? `Replanificación: del ${f(anterior)} al ${f(prox)} · ${cambios.proximaAccion}`
       : `Planificación: ${f(prox)} · ${cambios.proximaAccion}`;
-    await Evento.create({ clienteId: c.id, tipo, autor: actor.nombre, detalle: `${detalle}${interesTexto}\n${agenda}` }, { transaction });
+    await Evento.create({ clienteId: c.id, tipo, autor: actor.nombre, detalle: `${detalle}${interesTexto}${necesidadesTexto}\n${agenda}` }, { transaction });
   });
   return c;
 }
@@ -682,7 +701,7 @@ async function perfil(id, actor) {
     return {
       id: p.id, actual, estado: p.estado, cerrado, vendedor: p.vendedor?.nombre || null, origen: p.origen,
       desde: p.createdAt, cierre: cerrado ? (p.Eventos[0]?.createdAt || p.updatedAt) : null, motivoNoCompra: p.motivoNoCompra,
-      interes: p.interes, interesTipo: p.interesTipo, usado: p.tieneUsado ? { modelo: p.usadoModelo, patente: p.usadoPatente } : null,
+      interes: p.interes, interesTipo: p.interesTipo, necesidades: p.necesidades || null, usado: p.tieneUsado ? { modelo: p.usadoModelo, patente: p.usadoPatente } : null,
       proximoContacto: cerrado ? null : p.proximoContacto, proximaAccion: cerrado ? null : p.proximaAccion,
       demoraMin: p.primerContactoEn && p.asignadoEn ? Math.max(0, Math.round((new Date(p.primerContactoEn) - new Date(p.asignadoEn)) / 60000)) : null,
       consulta: p.consulta || null,
@@ -779,4 +798,4 @@ async function reasignar(ids, vendedorId, actor) {
   });
 }
 
-module.exports = { filtroBusqueda, alDejarDeTrabajar, paraReasignar, reasignar, ATIENDEN_CLIENTES, reabrir, REABRIBLES, vendedoresActivos, noVendidos, vendidosPorMes, derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
+module.exports = { necesidades, filtroBusqueda, alDejarDeTrabajar, paraReasignar, reasignar, ATIENDEN_CLIENTES, reabrir, REABRIBLES, vendedoresActivos, noVendidos, vendidosPorMes, derivadosDe, proximoVendedor, coincidencia, reconsulta, cambiosDeLeadNuevo, VIGENTES, perfil, agenda, procesosAnteriores, ErrorCliente, alcance, buscarVisible, crear, editar, seguimiento, noCompro, informarVenta, tablero, normalizarPatente };
