@@ -42,13 +42,15 @@ describe('Buscador del tablero', () => {
     expect(r.body.vendidosPorMes.cantidad).toBe(0); // el vendido de Sofía no le aparece
   });
 
-  test('Recepción y Gerencia buscan en todos los vendedores, aunque Gerencia tenga elegido uno', async () => {
-    for (const quien of [recepcion, gerente]) {
-      const r = await get(quien, `/api/tablero?q=CEPEDA&vendedorId=${lucas.u.id}`);
+  test('Recepción busca en todos los vendedores; Gerencia, en lo que tenga elegido (todos por defecto)', async () => {
+    for (const url of ['/api/tablero?q=CEPEDA', `/api/tablero?q=CEPEDA&vendedorId=${lucas.u.id}`]) {
+      const r = await get(recepcion, url);
       expect(r.status).toBe(200);
       expect(nombres(r.body)).toEqual(['Agustín Cepeda', 'Carlos Cepeda', 'Marta Cepeda', 'Rosa Cepeda']);
       expect(r.body.vendidosPorMes.meses[0].clientes[0].vendedor.nombre).toBe('Sofía Díaz');
     }
+    expect(nombres((await get(gerente, '/api/tablero?q=CEPEDA')).body)).toHaveLength(4);
+    expect(nombres((await get(gerente, `/api/tablero?q=CEPEDA&vendedorId=${lucas.u.id}`)).body)).toEqual(['Agustín Cepeda', 'Carlos Cepeda', 'Marta Cepeda']);
   });
 
   test('sin acentos, en cualquier orden, por celular o por patente y modelo del usado', async () => {
