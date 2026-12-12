@@ -267,3 +267,36 @@ input.invalido{border-color:#dc2626;background:#fef2f2}.campo-error{color:#b91c1
 
 /* Buscador del tablero */
 .busca-tab{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.busca-tab input{width:260px;min-width:0;flex:0 1 260px}.busca-tab .btn{flex:none}
+
+/* Tablero con el estilo de Tecnom: recuadros de color, secciones debajo y botones + ranking a la derecha */
+.tb{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start;margin-top:8px}
+.tb-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.tb-rec{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:120px;padding:18px 22px;border:0;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.08);font:inherit;text-align:left;cursor:pointer}
+.tb-rec:disabled{cursor:default}
+.tb-rec[aria-expanded="true"]{box-shadow:0 2px 6px rgba(0,0,0,.08),inset 0 -4px 0 rgba(0,0,0,.12)}
+.tb-rec-ic{font-size:40px;line-height:1;font-weight:800}
+.tb-rec-der{display:flex;flex-direction:column;align-items:flex-end}
+.tb-rec-num{font-size:46px;font-weight:700;line-height:1.05}
+.tb-rec-l{font-size:16px}
+.tb-rec.gris{background:#f4f4f4;color:#1c2230}
+.tb-rec.celeste{background:#6fcff5;color:#fff}
+.tb-rec.verde{background:#a8d672;color:#fff}
+.tb-rec.rojo{background:#e8513b;color:#fff}
+.tb-sec{padding:0;overflow:hidden;margin-top:12px}
+.tb-sec-hd{color:#fff;font-weight:600;padding:12px 16px;font-size:15px}
+.tb-sub{border-top:1px solid var(--line)}
+.tb-sub-fila{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:12px 16px;font:inherit;text-align:left;cursor:pointer;color:var(--ink)}
+.tb-sub-fila.tb-alerta{color:var(--bad)}
+.tb-sub-ic{width:20px}.tb-sub-t{flex:1}
+.tb-badge{background:#6b7385;color:#fff;border-radius:12px;padding:1px 9px;font-size:13px;font-weight:600}
+.tb-badge.tb-alerta{background:#e8513b}
+.tb-sub-bd{background:#fafbfc;padding:4px 16px 10px}
+.tb-vacio{margin:6px 0}
+.tb-lado{display:grid;gap:18px}
+.tb-botones{display:grid;gap:10px}.tb-botones .btn{text-align:center;justify-content:center}
+.tb-ranking{background:#3a4a45;color:#fff;border:0}
+.tb-ranking-hd{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,.2);padding-bottom:8px;font-size:22px}
+.tb-ranking-hd b{font-size:26px}
+.tb-ranking-f{text-align:center;margin-top:8px;opacity:.85}.tb-ranking-f.yo{font-weight:700;opacity:1}
+@media (max-width:900px){.tb{grid-template-columns:1fr}.tb-main{grid-template-columns:1fr}}
+.tb-main .nv{margin-top:12px}

@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useSesion } from '../lib/sesion';
 import { useAccion, useDatos } from '../lib/hooks';
 import { fecha, fechaHora } from '../lib/formato';
-import { Campo, Cargando, ErrorMsg, Kpi, Modal, Pill } from '../components/ui';
+import { Campo, Cargando, ErrorMsg, Modal, Pill } from '../components/ui';
 import { ProcesoAnterior } from '../components/HistorialCliente';
 import PerfilCliente from '../components/PerfilCliente';
 
@@ -86,29 +86,63 @@ const haceCuanto = (d) => {
   return h < 48 ? `Hace ${h} h` : `Hace ${Math.round(h / 24)} días`;
 };
 
-function Grupo({ titulo, grupo, vacio, conFecha, leads, alerta, conVendedor, puedeAtender = true }) {
+/** Los clientes de un grupo (leads, atrasados, para hoy…). */
+function ListaClientes({ grupo, vacio, conFecha, leads, conVendedor, puedeAtender = true }) {
   const [perfil, setPerfil] = useState(null);
+  if (!grupo.cantidad) return <p className="muted tb-vacio">{vacio}</p>;
   return (
-    <div className="card">
-      <h3 style={alerta && grupo.cantidad ? { color: 'var(--bad)' } : undefined}>{alerta && grupo.cantidad ? '⚠ ' : ''}{titulo} <span className="muted">({grupo.cantidad})</span></h3>
-      {!grupo.cantidad ? <p className="muted">{vacio}</p> : (
-        <ul className="lista-c">
-          {grupo.clientes.map((c) => (leads ? <Lead key={c.id} c={c} conVendedor={conVendedor} puedeAtender={puedeAtender} /> : (
-            <li key={c.id}>
-              <Link to={`/clientes/${c.id}`}><b>{c.nombre}</b></Link> <Pill>{c.estado}</Pill>
-              {' '}<button type="button" className="btn sm ghost" onClick={() => setPerfil(c.id)}>Ver cliente</button>
-              {c.tieneUsado && <> <Pill clase="p-warn">Usado {c.usadoPatente}</Pill></>}
-              {conVendedor && <span className="muted"> · {c.vendedor?.nombre || 'sin vendedor'}</span>}
-              <div className="meta">
-                {conFecha ? `${fechaHora(c.proximoContacto)} · ${c.proximaAccion || ''}` : `${c.origen} · asignado ${fechaHora(c.asignadoEn)}`}
-                {c.interes ? ` · ${c.interes}` : ''}
-              </div>
-            </li>
-          )))}
-        </ul>
-      )}
+    <>
+      <ul className="lista-c">
+        {grupo.clientes.map((c) => (leads ? <Lead key={c.id} c={c} conVendedor={conVendedor} puedeAtender={puedeAtender} /> : (
+          <li key={c.id}>
+            <Link to={`/clientes/${c.id}`}><b>{c.nombre}</b></Link> <Pill>{c.estado}</Pill>
+            {' '}<button type="button" className="btn sm ghost" onClick={() => setPerfil(c.id)}>Ver cliente</button>
+            {c.tieneUsado && <> <Pill clase="p-warn">Usado {c.usadoPatente}</Pill></>}
+            {conVendedor && <span className="muted"> · {c.vendedor?.nombre || 'sin vendedor'}</span>}
+            <div className="meta">
+              {conFecha ? `${fechaHora(c.proximoContacto)} · ${c.proximaAccion || ''}` : `${c.origen} · asignado ${fechaHora(c.asignadoEn)}`}
+              {c.interes ? ` · ${c.interes}` : ''}
+            </div>
+          </li>
+        )))}
+      </ul>
       {perfil && <PerfilCliente clienteId={perfil} onCerrar={() => setPerfil(null)} />}
+    </>
+  );
+}
+
+/** Una fila de la sección (⏰ Atrasados · 3): se despliega con sus clientes, como en Tecnom. */
+function SubGrupo({ icono, titulo, grupo, alerta, ...lista }) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <div className="tb-sub">
+      <button type="button" className={`tb-sub-fila${alerta ? ' tb-alerta' : ''}`} onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>
+        <span className="tb-sub-ic" aria-hidden="true">{icono}</span>
+        <span className="tb-sub-t">{titulo}</span>
+        <span className={`tb-badge${alerta ? ' tb-alerta' : ''}`}>{grupo.cantidad}</span>
+      </button>
+      {abierto && <div className="tb-sub-bd"><ListaClientes grupo={grupo} {...lista} /></div>}
     </div>
+  );
+}
+
+/** Sección desplegada debajo de su recuadro, con el mismo color. */
+function Seccion({ titulo, color, children }) {
+  return (
+    <div className="card tb-sec">
+      <div className="tb-sec-hd" style={{ background: color }}>{titulo}</div>
+      {children}
+    </div>
+  );
+}
+
+/** Recuadro grande del tablero (ícono a la izquierda, número y nombre a la derecha). Al tocarlo abre su sección. */
+function Recuadro({ icono, valor, label, estilo, onClick, abierto }) {
+  return (
+    <button type="button" className={`tb-rec ${estilo}`} onClick={onClick} aria-expanded={onClick ? Boolean(abierto) : undefined} disabled={!onClick}>
+      <span className="tb-rec-ic" aria-hidden="true">{icono}</span>
+      <span className="tb-rec-der"><span className="tb-rec-num">{valor}</span><span className="tb-rec-l">{label}</span></span>
+    </button>
   );
 }
 
@@ -198,15 +232,12 @@ function PanelNoVendidos({ datos, conVendedor, vendedorId, vendido = false, busc
 /** "Próximos a ser vendidos": los mismos grupos que "Oportunidades en seguimiento". */
 function PanelProximos({ datos, conVendedor }) {
   return (
-    <div className="card nv">
-      <div className="nv-hd p">Próximos a ser vendidos</div>
-      <div className="grid g2" style={{ padding: 12 }}>
-        <Grupo titulo="Atrasados" grupo={datos.atrasados} vacio="Nada atrasado." conFecha alerta conVendedor={conVendedor} />
-        <Grupo titulo="Para hoy" grupo={datos.paraHoy} vacio="Nada para hoy." conFecha conVendedor={conVendedor} />
-        <Grupo titulo="Para los próximos días" grupo={datos.proximosDias} vacio="Nada agendado." conFecha conVendedor={conVendedor} />
-        {datos.sinFecha.cantidad > 0 && <Grupo titulo="Reservados o con venta informada (sin próxima acción)" grupo={datos.sinFecha} vacio="" conVendedor={conVendedor} />}
-      </div>
-    </div>
+    <Seccion titulo="Próximos a ser vendidos" color="#6f9ec4">
+      <SubGrupo icono="⏰" titulo="Atrasados" grupo={datos.atrasados} vacio="Nada atrasado." conFecha alerta conVendedor={conVendedor} />
+      <SubGrupo icono="📅" titulo="Para hoy" grupo={datos.paraHoy} vacio="Nada para hoy." conFecha conVendedor={conVendedor} />
+      <SubGrupo icono="🗓" titulo="Para los próximos días" grupo={datos.proximosDias} vacio="Nada agendado." conFecha conVendedor={conVendedor} />
+      {datos.sinFecha.cantidad > 0 && <SubGrupo icono="🔒" titulo="Reservados o con venta informada" grupo={datos.sinFecha} vacio="" conVendedor={conVendedor} />}
+    </Seccion>
   );
 }
 
@@ -309,7 +340,9 @@ export default function Tablero() {
   const buscando = datos?.busqueda || '';
   const todos = Boolean(datos?.todos);
   const puedeAtender = !recepcion && !todos;
-  const [panel, setPanel] = useState(null);
+  // Secciones abiertas debajo de cada recuadro (como en Tecnom): se abren y cierran tocando el recuadro.
+  const [abiertos, setAbiertos] = useState({ leads: true, seg: true });
+  const alternar = (k) => setAbiertos((x) => ({ ...x, [k]: !x[k] }));
 
   return (
     <>
@@ -325,8 +358,6 @@ export default function Tablero() {
               title={vendedor ? 'Busca en todos tus clientes, también los históricos.' : 'Busca por nombre, celular o patente del usado.'} />
             {texto && <button type="button" className="btn sm ghost" onClick={() => setTexto('')} aria-label="Limpiar búsqueda">✕</button>}
           </span>
-          <Link className="btn ok" to={mio ? '/clientes/nueva?paraMi=1' : '/clientes/nueva'}>+ Crear oportunidad</Link>
-          {!recepcion && <Link className="btn ghost" to="/calendario">📅 Calendario</Link>}
         </div>
       </div>
       {!vendedor && !recepcion && (
@@ -345,34 +376,57 @@ export default function Tablero() {
       {cargando && !datos && <Cargando />}
       {datos && (
         <>
-          <div className="grid g4">
-            <Kpi valor={datos.leadsNuevos.cantidad} label="Leads nuevos" clase={datos.leadsNuevos.demorados.cantidad ? 'bad' : ''} />
-            <Kpi valor={datos.enSeguimiento.cantidad} label="Oportunidades en seguimiento" />
-            <Kpi valor={datos.enSeguimiento.atrasados.cantidad} label="Seguimientos atrasados" clase={datos.enSeguimiento.atrasados.cantidad ? 'bad' : ''} />
-            <Kpi valor={datos.proximos?.cantidad ?? datos.proximosAVender} label="Próximos a ser vendidos" onClick={() => setPanel(panel === 'px' ? null : 'px')} activo={panel === 'px'} />
-            <Kpi valor={datos.vendidosPorMes?.cantidad ?? datos.vendidos} label="Vendidos" clase="ok" onClick={() => setPanel(panel === 'v' ? null : 'v')} activo={panel === 'v'} />
-            <Kpi valor={datos.noVendidos?.cantidad ?? datos.noCompraron} label="No vendidos" clase="bad" onClick={() => setPanel(panel === 'nv' ? null : 'nv')} activo={panel === 'nv'} />
-            {!todos && !mio && <Kpi valor={datos.posicion ? `#${datos.posicion}` : '—'} label="Ranking" />}
-          </div>
-          {panel === 'nv' && <PanelNoVendidos datos={datos.noVendidos} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} buscando={buscando} />}
-          {panel === 'v' && <PanelNoVendidos vendido datos={datos.vendidosPorMes} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} buscando={buscando} />}
-          {panel === 'px' && <PanelProximos datos={datos.proximos} conVendedor={todos} />}
-          <div className="grid g2">
-            <div>
-              <Grupo titulo="Demorados en la atención (más de 1 hora)" grupo={datos.leadsNuevos.demorados} vacio="Ninguno demorado." leads alerta conVendedor={todos} puedeAtender={puedeAtender} />
-              <Grupo titulo="Derivados recientemente" grupo={datos.leadsNuevos.derivadosRecientemente} vacio="Sin leads nuevos." leads conVendedor={todos} puedeAtender={puedeAtender} />
+          <div className="tb">
+            <div className="tb-main">
+              <div>
+                <Recuadro icono="➜]" valor={datos.leadsNuevos.cantidad} label="Leads nuevos" estilo="gris" onClick={() => alternar('leads')} abierto={abiertos.leads} />
+                {abiertos.leads && (
+                  <Seccion titulo="Leads nuevos" color="#f3c04f">
+                    <SubGrupo icono="⚠" titulo="Demorados en la atención" grupo={datos.leadsNuevos.demorados} vacio="Ninguno demorado." leads alerta conVendedor={todos} puedeAtender={puedeAtender} />
+                    <SubGrupo icono="🕒" titulo="Derivados recientemente" grupo={datos.leadsNuevos.derivadosRecientemente} vacio="Sin leads nuevos." leads conVendedor={todos} puedeAtender={puedeAtender} />
+                  </Seccion>
+                )}
+              </div>
+              <div>
+                <Recuadro icono="📂" valor={datos.enSeguimiento.cantidad} label="Oportunidades en seguimiento" estilo="celeste" onClick={() => alternar('seg')} abierto={abiertos.seg} />
+                {abiertos.seg && (
+                  <Seccion titulo="Oportunidades en seguimiento" color="#6fcff5">
+                    <SubGrupo icono="⏰" titulo="Atrasados" grupo={datos.enSeguimiento.atrasados} vacio="Nada atrasado." conFecha alerta conVendedor={todos} />
+                    <SubGrupo icono="📅" titulo="Para hoy" grupo={datos.enSeguimiento.paraHoy} vacio="Nada para hoy." conFecha conVendedor={todos} />
+                    <SubGrupo icono="🗓" titulo="Para los próximos días" grupo={datos.enSeguimiento.proximosDias} vacio="Sin seguimientos agendados." conFecha conVendedor={todos} />
+                  </Seccion>
+                )}
+              </div>
+              <div>
+                <Recuadro icono="🌡" valor={datos.proximos?.cantidad ?? datos.proximosAVender} label="Próximos a ser vendidos" estilo="gris" onClick={datos.proximos ? () => alternar('px') : undefined} abierto={abiertos.px} />
+                {abiertos.px && datos.proximos && <PanelProximos datos={datos.proximos} conVendedor={todos} />}
+              </div>
+              <div>
+                <Recuadro icono="$" valor={datos.vendidosPorMes?.cantidad ?? datos.vendidos} label="Vendidos" estilo="verde" onClick={() => alternar('v')} abierto={abiertos.v} />
+                {abiertos.v && <PanelNoVendidos vendido datos={datos.vendidosPorMes} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} buscando={buscando} />}
+              </div>
+              <div>
+                <Recuadro icono="👎" valor={datos.noVendidos?.cantidad ?? datos.noCompraron} label="No vendidos" estilo="rojo" onClick={() => alternar('nv')} abierto={abiertos.nv} />
+                {abiertos.nv && <PanelNoVendidos datos={datos.noVendidos} conVendedor={todos} vendedorId={vendedor || recepcion ? undefined : vendedorId} buscando={buscando} />}
+              </div>
             </div>
-            <div>
-              <Grupo titulo="Atrasados" grupo={datos.enSeguimiento.atrasados} vacio="Nada atrasado." conFecha conVendedor={todos} />
-              <Grupo titulo="Para hoy" grupo={datos.enSeguimiento.paraHoy} vacio="Nada para hoy." conFecha conVendedor={todos} />
-              <Grupo titulo="Próximos días" grupo={datos.enSeguimiento.proximosDias} vacio="Sin seguimientos agendados." conFecha conVendedor={todos} />
+            <div className="tb-lado">
+              <div className="card tb-botones">
+                <Link className="btn ok" to={mio ? '/clientes/nueva?paraMi=1' : '/clientes/nueva'}>＋ Crear oportunidad</Link>
+                {!recepcion && <Link className="btn ghost" to="/calendario">📅 Calendario</Link>}
+                <Link className="btn ghost" to="/stock">🚗 Ver stock completo</Link>
+              </div>
+              {datos.ranking && (
+                <div className="card tb-ranking">
+                  <div className="tb-ranking-hd"><span>🏆 Ranking</span><b>{!todos && !mio && datos.posicion ? `${datos.posicion}°` : '–'}</b></div>
+                  {datos.ranking.length ? datos.ranking.map((r, i) => (
+                    <div key={r.vendedorId} className={`tb-ranking-f${r.vendedorId === usuario.id || (!todos && String(r.vendedorId) === String(vendedorId)) ? ' yo' : ''}`}>{i + 1} {r.nombre} ({r.ventas} {r.ventas === 1 ? 'venta' : 'ventas'})</div>
+                  )) : <div className="tb-ranking-f">Todavía no hay ventas para el ranking.</div>}
+                </div>
+              )}
             </div>
           </div>
           {datos.datosDerivados?.length > 0 && <DatosDerivados lista={datos.datosDerivados} />}
-          {datos.ranking && <div className="card">
-            <h3>Ranking de ventas</h3>
-            <ol>{datos.ranking.map((r) => <li key={r.vendedorId}>{r.nombre} — {r.ventas}</li>)}</ol>
-          </div>}
         </>
       )}
     </>
